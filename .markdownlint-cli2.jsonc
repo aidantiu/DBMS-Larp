@@ -1,0 +1,16 @@
+{
+  "config": {
+    "default": true,
+    // Spec prose uses long lines and wide tables.
+    "MD013": false,
+    // Exports repeat headings like "Mission" across files and sometimes within one.
+    "MD024": { "siblings_only": true },
+    // Front matter title + H1 is allowed.
+    "MD025": { "front_matter_title": "" },
+    // Exported tables use mixed cell padding.
+    "MD060": false,
+    // Numbered steps continue across code blocks.
+    "MD029": false
+  },
+  "ignores": ["node_modules/**"]
+}
