@@ -21,7 +21,8 @@ Own every table, index and query plan, so each ablation step changes exactly one
 
 | Deliverable | Phase | Done when |
 | --- | --- | --- |
-| `db/0nf_slow.sql` | 2 | Denormalized tables load the full seed; no secondary indexes |
+| `db/0nf_slow.sql` | 2 | Denormalized tables load the full seed; no secondary indexes; `autovacuum_enabled = false` on every `*_raw` table ([ADR-0022](../adr/0022-seeded-bloat-for-mode-1.md)) |
+| `db/migrations/ablation/A1b.sql` | 3 | `VACUUM FULL` on the `*_raw` tables and autovacuum back on; `down` restores the bloat snapshot |
 | `db/3nf_fast.sql` | 2 | All 3NF tables, keys, foreign keys, partitions and Mode 2 indexes |
 | `db/migrations/ablation/A2.sql` to `A11.sql` | 3 | Each file adds or drops only its step's objects and has a matching `down` file |
 | `db/queries/` named query set | 3 | Every API query exists as a named, parameterized file; these are also the `/explain` allowlist |

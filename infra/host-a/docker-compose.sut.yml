@@ -84,7 +84,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    cpus: 0.1
+    cpus: 0.2 # ADR-0023
     mem_limit: 64m
     memswap_limit: 64m
 

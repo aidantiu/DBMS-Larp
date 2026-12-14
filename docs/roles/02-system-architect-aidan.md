@@ -45,7 +45,7 @@ All of [`00-high-level-spec.md`](../00-high-level-spec.md). This role is the app
 | `postgres_exporter` | 9187 | Yes, every 10 s |
 | cAdvisor | 8088 | Yes, every 5 s |
 
-On Host B (Raspberry Pi 4B, 4 GB, k3s): Prometheus in-cluster, Grafana NodePort 30300, k6 runner 7070, node-exporter 9100. Memory budget and run-validity rules are in [Host B: Raspberry Pi 4B](../00-high-level-spec.md#host-b-raspberry-pi-4b-4-gb) in the high-level spec.
+On Host B (Raspberry Pi 4B, 4 GB, k3s): Prometheus in-cluster, Grafana NodePort 30300, node-exporter 9100. The k6 runner listens on Aidan's laptop at 7070 ([ADR-0021](../adr/0021-k6-runs-on-aidans-laptop.md)). Memory budget and run-validity rules are in [Host B: Raspberry Pi 4B](../00-high-level-spec.md#host-b-raspberry-pi-4b-4-gb) in the high-level spec.
 
 ### Prometheus jobs
 
@@ -120,10 +120,10 @@ Deploying a change: `ssh azureuser@host-a 'cd /opt/dbms && git pull --ff-only &&
 
 ## Tasks by phase
 
-- [ ] Mon 14 Dec: Azure account tasks 1 and 2, then `terraform apply` for Host A; both compose files, `postgresql.conf`, Prometheus config, Grafana provisioning; `Pi on a 64-bit OS with a USB SSD and wired Ethernet; verify the disk limits with fio`
-- [ ] Tue 15 Dec: seed with Ethan unthrottled, then apply limits with `docker update`; k6 runner
+- [x] Mon 14 Dec: `terraform apply` for Host A; Host A compose stack and `postgresql.conf`; homelab Prometheus and Grafana (ADR-0020); fio on `/data`
+- [ ] Tue 15 Dec: seed with Ethan unthrottled, run `seeder bloat`, record dead tuples and sizes (ADR-0022), then apply limits with `docker update`; k6 runner on the laptop
 - [ ] Wed 16 Dec: run script, four dashboards, first Mixed Traffic run on Mode 2
-- [ ] Thu 17 Dec: gate runs with Daniel; start the overnight ablation run
+- [ ] Thu 17 Dec: gate runs with Daniel; disable the 02:00 shutdown (ADR-0024); start the overnight ablation run
 - [ ] Fri 18 Dec: results table for every mode and step; ADR sweep with Jerico
 - [ ] Sat 19 Dec: demo environment on standby; after delivery, `terraform destroy` in `infra/azure/` (account task 4)
 - [ ] Ongoing: approve or reject ADRs the same day
