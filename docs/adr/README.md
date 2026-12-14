@@ -68,6 +68,7 @@ Links to results/, EXPLAIN plans, benchmark runs or issues.
 
 | ADR | Decision | Status | Date | Approver |
 | --- | --- | --- | --- | --- |
+| [ADR-0026](0026-frontend-operator-gateway.md) | Proposed identity/server discovery and loopback operator gateway; browser session/CSRF boundary, per-request mode selection and nonce-bound runner signing | Proposed | 2026-12-14 | Aidan (Xian also reviews security) |
 | [ADR-0025](0025-runner-signing-contract.md) | Review the existing runner HMAC protocol, restore planned replay protection and approve a server-side admin signing boundary before frontend implementation | Proposed | 2026-12-14 | Xian |
 | [ADR-0024](0024-host-a-nightly-shutdown.md) | Host A is deallocated nightly 02:00 to 09:00 Hong Kong time; the stop schedule is disabled Thursday night for the ablation run | Accepted | 2026-12-14 | Aidan |
 | [ADR-0023](0023-postgres-exporter-cpu.md) | `postgres_exporter` gets 0.2 vCPU (quotas total 4.1 on 4 vCPU) | Accepted | 2026-12-14 | Aidan |

@@ -1,0 +1,458 @@
+openapi: 3.1.0
+info:
+  title: DBMS-Larp operator gateway (proposal)
+  version: 0.1.0-proposed
+  description: |
+    Proposed browser-facing contract for ADR-0026, not implemented or approved.
+    Aidan reviews architecture, Xian reviews session/CSRF/signing, and James
+    Russel and Daniel review application interoperability. No code or mocks
+    are authorized by this draft. The application schemas remain defined in
+    openapi.yaml; the proxy does not invent a second message or rank format.
+
+    The gateway binds to 127.0.0.1 only, serves the built UI on the same origin,
+    and accepts only its configured Host and same-origin browser requests.
+    GET /session bootstraps an HttpOnly SameSite=Strict operator_session cookie
+    and returns a separate CSRF token. Every dynamic proxy request, including
+    GET/SSE, requires that cookie and X-Operator-CSRF. X-User-Id is a separate
+    demo identity, not operator authentication. No CORS is enabled.
+
+    Forward application bodies and statuses unchanged, preserving Server-Timing
+    and X-Query-Time-Ms. Never accept arbitrary upstream URLs, SQL or commands.
+    Browser requests never carry runner HMAC keys, signatures or nonces: the
+    server signs upstream requests after the reviewed ADR-0026 cutover.
+    Missing/expired sessions return 401; invalid CSRF/origin returns 403;
+    oversized bodies return 413; unavailable upstreams return 502 and timeouts
+    504. Do not automatically retry an ambiguously failed write or run start.
+  contact:
+    name: Joshua (frontend coordinator)
+    url: https://github.com/aidantiu/DBMS-Larp/pull/30
+servers:
+  - url: http://127.0.0.1:3000
+    description: Proposed loopback-only operator gateway on Aidan's laptop.
+x-status: proposed
+x-architecture: ../docs/adr/0026-frontend-operator-gateway.md
+security:
+  - OperatorSession: []
+    OperatorCSRF: []
+    DemoUserId: []
+tags:
+  - name: Session
+    description: Same-origin operator bootstrap and explicit logout.
+  - name: Application proxy
+    description: Fixed routes to the configured Go API; schema and timing semantics are preserved.
+  - name: Runner proxy
+    description: Fixed local-runner routes; signing stays entirely server-side.
+paths:
+  /session:
+    get:
+      operationId: operatorSession
+      tags: [Session]
+      summary: Bootstrap or reuse a trusted same-origin operator session
+      description: |
+        Called by the app shell as a same-origin browser fetch. Validate Host,
+        Origin when present and Fetch Metadata before issuing credentials.
+        Reuse a valid cookie/session without rotating its CSRF token. A new
+        session uses cryptographic randomness, expires after eight hours and
+        is never persisted by the gateway. The CSRF token is held only in
+        browser memory; no runner key is returned. Rejected cross-site calls
+        do not create a session. Configured modes are not an upstream health
+        declaration and do not apply migrations or enable unavailable code.
+      security: []
+      responses:
+        '200':
+          description: Operator session and configured mode choices.
+          headers:
+            Set-Cookie:
+              description: Opaque operator_session cookie with HttpOnly, SameSite=Strict and Path=/; no persistent expiry.
+              schema:
+                type: string
+            Cache-Control:
+              description: Prevent session bootstrap from being cached.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [csrf_token, expires_at, configured_api_modes]
+                properties:
+                  csrf_token:
+                    type: string
+                    pattern: '^[A-Za-z0-9_-]{43}$'
+                    description: Base64url encoding of 32 random bytes; session-bound and never a runner signing key.
+                  expires_at:
+                    type: string
+                    format: date-time
+                  configured_api_modes:
+                    type: array
+                    uniqueItems: true
+                    description: Exact operator-configured selections; empty means no API modes are enabled.
+                    items:
+                      $ref: 'openapi.yaml#/components/schemas/ApiMode'
+        '403':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
+    delete:
+      operationId: endOperatorSession
+      tags: [Session]
+      summary: Revoke the operator session and close its streams
+      description: |
+        Invalidate the cookie and CSRF token, close active gateway streams for
+        this session, and clear the cookie in the response. Never cancel the
+        independent k6 process merely because the browser logs out.
+      security:
+        - OperatorSession: []
+          OperatorCSRF: []
+      responses:
+        '204':
+          description: Session revoked and cookie cleared.
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/me:
+    get:
+      operationId: proxyCurrentUser
+      tags: [Application proxy]
+      summary: Resolve the selected existing demo user
+      description: Forward X-User-Id to the proposed Go API metadata read, without treating it as operator authentication.
+      responses:
+        '200':
+          $ref: 'openapi.yaml#/paths/~1me/get/responses/200'
+        '400':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/me/servers:
+    get:
+      operationId: proxyUserServers
+      tags: [Application proxy]
+      summary: Page through the selected user's server memberships
+      description: Forward only the declared cursor/limit parameters to GET /me/servers; do not query another user's memberships.
+      parameters:
+        - $ref: 'openapi.yaml#/components/parameters/ServerAfter'
+        - $ref: 'openapi.yaml#/components/parameters/ServerLimit'
+      responses:
+        '200':
+          $ref: 'openapi.yaml#/paths/~1me~1servers/get/responses/200'
+        '400':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/servers/{serverId}/channels:
+    parameters:
+      - $ref: 'openapi.yaml#/components/parameters/ServerId'
+      - $ref: '#/components/parameters/Mode'
+    get:
+      operationId: proxyChannels
+      tags: [Application proxy]
+      summary: Read channel navigation through the fixed application proxy
+      description: Preserve channel categories and string IDs; no arbitrary target or method is accepted.
+      responses:
+        '200':
+          $ref: 'openapi.yaml#/paths/~1servers~1{serverId}~1channels/get/responses/200'
+        '400':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/channels/{channelId}/messages:
+    parameters:
+      - $ref: 'openapi.yaml#/components/parameters/ChannelId'
+      - $ref: '#/components/parameters/Mode'
+    get:
+      operationId: proxyMessages
+      tags: [Application proxy]
+      summary: Read the latest page or history using the selected mode
+      description: Forward before or page according to the application's A3 pagination transition; reject unknown query parameters.
+      parameters:
+        - name: before
+          in: query
+          description: Exclusive older-than Snowflake cursor from A3 onward.
+          schema:
+            $ref: 'openapi.yaml#/components/schemas/Id'
+        - name: page
+          in: query
+          description: One-based OFFSET page before A3.
+          schema:
+            type: integer
+            minimum: 1
+        - $ref: 'openapi.yaml#/components/parameters/MessageLimit'
+      responses:
+        '200':
+          $ref: 'openapi.yaml#/components/responses/MessagePage'
+        '400':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
+    post:
+      operationId: proxySendMessage
+      tags: [Application proxy]
+      summary: Forward a message write without automatic retries
+      description: Preserve raw JSON and commit-before-acknowledge semantics; a transport error is not proof that no commit occurred.
+      requestBody:
+        $ref: 'openapi.yaml#/paths/~1channels~1{channelId}~1messages/post/requestBody'
+      responses:
+        '201':
+          $ref: 'openapi.yaml#/paths/~1channels~1{channelId}~1messages/post/responses/201'
+        '400':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/channels/{channelId}/messages/oldest:
+    parameters:
+      - $ref: 'openapi.yaml#/components/parameters/ChannelId'
+      - $ref: '#/components/parameters/Mode'
+    get:
+      operationId: proxyOldestMessages
+      tags: [Application proxy]
+      summary: Read the oldest window for the optional Jump to Oldest UI
+      description: Keep the application's message ordering and metadata; this route does not enable the Should feature by itself.
+      responses:
+        '200':
+          $ref: 'openapi.yaml#/components/responses/MessagePage'
+        '400':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/servers/{serverId}/search:
+    parameters:
+      - $ref: 'openapi.yaml#/components/parameters/ServerId'
+      - $ref: '#/components/parameters/Mode'
+    get:
+      operationId: proxySearch
+      tags: [Application proxy]
+      summary: Search the selected server through the fixed proxy
+      description: Preserve the A7 search-semantic difference and return the application's results unchanged.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Nonblank search text.
+          schema:
+            type: string
+            minLength: 1
+        - name: limit
+          in: query
+          description: Maximum search matches.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 25
+            default: 25
+      responses:
+        '200':
+          $ref: 'openapi.yaml#/paths/~1servers~1{serverId}~1search/get/responses/200'
+        '400':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/servers/{serverId}/leaderboard:
+    parameters:
+      - $ref: 'openapi.yaml#/components/parameters/ServerId'
+      - $ref: '#/components/parameters/Mode'
+    get:
+      operationId: proxyLeaderboard
+      tags: [Application proxy]
+      summary: Read the exact server leaderboard
+      description: Forward only the reviewed per-server rank request, never a global leaderboard.
+      parameters:
+        - name: limit
+          in: query
+          description: Maximum ranked players.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 100
+      responses:
+        '200':
+          $ref: 'openapi.yaml#/paths/~1servers~1{serverId}~1leaderboard/get/responses/200'
+        '400':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/servers/{serverId}/players/{userId}/rank:
+    parameters:
+      - $ref: 'openapi.yaml#/components/parameters/ServerId'
+      - $ref: 'openapi.yaml#/components/parameters/UserId'
+      - $ref: '#/components/parameters/Mode'
+    get:
+      operationId: proxyPlayerRank
+      tags: [Application proxy]
+      summary: Read the selected player's exact server rank
+      description: Preserve the application's 404 for a player without membership in the selected server.
+      responses:
+        '200':
+          $ref: 'openapi.yaml#/paths/~1servers~1{serverId}~1players~1{userId}~1rank/get/responses/200'
+        '400':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/matches:
+    parameters:
+      - $ref: '#/components/parameters/Mode'
+    post:
+      operationId: proxyMatch
+      tags: [Application proxy]
+      summary: Forward one idempotent ten-player match result
+      description: Preserve the operator's Idempotency-Key and raw body; no automatic retry or new key after an ambiguous failure.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Stable application key reused for an operator-initiated retry of the same result.
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        $ref: 'openapi.yaml#/paths/~1matches/post/requestBody'
+      responses:
+        '201':
+          $ref: 'openapi.yaml#/components/responses/MatchResult'
+        '200':
+          $ref: 'openapi.yaml#/components/responses/MatchResult'
+        '400':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
+  /api/explain:
+    parameters:
+      - $ref: '#/components/parameters/Mode'
+    post:
+      operationId: proxyExplain
+      tags: [Application proxy]
+      summary: Forward an allowlisted plan request
+      description: Preserve the application's named-query, bound-parameter, timeout and rate-limit guarantees; no arbitrary SQL is accepted.
+      requestBody:
+        $ref: 'openapi.yaml#/paths/~1explain/post/requestBody'
+      responses:
+        '200':
+          $ref: 'openapi.yaml#/paths/~1explain/post/responses/200'
+        '400':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
+  /runner/runs:
+    post:
+      operationId: proxyCreateRun
+      tags: [Runner proxy]
+      summary: Start one configured benchmark preset with server-side signing
+      description: |
+        Require operator session/CSRF, validate the project preset and allowed
+        mode, then sign upstream bytes with a fresh nonce under proposed
+        ADR-0026. The browser never supplies signing headers. A run starts
+        load only; it does not prepare SQL migrations. Aidan prepares a step
+        with the CLI before selecting it. Do not automatically retry this POST.
+      security:
+        - OperatorSession: []
+          OperatorCSRF: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: 'openapi.yaml#/components/schemas/RunRequest'
+                - type: object
+                  properties:
+                    preset:
+                      type: string
+                      enum: [mixed-traffic, chat-flood, thundering-herd, match-burst]
+                    mode_or_step:
+                      type: string
+                      enum: [mode1, mode2, mode3, A0, A1, A1b, A2, A3, A4, A5, A6, A7, A8, A8b, A10, A11, A12, A13]
+                    rate_ladder:
+                      type: array
+                      items:
+                        type: integer
+                        minimum: 1
+                        maximum: 1500
+      responses:
+        '201':
+          $ref: 'openapi.yaml#/paths/~1runs/post/responses/201'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: 'openapi.yaml#/paths/~1runs/post/responses/409'
+        default:
+          $ref: '#/components/responses/Failure'
+  /runner/runs/{id}:
+    parameters:
+      - $ref: 'openapi.yaml#/components/parameters/RunId'
+    get:
+      operationId: proxyGetRun
+      tags: [Runner proxy]
+      summary: Read a current or completed run through the operator session
+      description: Sign each upstream GET with a fresh nonce; the runner retains its existing in-memory lookup lifecycle.
+      security:
+        - OperatorSession: []
+          OperatorCSRF: []
+      responses:
+        '200':
+          $ref: 'openapi.yaml#/paths/~1runs~1{id}/get/responses/200'
+        '400':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
+  /runner/runs/{id}/stream:
+    parameters:
+      - $ref: 'openapi.yaml#/components/parameters/RunId'
+    get:
+      operationId: proxyRunStream
+      tags: [Runner proxy]
+      summary: Stream client-side k6 metrics using a CSRF-bearing fetch
+      description: |
+        Use fetch with the session cookie and CSRF header, not native
+        EventSource. The gateway signs one upstream GET per connection and
+        streams frames without whole-response buffering. Reconnect signs a
+        new request and fetches the current run record; there is no event
+        replay. Expiry/logout closes gateway streams, not the k6 process.
+        p95_ms is client-side k6 latency and must never be labelled server p95.
+      security:
+        - OperatorSession: []
+          OperatorCSRF: []
+      responses:
+        '200':
+          $ref: 'openapi.yaml#/paths/~1runs~1{id}~1stream/get/responses/200'
+        '400':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
+components:
+  parameters:
+    Mode:
+      name: X-DB-Mode
+      in: header
+      required: true
+      description: Explicit per-request selection from the operator-configured allowed list; never mutates a global mode.
+      schema:
+        $ref: 'openapi.yaml#/components/schemas/ApiMode'
+  securitySchemes:
+    OperatorSession:
+      type: apiKey
+      in: cookie
+      name: operator_session
+      description: Opaque local operator cookie; HttpOnly, SameSite=Strict, server-memory-only session, eight-hour expiry.
+    OperatorCSRF:
+      type: apiKey
+      in: header
+      name: X-Operator-CSRF
+      description: Session-bound CSRF token returned only by a trusted same-origin GET /session.
+    DemoUserId:
+      $ref: 'openapi.yaml#/components/securitySchemes/DemoUserId'
+  responses:
+    Failure:
+      description: |
+        Preserve upstream error statuses and JSON. Gateway failures also use
+        {error}: 400 for invalid route parameters/mode, 401 for absent/expired
+        session, 403 for invalid origin/CSRF, 413 for an oversized body, 502 for
+        unavailable upstream and 504 for timeout. A failed write response does
+        not prove no commit occurred. Do not forward secrets or signing headers.
+      content:
+        application/json:
+          schema:
+            $ref: 'openapi.yaml#/components/schemas/Error'

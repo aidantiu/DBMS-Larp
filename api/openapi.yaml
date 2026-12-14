@@ -32,6 +32,8 @@ servers:
 security:
   - DemoUserId: []
 tags:
+  - name: Discovery
+    description: Proposed mode-independent demo identity and membership reads, owned by Xian.
   - name: Messaging
     description: James Russel owns channel pages, history, search and committed writes.
   - name: Leaderboard
@@ -53,8 +55,76 @@ x-review:
     - Approve the admin signing boundary; never put the HMAC key in a VITE variable or shipped bundle.
     - The runner has no CORS/preflight support; direct cross-origin browser access is not yet available.
     - Native EventSource cannot send signing headers; use an approved signed fetch stream or server-side bridge.
-    - Define server discovery and the global-mode toggle before adding routes not specified here.
+    - Review proposed ADR-0026 for identity/server discovery, per-request mode selection and the loopback operator gateway.
+    - ADR-0026 proposes nonce-bound upstream signing; the runner section below still describes the unmodified two-header implementation.
 paths:
+  /me:
+    parameters:
+      - $ref: '#/components/parameters/Mode'
+    get:
+      operationId: currentUser
+      tags: [Discovery]
+      summary: Resolve the selected existing demo identity
+      description: |
+        Proposed by ADR-0026, owned by Xian and reviewed by frontend consumers.
+        Resolve X-User-Id to a reference user; invalid/nonexistent identity is
+        401. Return metadata only, with no invented default user or server.
+        This read is mode-independent and outside the measured workload.
+      x-status: proposed
+      responses:
+        '200':
+          description: The selected existing demo user's public identity.
+          headers:
+            Server-Timing:
+              $ref: '#/components/headers/ServerTiming'
+            X-Query-Time-Ms:
+              $ref: '#/components/headers/QueryTime'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Failure'
+  /me/servers:
+    parameters:
+      - $ref: '#/components/parameters/Mode'
+    get:
+      operationId: userServers
+      tags: [Discovery]
+      summary: List the selected demo user's server memberships
+      description: |
+        Proposed by ADR-0026, owned by Xian and reviewed by James Russel.
+        Use the selected user's reference memberships, in numeric server-ID
+        ascending order. after is exclusive. Return next_after only when more
+        rows exist; empty membership lists return servers=[] and next_after=null.
+        Metadata is mode-independent, outside the ablation workload, and does
+        not add normalized joins to Mode 1's measured queries.
+      x-status: proposed
+      parameters:
+        - $ref: '#/components/parameters/ServerAfter'
+        - $ref: '#/components/parameters/ServerLimit'
+      responses:
+        '200':
+          description: One page of real memberships for X-User-Id.
+          headers:
+            Server-Timing:
+              $ref: '#/components/headers/ServerTiming'
+            X-Query-Time-Ms:
+              $ref: '#/components/headers/QueryTime'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Failure'
   /servers/{serverId}/channels:
     parameters:
       - $ref: '#/components/parameters/ServerId'
@@ -618,6 +688,21 @@ components:
         The path excludes the query string; GET body is empty. Keep this key
         out of git, URLs, logs and bundled frontend configuration.
   parameters:
+    ServerAfter:
+      name: after
+      in: query
+      description: Exclusive numeric server-ID cursor for the selected user's memberships.
+      schema:
+        $ref: '#/components/schemas/Id'
+    ServerLimit:
+      name: limit
+      in: query
+      description: Maximum memberships in one server-rail page.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 50
     ServerId:
       name: serverId
       in: path
@@ -728,6 +813,34 @@ components:
           schema:
             $ref: '#/components/schemas/MatchResult'
   schemas:
+    User:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+    ServerPage:
+      type: object
+      required: [servers, next_after]
+      properties:
+        servers:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                $ref: '#/components/schemas/Id'
+              name:
+                type: string
+        next_after:
+          description: Last returned server ID if another page exists; otherwise null.
+          oneOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
     Id:
       type: string
       pattern: '^[1-9][0-9]{0,18}$'
