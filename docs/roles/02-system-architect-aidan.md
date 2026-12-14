@@ -123,14 +123,14 @@ Deploying a change: `ssh azureuser@host-a 'cd /opt/dbms && git pull --ff-only &&
 - [ ] Wed 16 Dec: run script, four dashboards, first Mixed Traffic run on Mode 2
 - [ ] Thu 17 Dec: gate runs with Daniel; start the overnight ablation run
 - [ ] Fri 18 Dec: results table for every mode and step; ADR sweep with Jerico
-- [ ] Sat 19 Dec: demo environment on standby; after delivery, delete the `dbms-capstone` resource group (account task 5)
+- [ ] Sat 19 Dec: demo environment on standby; after delivery, `terraform destroy` in `infra/azure/` (account task 4)
 - [ ] Ongoing: approve or reject ADRs the same day
 
 ## Risks and open questions
 
 - Postgres has 2.5 vCPU, so the 1,000 RPS gate may not hold. If Mode 2's knee is lower, the 70% fallback in [Load targets](../00-high-level-spec.md#load-targets) applies.
 - If the vCPU quota in East Asia is below 4, Host A drops to `Standard_D2as_v5` (2 vCPU, 8 GB): Postgres 1 vCPU, and the gate almost certainly falls back to 70% of the knee. Needs an ADR.
-- The $100 credit covers about three weeks of Host A. A forgotten resource group keeps spending it after delivery.
+- The trial credit covers a few weeks of Host A. A forgotten `terraform destroy` keeps spending it after delivery; the budget cap deallocates the VM at $40.
 - A Tailscale relay instead of a direct link adds latency to client-side p95. The gate uses server-side p95 for this reason.
 - The Raspberry Pi may not reach 1,500 RPS. Check its CPU and k6 `dropped_iterations` on Wednesday's first run; if it falls short, move that preset to a teammate's laptop and record an ADR.
 - Prometheus, the k6 runner and the frontend use the Tailscale name host-a, never an IP, so a rebuilt VM needs no config changes.
