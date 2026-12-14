@@ -66,7 +66,7 @@ The runner and the older security role file disagree on signing and replay prote
 
 ### Delivery tracking
 
-Six [phase milestones](https://github.com/aidantiu/DBMS-Larp/milestones) and twenty [Must issues](https://github.com/aidantiu/DBMS-Larp/issues?q=is%3Aissue%20label%3Apriority%3Amust) record the required scope, named role owners, target dates and acceptance criteria. Owner labels remain authoritative where an account mapping is unconfirmed: JC, Ethan and Jerico have not been assigned guessed GitHub accounts.
+Six [phase milestones](https://github.com/aidantiu/DBMS-Larp/milestones) and twenty [Must issues](https://github.com/aidantiu/DBMS-Larp/issues?q=is%3Aissue%20label%3Apriority%3Amust) record the required scope, named role owners, target dates and acceptance criteria. Owner labels remain authoritative where an account mapping is unconfirmed: JC and Ethan have no confirmed GitHub assignee; Jerico's issues are assigned to `delatorrecj`.
 
 Joshua's issues:
 
@@ -78,7 +78,9 @@ Joshua's issues:
 | App feed, rank badges and leaderboard | [#23](https://github.com/aidantiu/DBMS-Larp/issues/23) |
 | Integration, freeze, rehearsals and delivery | [#27](https://github.com/aidantiu/DBMS-Larp/issues/27) |
 
-The GitHub Projects board remains pending Projects-scope authorization; creating milestones and issues alone does not complete that board task.
+Joshua's Projects authorization is available. The required board must be **Aidan-owned** so it can appear in the repository's Projects tab: GitHub rejects attaching a project owned by a different account. Aidan must create the project under `aidantiu` and grant `JoshuaHM-p4` project-admin access before Joshua can attach and populate it.
+
+A [temporary Joshua-owned delivery board](https://github.com/users/JoshuaHM-p4/projects/1) contains all twenty Must issues, preserving owners and phase milestones, with Todo, In Progress and Done columns. It is not the accepted replacement for the required Aidan-owned board; [issue #10](https://github.com/aidantiu/DBMS-Larp/issues/10) remains open.
 
 ### Team daily plan
 
@@ -101,7 +103,7 @@ Aidan owns the Azure subscription that pays for Host A ([ADR-0019](../adr/0019-h
 
 - [ ] Mon 14 Dec: board, issues per role, `openapi.yaml` draft
   - [x] Six phase milestones and twenty Must issues, each with an explicit owner and acceptance criteria
-  - [ ] GitHub Projects board linked and populated (Projects authorization pending)
+  - [ ] Required Aidan-owned Projects board linked and populated (waiting for Aidan to create it and grant Joshua project-admin access)
   - [x] OpenAPI draft written with a repeatable schema-validation check; endpoint-owner approvals remain pending
 - [ ] Tue 15 Dec: API contract sign-offs; `/admin` scaffold on mocks
 - [ ] Wed 16 Dec: `/app` feed, rank badges and leaderboard drawer on mocks
