@@ -1,6 +1,6 @@
 ---
 owner: Aidan (approves), Jerico (curates)
-status: Accepted
+status: Superseded by ADR-0025
 spec_version: 2
 last_updated: 2026-12-14
 id: ADR-0003

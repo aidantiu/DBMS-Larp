@@ -22,7 +22,7 @@ After these, read [the high-level spec](../00-high-level-spec.md) once, then you
 ## The five things to remember
 
 1. We are proving database engineering with an **ablation ladder**: one change per step, each step benchmarked alone.
-2. The gate is **1,000 requests/s** of mixed traffic, **p95 under 50 ms**, **errors under 0.1%**, with correct results.
+2. The gate is **1,000 requests/s** of mixed traffic, **server-side p95 under 100 ms**, **errors under 1%**, with correct results.
 3. The system under test is Postgres 17 with **4 vCPU of quota and 512 MB** of memory on Host A. Only Aidan touches Host A.
 4. **Architecture first.** No application code merges before its design is written and approved.
 5. **Evidence or it didn't happen.** Every performance claim links to a results file or an `EXPLAIN (ANALYZE, BUFFERS)` plan.

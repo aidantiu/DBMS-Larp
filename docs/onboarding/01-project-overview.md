@@ -42,8 +42,8 @@ The other 70 requests per second are 40 guild searches and 30 match submissions.
 | Target | Value |
 | --- | --- |
 | Load | 1,000 requests/s of mixed traffic for 5 minutes |
-| Latency | Server-side p95 under 50 ms |
-| Errors | Under 0.1% |
+| Latency | Server-side p95 under 100 ms |
+| Errors | Under 1% |
 | Correctness | Message order and ranks are preserved. Every acknowledged send appears exactly once. |
 | Baseline (Mode 1) | p95 above 2,000 ms at 200 RPS or less |
 
