@@ -24,8 +24,8 @@ Own every table, index and query plan, so each ablation step changes exactly one
 | `db/0nf_slow.sql` | 2 | Denormalized tables load the full seed; no secondary indexes; `autovacuum_enabled = false` on every `*_raw` table ([ADR-0022](../adr/0022-seeded-bloat-for-mode-1.md)) |
 | `db/migrations/ablation/A1b.sql` | 3 | `VACUUM FULL` on the `*_raw` tables and autovacuum back on; `down` restores the bloat snapshot |
 | `db/3nf_fast.sql` | 2 | All 3NF tables, keys, foreign keys, partitions and Mode 2 indexes |
-| `db/migrations/ablation/A2.sql` to `A11.sql` | 3 | Each file adds or drops only its step's objects and has a matching `down` file |
-| `db/queries/` named query set | 3 | Every API query exists as a named, parameterized file; these are also the `/explain` allowlist |
+| `db/migrations/ablation/A2.sql` to `A11.sql` | 3 | Each file adds or drops only its step's objects and has a matching `<STEP>.down.sql`; files manage their own transactions (`loadtest/run-step.sh` runs them as-is) |
+| `db/queries/` named query set | 3 | Every API query exists as a named, parameterized file (`<name>.sql`); these are also the `/explain` allowlist. A `<name>.args` file with one line of sample SQL literals for `$1, $2, ...` lets `loadtest/run-step.sh` save its EXPLAIN plan |
 | Rank bucket trigger | 3 | Bucket counts match a full recount after a 10,000-match burst |
 | EXPLAIN evidence | 4 | `EXPLAIN (ANALYZE, BUFFERS)` for every query at every step saved in `results/` |
 

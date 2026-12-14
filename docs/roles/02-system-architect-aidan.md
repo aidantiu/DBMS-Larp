@@ -57,21 +57,34 @@ Defined in `components/kube-prometheus-stack/values.yaml` (`additionalScrapeConf
 
 ### Grafana dashboards
 
-1. **API latency:** p50, p95, p99 and RPS by route, mode and step; error rate.
-2. **Postgres:** CPU, buffer hit ratio, temp bytes, lock waits, deadlocks, autovacuum runs, top statements.
-3. **Containers:** CPU use against quota, throttled periods, memory against limit, for every Host A container.
-4. **Ablation compare:** one panel per step, same axes, for side-by-side reading.
+All four live in one ConfigMap, `components/kube-prometheus-stack/manifests/grafana-dbms-host-a-dashboard-configmap.yaml` in platform-gitops, and link to each other through the `dbms` tag.
+
+1. **DBMS / 1 API latency** (`dbms-api`): p50, p95, p99 and RPS by route, mode and step; error rate (needs a `status` label on `http_request_duration_seconds`); database query p95. Filters: mode, step, route.
+2. **DBMS / 2 Postgres** (`dbms-postgres`): CPU against quota, buffer hit ratio, connections, transactions, temp bytes, deadlocks, locks by mode, dead tuples by table, autovacuum runs, top statements.
+3. **DBMS / 3 Containers** (`dbms-containers`): CPU use against quota, throttled periods, memory against limit, for every Host A container.
+4. **DBMS / 4 Ablation compare** (`dbms-ablation`): one p95 panel and one RPS panel per step, repeated from the `step` label, with fixed axes (0 to 1 s, 0 to 1,200 RPS).
 
 ### k6 runner API
 
-- `POST /runs` with body `{preset, mode_or_step, rate_ladder, duration}` and an HMAC-SHA256 header (Xian's scheme). Returns a run ID.
+Code and signing details: `loadtest/runner/` (Go, stdlib only) and its README. Start it with `cd loadtest/runner && go run .` after setting `K6_RUNNER_HMAC_KEY`.
+
+- Every request carries `X-Timestamp` (Unix seconds, at most 300 s off) and `X-Signature: sha256=<hex>`, the HMAC-SHA256 of `timestamp\nMETHOD\npath\nbody`. Xian reviews the scheme.
+- `POST /runs` with body `{preset, mode_or_step, rate_ladder, duration}`, where `duration` is the hold per rung. Returns a run ID.
 - `GET /runs/{id}/stream`: server-sent events with RPS, p95 and error rate every second.
 - `GET /runs/{id}`: final summary. The runner also writes it to `results/<step>/<run-id>.json`.
 - One run at a time. A second request gets `409`.
 
 ### Ablation run script
 
-For each step: apply that step's migration (JC), `VACUUM (ANALYZE)`, `CHECKPOINT`, restart Postgres, warm up for 60 s at 25%, run the rate ladder 3 times, save k6 summaries, Prometheus snapshots and EXPLAIN plans to `results/<step>/`.
+`loadtest/run-step.sh <step|mode1|mode2|mode3> [--preset P] [--ladder 100,200,...] [--duration D] [--repeats N] [--dry-run]`, run from Aidan's laptop with the runner up:
+
+1. Move the schema to the target step: apply `db/migrations/ablation/<STEP>.sql` for each step forward, or `<STEP>.down.sql` backward, and record the step in table `ablation_state`. API-only steps (A1, A3, A4, A10, A12, A13) have no file.
+2. `VACUUM (ANALYZE)`, `CHECKPOINT`, restart the Postgres container.
+3. Warm up for 60 s at 25% of the first rate, and delete that result.
+4. Run the ladder: once with 2 minutes per rate for ablation steps, 3 times with 5 minutes for modes ([ADR-0012](../adr/README.md#index)).
+5. Save k6 summaries, Prometheus snapshots (Grafana datasource proxy, needs `GRAFANA_TOKEN`) and EXPLAIN plans for `db/queries/` to `results/<step>/`. EXPLAIN runs inside a rolled-back transaction.
+
+`--dry-run` prints the migration plan without changing anything.
 
 ### Azure account: Aidan
 
