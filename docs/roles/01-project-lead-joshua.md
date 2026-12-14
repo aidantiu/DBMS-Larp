@@ -47,6 +47,7 @@ Keep eight people building the right things in the right order, and own the Reac
 - Daily cadence until 19 December: a 15-minute standup at 09:00, and an end-of-day check against the exit checks in [Day-by-day plan](../00-high-level-spec.md#day-by-day-plan).
 - Definition of done: merged to `main`, tests pass in CI, role file updated, ADR added if the change drifts from the spec.
 - The frontend is built against mocks generated from `openapi.yaml` from Tuesday and wired to the real API on Thursday (ADR-0011).
+- Delivery package selected on 14 December for 19 December: report, deck, live demo and fallback recording. Jerico records the fallback on Friday after rehearsal 1. Instructor-specific submission requirements still need confirmation.
 
 ### Team daily plan
 

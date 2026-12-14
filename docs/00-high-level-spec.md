@@ -500,7 +500,7 @@ The overnight ablation run takes about 6 hours: 15 steps, each with resets and a
 - [x] Global leaderboard: dropped; server leaderboards only ([ADR-0013](adr/README.md#index))
 - [x] Disk IOPS throttling on Postgres: yes, 3,000 IOPS and 125 MB/s ([ADR-0015](adr/README.md#index))
 - [x] PostgreSQL major version to pin
-- [ ] Submission format for 19 December: report, deck, live demo, recording (kept open)
+- [x] Team delivery package for 19 December: report, deck, live demo and fallback recording (selected by Joshua on 14 December). This is the team's plan, not confirmation of instructor requirements.
 
 ## Sources
 
