@@ -55,6 +55,8 @@ Keep the written record true to what was built, and turn the results into a repo
 
 ### Presentation flow
 
+Joshua selected the team's 19 December delivery package on 14 December: report, deck, live demo and fallback recording. Record the fallback on Friday after rehearsal 1.
+
 1. Thesis in one sentence
 2. Mode 1 live: a slow channel page and its EXPLAIN plan
 3. The ablation ladder chart: which step bought how much
@@ -76,4 +78,4 @@ Keep the written record true to what was built, and turn the results into a repo
 
 - A live demo can fail on the day. Record the fallback video on Friday, after rehearsal 1.
 - Results arrive late, from the Thursday overnight run. Write chapters 1 to 3 first and leave result placeholders.
-- The submission format for 19 December is not confirmed yet. Confirm it with Joshua on Monday.
+- The team delivery package is decided; instructor-specific submission requirements still need confirmation.
