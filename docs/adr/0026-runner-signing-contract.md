@@ -3,7 +3,7 @@ owner: Xian
 status: Proposed
 spec_version: 2
 last_updated: 2026-12-14
-id: ADR-0025
+id: ADR-0026
 title: "Runner signing contract and browser trust boundary"
 date: 2026-12-14
 author: Joshua
@@ -11,7 +11,7 @@ approver: Xian
 spec_section: docs/roles/07-platform-security-xian.md#webhook-signing
 ---
 
-# ADR-0025: Runner signing contract and browser trust boundary
+# ADR-0026: Runner signing contract and browser trust boundary
 
 ## Planned
 

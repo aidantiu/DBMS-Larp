@@ -68,7 +68,8 @@ Links to results/, EXPLAIN plans, benchmark runs or issues.
 
 | ADR | Decision | Status | Date | Approver |
 | --- | --- | --- | --- | --- |
-| [ADR-0025](0025-runner-signing-contract.md) | Review the existing runner HMAC protocol, restore planned replay protection and approve a server-side admin signing boundary before frontend implementation | Proposed | 2026-12-14 | Xian |
+| [ADR-0026](0026-runner-signing-contract.md) | Review the existing runner HMAC protocol, restore planned replay protection and approve a server-side admin signing boundary before frontend implementation | Proposed | 2026-12-14 | Xian |
+| [ADR-0025](0025-realistic-latency-targets.md) | Gate stays 1,000 RPS but server-side p95 < 100 ms and errors < 1%; preset targets relaxed; runs where the laptop was the limit are marked invalid | Accepted | 2026-12-14 | Aidan |
 | [ADR-0024](0024-host-a-nightly-shutdown.md) | Host A is deallocated nightly 02:00 to 09:00 Hong Kong time; the stop schedule is disabled Thursday night for the ablation run | Accepted | 2026-12-14 | Aidan |
 | [ADR-0023](0023-postgres-exporter-cpu.md) | `postgres_exporter` gets 0.2 vCPU (quotas total 4.1 on 4 vCPU) | Accepted | 2026-12-14 | Aidan |
 | [ADR-0022](0022-seeded-bloat-for-mode-1.md) | Mode 1 `*_raw` tables start bloated (autovacuum off, `seeder bloat`); new step A1b removes the bloat | Accepted | 2026-12-14 | Aidan |
@@ -90,6 +91,6 @@ Links to results/, EXPLAIN plans, benchmark runs or issues.
 | [ADR-0006](0006-ablation-ladder.md) | Results are reported as an ablation ladder, one change per step | Accepted | 2026-12-13 | Aidan |
 | [ADR-0005](0005-docker-cpu-quota.md) | Docker CPU quota without core pinning; throttling measured | Accepted | 2026-12-13 | Aidan |
 | [ADR-0004](0004-self-hosted-postgres.md) | Self-hosted Postgres (4 vCPU, 512 MB) is the system under test; managed Postgres optional | Accepted | 2026-12-13 | Aidan |
-| [ADR-0003](0003-pass-gate.md) | Pass gate is 1,000 RPS mixed traffic, p95 < 50 ms, errors < 0.1% | Accepted | 2026-12-13 | Aidan |
+| [ADR-0003](0003-pass-gate.md) | Pass gate is 1,000 RPS mixed traffic, p95 < 50 ms, errors < 0.1% | Superseded by ADR-0025 | 2026-12-13 | Aidan |
 | [ADR-0002](0002-exact-ranks.md) | Ranks are exact at read time | Accepted | 2026-12-13 | Aidan |
 | [ADR-0001](0001-mmr-per-server.md) | MMR is stored per server | Accepted | 2026-12-13 | JC |

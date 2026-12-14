@@ -55,7 +55,7 @@ The [OpenAPI draft](../../api/openapi.yaml) covers messaging, matches, server ra
 
 Validate the draft with `npx --yes @redocly/cli@2.91.0 lint api/openapi.yaml --config .redocly.yaml`; the `openapi` workflow runs that same command. No application code or generated frontend mocks are authorized by a passing schema check. Application response details require review; the runner section documents existing code, not a new implementation.
 
-The runner and the older security role file disagree on signing and replay protection. [Proposed ADR-0025](../adr/0025-runner-signing-contract.md) records the discrepancy. The browser signing/streaming boundary, server discovery and global-mode interface still need approved designs before those parts are built. The runner HMAC key must never enter a frontend bundle.
+The runner and the older security role file disagree on signing and replay protection. [Proposed ADR-0026](../adr/0026-runner-signing-contract.md) records the discrepancy. The browser signing/streaming boundary, server discovery and global-mode interface still need approved designs before those parts are built. The runner HMAC key must never enter a frontend bundle.
 
 ## Project management
 

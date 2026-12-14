@@ -22,7 +22,7 @@ Build every chat endpoint in all three modes and every relevant ablation step, s
 | Deliverable | Phase | Done when |
 | --- | --- | --- |
 | Read endpoints (page, history, search) | 3 | Work for A0 to A11 and return the same messages in every mode |
-| Send message with micro-batch writer | 3 | Chat Flood at 1,500 RPS: p95 < 50 ms, zero acknowledged writes lost |
+| Send message with micro-batch writer | 3 | Chat Flood at 1,000 RPS: p95 < 100 ms, zero acknowledged writes lost |
 | `singleflight` and latest-page cache | 5 | Thundering Herd preset (1,500 RPS) passes in Mode 3 |
 | SSE channel stream (cut, ADR-0011) | 6 | New messages reach open clients |
 

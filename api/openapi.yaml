@@ -48,7 +48,7 @@ x-review:
   open_points:
     - Confirm application envelopes, status codes, page bounds and match winner encoding.
     - Confirm duplicate match keys with conflicting payloads and deterministic retry responses.
-    - Reconcile the single-header design with the implemented runner protocol; proposed ADR-0025 records the discrepancy.
+    - Reconcile the single-header design with the implemented runner protocol; proposed ADR-0026 records the discrepancy.
     - The runner currently checks timestamp skew but does not retain signatures to prevent replay.
     - Approve the admin signing boundary; never put the HMAC key in a VITE variable or shipped bundle.
     - The runner has no CORS/preflight support; direct cross-origin browser access is not yet available.

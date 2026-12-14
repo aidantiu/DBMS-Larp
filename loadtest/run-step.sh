@@ -126,6 +126,51 @@ run_ladder() { # ladder duration -> prints run id once finished, fails on runner
   echo "$id"
 }
 
+# --- run validity (the laptop load generator must not be the limit; ADR-0021) ---
+dur_secs() { # Go-style duration (90s, 2m, 1m30s, 1h) -> seconds
+  local d=$1 total=0 n
+  while [[ $d =~ ^([0-9]+)([hms])(.*)$ ]]; do
+    n=${BASH_REMATCH[1]}
+    case ${BASH_REMATCH[2]} in h) total=$((total + n * 3600));; m) total=$((total + n * 60));; s) total=$((total + n));; esac
+    d=${BASH_REMATCH[3]}
+  done
+  [[ -z $d ]] || die "cannot parse duration $1"
+  echo "$total"
+}
+
+# A relayed (DERP) path adds latency and jitter to client-side numbers. The first ping often goes through
+# DERP while the direct path is set up, so only the last of 5 pings counts.
+check_direct_path() {
+  local last
+  last=$(tailscale ping -c 5 "${HOST_A#*@}" 2>&1 | tail -n1)
+  [[ $last == *"via DERP"* || $last != pong* ]] && die "no direct Tailscale path to Host A ($last); fix the network, then rerun"
+  log "path: ${last#pong from }"
+}
+
+# Invalid when k6 dropped iterations (the laptop could not keep the arrival rate) or sent under 95% of the
+# planned requests (sum of rung RPS x hold). Writes results/<label>/<id>.invalid with the reasons.
+# Only checked when the run passed its thresholds: past the knee (status failed, e.g. Mode 1 aborting at
+# p95 > 10 s), a slow server also exhausts k6's VUs and stops the run early, so drops are expected there.
+validate_run() { # run-id
+  local id=$1 f="$OUT/$1.json" planned reqs dropped reasons=() secs status
+  [[ -f $f ]] || { log "run $id: no results file"; return 1; }
+  status=$(jq -r .status "$f")
+  [[ $status == passed ]] || { log "run $id: $status (past the knee), generator checks skipped"; return 0; }
+  secs=$(dur_secs "$DURATION")
+  planned=$(( $(tr ',' '+' <<<"$LADDER") ))
+  planned=$(( planned * secs ))
+  reqs=$(jq -r '.summary.metrics.http_reqs.count // 0 | floor' "$f")
+  dropped=$(jq -r '.summary.metrics.dropped_iterations.count // 0 | floor' "$f")
+  (( dropped > 0 )) && reasons+=("k6 dropped $dropped iterations: the laptop could not keep up")
+  (( reqs * 100 < planned * 95 )) && reasons+=("sent $reqs of $planned planned requests (under 95%)")
+  if (( ${#reasons[@]} )); then
+    printf '%s\n' "${reasons[@]}" > "$OUT/$id.invalid"
+    log "run $id INVALID: ${reasons[*]}"
+    return 1
+  fi
+  log "run $id valid: $reqs/$planned requests, 0 dropped"
+}
+
 snapshot_prometheus() { # start end
   [[ -n ${GRAFANA_TOKEN:-} ]] || { log "GRAFANA_TOKEN unset: skipping Prometheus snapshots"; return; }
   local start=$1 end=$2 name q c="name=\"$PG_CONTAINER\",cpu=\"total\""
@@ -210,12 +255,19 @@ WID=$(run_ladder "$WARM" 60s)
 rm -f "$OUT/$WID.json"
 
 mkdir -p "$OUT"
+INVALID=0
 for (( r = 1; r <= REPEATS; r++ )); do
   log "ladder run $r/$REPEATS"
+  check_direct_path
   START=$(date +%s)
-  run_ladder "$LADDER" "$DURATION" >/dev/null
+  RID=$(run_ladder "$LADDER" "$DURATION")
   snapshot_prometheus "$START" "$(date +%s)"
+  validate_run "$RID" || INVALID=$((INVALID + 1))
 done
 
 save_explains
+if (( INVALID )); then
+  log "done with $INVALID invalid run(s): see results/$LABEL/*.invalid; rerun them before using the numbers"
+  exit 2
+fi
 log "done: results in results/$LABEL/"

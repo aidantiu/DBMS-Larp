@@ -83,6 +83,7 @@ Code and signing details: `loadtest/runner/` (Go, stdlib only) and its README. S
 3. Warm up for 60 s at 25% of the first rate, and delete that result.
 4. Run the ladder: once with 2 minutes per rate for ablation steps, 3 times with 5 minutes for modes ([ADR-0012](../adr/README.md#index)).
 5. Save k6 summaries, Prometheus snapshots (Grafana datasource proxy, needs `GRAFANA_TOKEN`) and EXPLAIN plans for `db/queries/` to `results/<step>/`. EXPLAIN runs inside a rolled-back transaction.
+6. Check each run ([ADR-0025](../adr/0025-realistic-latency-targets.md)): before it, a direct Tailscale path (not DERP); after it, if it passed its thresholds, zero `dropped_iterations` and at least 95% of the planned requests. A failing run gets `results/<step>/<run-id>.invalid` and the script exits 2.
 
 `--dry-run` prints the migration plan without changing anything.
 

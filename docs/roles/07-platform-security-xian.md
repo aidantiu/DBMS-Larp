@@ -60,7 +60,7 @@ Build the shared Go platform every endpoint runs on, and make sure nothing that'
 
 Header `X-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of t + "." + body>`. The runner rejects signatures older than 5 minutes and remembers seen signatures for 10 minutes to block replays.
 
-> Proposed drift: [ADR-0025](../adr/0025-runner-signing-contract.md) records that the existing runner instead uses `X-Timestamp` plus `X-Signature: sha256=...`, signs the method and path as well as the body, and does not retain signatures to prevent replay. Xian's protocol review and the admin browser trust-boundary approval remain pending; the OpenAPI draft does not constitute sign-off.
+> Proposed drift: [ADR-0026](../adr/0026-runner-signing-contract.md) records that the existing runner instead uses `X-Timestamp` plus `X-Signature: sha256=...`, signs the method and path as well as the body, and does not retain signatures to prevent replay. Xian's protocol review and the admin browser trust-boundary approval remain pending; the OpenAPI draft does not constitute sign-off.
 
 ### Secrets
 
