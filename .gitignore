@@ -6,3 +6,8 @@
 *.tfvars
 !*.tfvars.example
 crash.log
+
+# Local env files
+.env
+!.env.example
+.pgdata/
