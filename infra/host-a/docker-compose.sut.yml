@@ -1,0 +1,112 @@
+# Host A: system under test. Limits come from
+# docs/00-high-level-spec.md#host-a-container-limits (4 vCPU quota in total).
+# Postgres and Redis publish no ports: only containers on this network reach them.
+# Published ports are reachable over Tailscale; the Azure NSG blocks inbound TCP.
+name: dbms-sut
+
+services:
+  postgres:
+    image: postgres:17.12-alpine
+    restart: unless-stopped
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-dbms}
+      POSTGRES_USER: ${POSTGRES_USER:-dbms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/host-a/.env}
+    volumes:
+      # Host A: /data is the 3,000 IOPS Premium SSD v2 disk. Laptops: set PGDATA_HOST_DIR.
+      - ${PGDATA_HOST_DIR:-/data/pgdata}:/var/lib/postgresql/data
+      - ./postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    shm_size: 128mb
+    cpus: 2.5
+    mem_limit: 512m
+    memswap_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8.6-alpine
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --maxmemory
+      - 96mb
+      - --maxmemory-policy
+      - noeviction
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+    cpus: 0.25
+    mem_limit: 128m
+    memswap_limit: 128m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  go-api:
+    # Starts once api/ exists: `docker compose --profile app up -d`.
+    profiles: ["app"]
+    build: ../../api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-dbms}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-dbms}?sslmode=disable
+      REDIS_ADDR: redis:6379
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    cpus: 1
+    mem_limit: 256m
+    memswap_limit: 256m
+
+  postgres_exporter:
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_URI: postgres:5432/${POSTGRES_DB:-dbms}?sslmode=disable
+      DATA_SOURCE_USER: ${POSTGRES_USER:-dbms}
+      DATA_SOURCE_PASS: ${POSTGRES_PASSWORD}
+    command:
+      - --collector.stat_statements
+      - --collector.stat_statements.limit=50
+    ports:
+      - "9187:9187"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    cpus: 0.1
+    mem_limit: 64m
+    memswap_limit: 64m
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.55.1
+    restart: unless-stopped
+    privileged: true
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=5s
+      - --store_container_labels=false
+      - --disable_metrics=disk,diskIO,network,tcp,udp,percpu,sched,process,hugetlb,referenced_memory,resctrl,advtcp
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    devices:
+      - /dev/kmsg
+    ports:
+      - "8088:8080"
+    cpus: 0.15
+    mem_limit: 128m
+    memswap_limit: 128m
