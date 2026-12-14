@@ -1,8 +1,9 @@
 name: docs
 
 on:
+  # No path filter on PRs: lint and links are required checks on main, so they
+  # must report on every PR, including code-only ones.
   pull_request:
-    paths: ["**/*.md", ".markdownlint-cli2.jsonc", ".github/workflows/docs.yml"]
   push:
     branches: [main]
     paths: ["**/*.md", ".markdownlint-cli2.jsonc", ".github/workflows/docs.yml"]
