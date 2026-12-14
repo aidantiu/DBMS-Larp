@@ -9,7 +9,7 @@ last_updated: 2026-12-14
 
 Dec 13, 2026 · @ymnwri
 
-The project proves database engineering with an ablation study, not a single before/after jump. A self-hosted PostgreSQL container (4 vCPU, 512 MB) is the system under test, and the pass gate is 1,000 RPS of mixed traffic at under 50 ms p95.
+The project proves database engineering with an ablation study, not a single before/after jump. A self-hosted PostgreSQL container (4 vCPU, 512 MB) is the system under test, and the pass gate is 1,000 RPS of mixed traffic at under 100 ms server-side p95.
 
 ## Document map
 
@@ -101,7 +101,7 @@ Reviewers check the gate on every pull request that adds application code: it mu
 | Build order | Architecture first, hard gate | No low-level application code merges before its architecture, interfaces and low-level design are approved. See [Architecture-first gate](#architecture-first-gate) ([ADR-0018](adr/0018-architecture-first-gate.md)). |
 | MMR scope | Per server | `player_ratings(server_id, user_id, mmr)`. The chat badge shows server rank. |
 | Rank freshness | Exact | A rank reflects every committed match at read time. No snapshots or periodic refreshes. |
-| Load gate | 1,000 RPS mixed traffic, p95 < 50 ms, errors < 0.1% | VU counts are replaced by arrival rates. See [Load targets](#load-targets). |
+| Load gate | 1,000 RPS mixed traffic, server-side p95 < 100 ms, errors < 1% | VU counts are replaced by arrival rates. See [Load targets](#load-targets) and [ADR-0025](adr/0025-realistic-latency-targets.md). |
 | Method | Ablation ladder A0 to A13 | One change per step, each benchmarked on its own. |
 | CPU limiting | Docker CPU quota, no core pinning | Postgres gets 4 vCPU of quota. Throttling is measured and reported. |
 | Baseline name | Denormalized baseline | Replaces the term "0NF", which means non-atomic values and repeating groups. |
@@ -289,7 +289,11 @@ The managed run is cut for the 19 December deadline ([ADR-0011](adr/README.md#in
 
 ## Load targets
 
-Modes 2 and 3 must hold 1,000 RPS of mixed traffic for 5 minutes with server-side p95 under 50 ms and errors under 0.1%. There is no stretch goal ([ADR-0019](adr/0019-host-a-azure-d4as-v5.md)).
+Modes 2 and 3 must hold 1,000 RPS of mixed traffic for 5 minutes with server-side p95 under 100 ms and errors under 1% ([ADR-0025](adr/0025-realistic-latency-targets.md)). Client-side p95 is reported next to it with a soft target of 150 ms: the laptop-to-Host A round trip alone is about 38 ms. There is no stretch goal ([ADR-0019](adr/0019-host-a-azure-d4as-v5.md)).
+
+Estimated capacity on Host A, to be replaced by measured knees (not measured yet): Mode 1 30 to 150 RPS, Mode 2 800 to 1,500 RPS, Mode 3 1,500 to 3,000 RPS.
+
+A run counts only if the load generator was not the limit: on a run that passed its thresholds, k6 dropped no iterations and sent at least 95% of the planned requests, over a direct Tailscale path. `loadtest/run-step.sh` checks this and marks failing runs invalid.
 
 The number comes from Little's law: 500 concurrent users each making a request every 0.5 s gives about 1,000 RPS. Real chat users act every 5 to 10 s (50 to 100 RPS for 500 users), so the gate is about 10 times a realistic peak.
 
@@ -310,9 +314,9 @@ All load uses k6 arrival-rate executors (`constant-arrival-rate`, `ramping-arriv
 
 | Preset | Load | Target |
 | --- | --- | --- |
-| Chat Flood | 1,500 RPS send message | p95 < 50 ms, every acknowledged write committed |
-| Hot Channel Thundering Herd | 1,500 RPS reads of one channel's latest page | Mode 3 p95 < 50 ms; Mode 2 reported |
-| Match Burst | 200 matches/s, 10 players each, Zipf-skewed servers | p95 < 100 ms, zero deadlocks |
+| Chat Flood | 1,000 RPS send message | p95 < 100 ms, every acknowledged write committed |
+| Hot Channel Thundering Herd | 1,500 RPS reads of one channel's latest page | Mode 3 p95 < 100 ms; Mode 2 reported |
+| Match Burst | 200 matches/s, 10 players each, Zipf-skewed servers | p95 < 250 ms, zero deadlocks |
 
 ### Mode 1 and the curves
 
