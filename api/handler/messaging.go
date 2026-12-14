@@ -53,11 +53,15 @@ func (m *Messaging) ListChannels(w http.ResponseWriter, r *http.Request) {
 	// TODO: Replace with real query:
 	// SELECT id, name, category FROM channels WHERE server_id = $1 ORDER BY category, name
 
+	// Helper for nullable category
+	textChannels := "Text Channels"
+	community := "Community"
+
 	mockChannels := model.ChannelList{
 		Channels: []model.ChannelResponse{
-			{ID: "1001", Name: "general", Category: "Text Channels"},
-			{ID: "1002", Name: "match-results", Category: "Text Channels"},
-			{ID: "1003", Name: "off-topic", Category: "Community"},
+			{ID: "1001", ServerID: serverID, Name: "general", Category: &textChannels},
+			{ID: "1002", ServerID: serverID, Name: "match-results", Category: &textChannels},
+			{ID: "1003", ServerID: serverID, Name: "off-topic", Category: &community},
 		},
 	}
 
@@ -96,40 +100,49 @@ func (m *Messaging) ListMessages(w http.ResponseWriter, r *http.Request) {
 	// TODO: Call RankService.RanksFor(ctx, serverID, authorIDs) for rank badges
 
 	now := time.Now()
+	oldestID := "1789234567890123452"
+	nextPage := 2
 	mockMessages := model.MessagesPage{
 		Messages: []model.MessageResponse{
 			{
 				ID:        "1789234567890123456",
+				ChannelID: channelID,
 				Content:   "gg wp",
 				CreatedAt: now.Add(-1 * time.Minute),
 				Author:    model.Author{ID: "1789000000000000001", Name: "Faker", Rank: 1, MMR: 2150},
 			},
 			{
 				ID:        "1789234567890123455",
+				ChannelID: channelID,
 				Content:   "nice game everyone",
 				CreatedAt: now.Add(-2 * time.Minute),
 				Author:    model.Author{ID: "1789000000000000002", Name: "Chovy", Rank: 2, MMR: 2100},
 			},
 			{
 				ID:        "1789234567890123454",
+				ChannelID: channelID,
 				Content:   "that baron call was clean",
 				CreatedAt: now.Add(-3 * time.Minute),
 				Author:    model.Author{ID: "1789000000000000003", Name: "Zeus", Rank: 3, MMR: 2050},
 			},
 			{
 				ID:        "1789234567890123453",
+				ChannelID: channelID,
 				Content:   "jungle diff",
 				CreatedAt: now.Add(-4 * time.Minute),
 				Author:    model.Author{ID: "1789000000000000004", Name: "Canyon", Rank: 4, MMR: 2000},
 			},
 			{
 				ID:        "1789234567890123452",
+				ChannelID: channelID,
 				Content:   "lets go next",
 				CreatedAt: now.Add(-5 * time.Minute),
 				Author:    model.Author{ID: "1789000000000000005", Name: "Keria", Rank: 5, MMR: 1950},
 			},
 		},
-		HasMore: true,
+		HasMore:    true,
+		NextBefore: &oldestID, // keyset cursor for A3+
+		NextPage:   &nextPage, // OFFSET page for A0-A2
 	}
 
 	writeJSON(w, http.StatusOK, mockMessages)
@@ -150,22 +163,27 @@ func (m *Messaging) OldestMessages(w http.ResponseWriter, r *http.Request) {
 	// SELECT ... FROM messages WHERE channel_id = $1 ORDER BY id ASC LIMIT 50
 
 	now := time.Now()
+	newestID := "1000000000000000002"
 	mockMessages := model.MessagesPage{
 		Messages: []model.MessageResponse{
 			{
 				ID:        "1000000000000000001",
+				ChannelID: channelID,
 				Content:   "Welcome to the server!",
 				CreatedAt: now.Add(-720 * time.Hour), // 30 days ago
 				Author:    model.Author{ID: "1789000000000000001", Name: "Faker", Rank: 1, MMR: 2150},
 			},
 			{
 				ID:        "1000000000000000002",
+				ChannelID: channelID,
 				Content:   "First match tonight at 8pm",
 				CreatedAt: now.Add(-719 * time.Hour),
 				Author:    model.Author{ID: "1789000000000000002", Name: "Chovy", Rank: 2, MMR: 2100},
 			},
 		},
-		HasMore: true,
+		HasMore:    true,
+		NextBefore: &newestID, // cursor to load newer messages
+		NextPage:   nil,       // oldest doesn't use OFFSET
 	}
 
 	writeJSON(w, http.StatusOK, mockMessages)
@@ -206,6 +224,7 @@ func (m *Messaging) SendMessage(w http.ResponseWriter, r *http.Request) {
 	// Return the created message with mock data
 	mockMessage := model.MessageResponse{
 		ID:        "1789234567890999999", // TODO: real Snowflake ID
+		ChannelID: channelID,
 		Content:   req.Content,
 		CreatedAt: time.Now(),
 		Author: model.Author{
@@ -251,22 +270,25 @@ func (m *Messaging) SearchMessages(w http.ResponseWriter, r *http.Request) {
 	//                  WHERE c.server_id = $1 AND m.content_tsv @@ plainto_tsquery('simple', $2)
 
 	now := time.Now()
+	// Mock channel ID for search results (would come from DB join in real query)
+	mockChannelID := "1001"
 	mockResults := model.SearchResult{
 		Messages: []model.MessageResponse{
 			{
 				ID:        "1789234567890100001",
+				ChannelID: mockChannelID,
 				Content:   "that baron call was clean",
 				CreatedAt: now.Add(-3 * time.Minute),
 				Author:    model.Author{ID: "1789000000000000003", Name: "Zeus", Rank: 3, MMR: 2050},
 			},
 			{
 				ID:        "1789234567890100002",
+				ChannelID: mockChannelID,
 				Content:   "baron spawns in 2 mins",
 				CreatedAt: now.Add(-10 * time.Minute),
 				Author:    model.Author{ID: "1789000000000000004", Name: "Canyon", Rank: 4, MMR: 2000},
 			},
 		},
-		Total: 2,
 	}
 
 	writeJSON(w, http.StatusOK, mockResults)

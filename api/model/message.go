@@ -7,6 +7,7 @@ import "time"
 // IDs are strings because JavaScript loses precision on int64.
 type MessageResponse struct {
 	ID        string    `json:"id"`
+	ChannelID string    `json:"channel_id"`
 	Content   string    `json:"content"`
 	CreatedAt time.Time `json:"created_at"`
 	Author    Author    `json:"author"`
@@ -22,9 +23,10 @@ type Author struct {
 
 // ChannelResponse is a channel in a server.
 type ChannelResponse struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Category string `json:"category"`
+	ID       string  `json:"id"`
+	ServerID string  `json:"server_id"`
+	Name     string  `json:"name"`
+	Category *string `json:"category"` // nullable for uncategorized channels
 }
 
 // SendMessageRequest is the body for POST /channels/{channelId}/messages.
@@ -34,8 +36,10 @@ type SendMessageRequest struct {
 
 // MessagesPage is the response for paginated message lists.
 type MessagesPage struct {
-	Messages []MessageResponse `json:"messages"`
-	HasMore  bool              `json:"has_more"`
+	Messages   []MessageResponse `json:"messages"`
+	HasMore    bool              `json:"has_more"`
+	NextBefore *string           `json:"next_before"` // oldest ID for keyset pagination (A3+), null if no more
+	NextPage   *int              `json:"next_page"`   // next OFFSET page (A0-A2), null if no more
 }
 
 // ChannelList is the response for GET /servers/{serverId}/channels.
@@ -46,5 +50,4 @@ type ChannelList struct {
 // SearchResult is the response for GET /servers/{serverId}/search.
 type SearchResult struct {
 	Messages []MessageResponse `json:"messages"`
-	Total    int               `json:"total"`
 }
