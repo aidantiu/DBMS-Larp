@@ -1,0 +1,7 @@
+extends:
+  - recommended
+rules:
+  # No repository license has been declared; do not invent one in the contract.
+  info-license: off
+  # These are intentional local-development services, not placeholder public URLs.
+  no-server-example.com: off

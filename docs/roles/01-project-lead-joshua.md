@@ -42,12 +42,43 @@ Keep eight people building the right things in the right order, and own the Reac
 - `/admin` parts: mode and step switcher with live p95, load-test panel (presets from [Load targets](../00-high-level-spec.md#load-targets)) streaming from the k6 runner, plan inspector showing two EXPLAIN plans side by side, links to the Grafana dashboards (embeds cut, ADR-0011).
 - Credits footer for Oracle's Elixir and Leaguepedia (see Data rules).
 
+### API contract review
+
+The [OpenAPI draft](../../api/openapi.yaml) covers messaging, matches, server ranks, the EXPLAIN sandbox and the existing laptop runner. It is **not approved**. [Issue #11](https://github.com/aidantiu/DBMS-Larp/issues/11) tracks the required reviews:
+
+| Reviewer | Area | Approval |
+| --- | --- | --- |
+| James Russel | Messaging envelopes, pagination, search and committed writes | Pending |
+| Daniel | Match payloads, idempotency, exact ranks and leaderboards | Pending |
+| Xian | Demo identity, timing, EXPLAIN, HMAC and replay protection | Pending |
+| Aidan | Architecture, runner interoperability and admin signing boundary | Pending |
+
+Validate the draft with `npx --yes @redocly/cli@2.91.0 lint api/openapi.yaml --config .redocly.yaml`; the `openapi` workflow runs that same command. No application code or generated frontend mocks are authorized by a passing schema check. Application response details require review; the runner section documents existing code, not a new implementation.
+
+The runner and the older security role file disagree on signing and replay protection. [Proposed ADR-0025](../adr/0025-runner-signing-contract.md) records the discrepancy. The browser signing/streaming boundary, server discovery and global-mode interface still need approved designs before those parts are built. The runner HMAC key must never enter a frontend bundle.
+
 ## Project management
 
 - Daily cadence until 19 December: a 15-minute standup at 09:00, and an end-of-day check against the exit checks in [Day-by-day plan](../00-high-level-spec.md#day-by-day-plan).
 - Definition of done: merged to `main`, tests pass in CI, role file updated, ADR added if the change drifts from the spec.
 - The frontend is built against mocks generated from `openapi.yaml` from Tuesday and wired to the real API on Thursday (ADR-0011).
 - Delivery package selected on 14 December for 19 December: report, deck, live demo and fallback recording. Jerico records the fallback on Friday after rehearsal 1. Instructor-specific submission requirements still need confirmation.
+
+### Delivery tracking
+
+Six [phase milestones](https://github.com/aidantiu/DBMS-Larp/milestones) and twenty [Must issues](https://github.com/aidantiu/DBMS-Larp/issues?q=is%3Aissue%20label%3Apriority%3Amust) record the required scope, named role owners, target dates and acceptance criteria. Owner labels remain authoritative where an account mapping is unconfirmed: JC, Ethan and Jerico have not been assigned guessed GitHub accounts.
+
+Joshua's issues:
+
+| Work | Issue |
+| --- | --- |
+| Board, milestones and Must ownership | [#10](https://github.com/aidantiu/DBMS-Larp/issues/10) |
+| Contract draft and real endpoint-owner sign-offs | [#11](https://github.com/aidantiu/DBMS-Larp/issues/11) |
+| Minimal admin console | [#22](https://github.com/aidantiu/DBMS-Larp/issues/22) |
+| App feed, rank badges and leaderboard | [#23](https://github.com/aidantiu/DBMS-Larp/issues/23) |
+| Integration, freeze, rehearsals and delivery | [#27](https://github.com/aidantiu/DBMS-Larp/issues/27) |
+
+The GitHub Projects board remains pending Projects-scope authorization; creating milestones and issues alone does not complete that board task.
 
 ### Team daily plan
 
@@ -69,6 +100,9 @@ Aidan owns the Azure subscription that pays for Host A ([ADR-0019](../adr/0019-h
 ## Tasks by phase
 
 - [ ] Mon 14 Dec: board, issues per role, `openapi.yaml` draft
+  - [x] Six phase milestones and twenty Must issues, each with an explicit owner and acceptance criteria
+  - [ ] GitHub Projects board linked and populated (Projects authorization pending)
+  - [x] OpenAPI draft written with a repeatable schema-validation check; endpoint-owner approvals remain pending
 - [ ] Tue 15 Dec: API contract sign-offs; `/admin` scaffold on mocks
 - [ ] Wed 16 Dec: `/app` feed, rank badges and leaderboard drawer on mocks
 - [ ] Thu 17 Dec: wire the frontend to the real API; gate review with Aidan and Daniel

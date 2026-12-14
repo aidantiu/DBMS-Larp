@@ -1,0 +1,919 @@
+openapi: 3.1.0
+info:
+  title: Discord-Lite and Leaderboard DBMS API
+  version: 0.1.0-draft
+  description: |
+    DRAFT for endpoint-owner review, not an approved implementation contract.
+    Joshua coordinates sign-off from James Russel (messaging), Daniel (matches
+    and ranks), Xian (identity, timing, EXPLAIN and signing), and Aidan
+    (architecture and the existing runner). Review is tracked in issue #11.
+
+    Application routes use the Go API at localhost:8080 in local development
+    and host-a:8080 for Aidan's tailnet demo. Runner routes override the server
+    to Aidan's laptop at localhost:7070. Neither service is a public API.
+    X-User-Id is demo impersonation, not real authentication.
+
+    All database IDs are decimal strings, never JSON numbers. Ranks are exact,
+    scoped to a server, and sorted by MMR descending then numeric user ID
+    descending. Mode 1 = A0, Mode 2 = A11, Mode 3 = A13. A1b and A8b are active;
+    A9 is skipped by ADR-0019. Mode 3 is Should scope, not a Must dependency.
+
+    Application response envelopes, pagination bounds, match winner encoding,
+    and errors below are proposed details for owner review. The runner section
+    documents existing code, including its separate mode names and signing
+    scheme. No application implementation or generated frontend mocks may use
+    this draft before the architecture-first gate is approved.
+  contact:
+    name: Joshua (contract coordinator)
+    url: https://github.com/aidantiu/DBMS-Larp/issues/11
+servers:
+  - url: http://localhost:8080
+    description: Local Go API; the same routes run on host-a:8080 for the demo.
+security:
+  - DemoUserId: []
+tags:
+  - name: Messaging
+    description: James Russel owns channel pages, history, search and committed writes.
+  - name: Leaderboard
+    description: Daniel owns exact per-server ranks and transactional match ingestion.
+  - name: Explain
+    description: Xian owns the named-query sandbox; JC supplies the allowlist.
+  - name: Runner
+    description: Aidan owns the existing laptop service; Xian reviews its signing scheme.
+x-review:
+  status: draft
+  issue: https://github.com/aidantiu/DBMS-Larp/issues/11
+  required_reviewers: [James Russel, Daniel, Xian, Aidan]
+  approvals: []
+  open_points:
+    - Confirm application envelopes, status codes, page bounds and match winner encoding.
+    - Confirm duplicate match keys with conflicting payloads and deterministic retry responses.
+    - Reconcile the single-header design with the implemented runner protocol; proposed ADR-0025 records the discrepancy.
+    - The runner currently checks timestamp skew but does not retain signatures to prevent replay.
+    - Approve the admin signing boundary; never put the HMAC key in a VITE variable or shipped bundle.
+    - The runner has no CORS/preflight support; direct cross-origin browser access is not yet available.
+    - Native EventSource cannot send signing headers; use an approved signed fetch stream or server-side bridge.
+    - Define server discovery and the global-mode toggle before adding routes not specified here.
+paths:
+  /servers/{serverId}/channels:
+    parameters:
+      - $ref: '#/components/parameters/ServerId'
+      - $ref: '#/components/parameters/Mode'
+    get:
+      operationId: listChannels
+      tags: [Messaging]
+      summary: List a server's channels and categories
+      description: Returns channels in sidebar order. Category is null for uncategorized channels.
+      responses:
+        '200':
+          description: Channel list.
+          headers:
+            Server-Timing:
+              $ref: '#/components/headers/ServerTiming'
+            X-Query-Time-Ms:
+              $ref: '#/components/headers/QueryTime'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [channels]
+                properties:
+                  channels:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Channel'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Failure'
+  /channels/{channelId}/messages:
+    parameters:
+      - $ref: '#/components/parameters/ChannelId'
+      - $ref: '#/components/parameters/Mode'
+    get:
+      operationId: listMessages
+      tags: [Messaging]
+      summary: Read the latest page or older message history
+      description: |
+        Messages are newest first. Before is an exclusive Snowflake cursor.
+        A0, A1, A1b and A2 use one-based page numbers and OFFSET; A3 onward
+        use before/keyset instead. Omit both for the latest page. Supplying
+        both, or using the pagination form for the wrong step, returns 400.
+        Mode aliases resolve before pagination validation. Rank badges reflect
+        committed ratings at read time, not cached snapshots.
+      parameters:
+        - name: before
+          in: query
+          description: Exclusive older-than cursor, available from A3 onward.
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: page
+          in: query
+          description: One-based OFFSET page before A3; omitted means page 1.
+          schema:
+            type: integer
+            minimum: 1
+        - $ref: '#/components/parameters/MessageLimit'
+      responses:
+        '200':
+          $ref: '#/components/responses/MessagePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Failure'
+    post:
+      operationId: sendMessage
+      tags: [Messaging]
+      summary: Commit a message before acknowledging it
+      description: |
+        The acting author comes from X-User-Id. At A10 onward, writes flush at
+        500 rows or 15 ms and all requests await commit. Batch failure returns
+        503 to every affected request. In Mode 3, invalidate the channel's
+        latest-page cache after commit so a subsequent read sees the write.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [content]
+              properties:
+                content:
+                  type: string
+                  minLength: 1
+                  description: Message text; whitespace-only input is invalid.
+            example:
+              content: gg
+      responses:
+        '201':
+          description: Committed message, including its author's current server rank.
+          headers:
+            Server-Timing:
+              $ref: '#/components/headers/ServerTiming'
+            X-Query-Time-Ms:
+              $ref: '#/components/headers/QueryTime'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+  /channels/{channelId}/messages/oldest:
+    parameters:
+      - $ref: '#/components/parameters/ChannelId'
+      - $ref: '#/components/parameters/Mode'
+    get:
+      operationId: oldestMessages
+      tags: [Messaging]
+      summary: Read the oldest 50 messages for Jump to Oldest
+      description: |
+        Returns at most 50 messages in newest-first display order within the
+        oldest window. The UI feature is Should scope. Pagination metadata has
+        the same meaning as listMessages; no endpoint for chat SSE is included.
+      responses:
+        '200':
+          $ref: '#/components/responses/MessagePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Failure'
+  /servers/{serverId}/search:
+    parameters:
+      - $ref: '#/components/parameters/ServerId'
+      - $ref: '#/components/parameters/Mode'
+    get:
+      operationId: searchMessages
+      tags: [Messaging]
+      summary: Search messages within one server
+      description: |
+        A0 through A6 use substring matching; A7 onward use word-based full-text
+        search, so results need not be equivalent. Return newest matches first,
+        including channel IDs for navigation. The search UI is Should scope;
+        the endpoint remains part of the mixed benchmark workload.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Nonblank query text, always bound as data, never SQL.
+          schema:
+            type: string
+            minLength: 1
+        - name: limit
+          in: query
+          description: Maximum number of matches in the response.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 25
+            default: 25
+      responses:
+        '200':
+          description: Search matches; no cross-step equality guarantee after A7.
+          headers:
+            Server-Timing:
+              $ref: '#/components/headers/ServerTiming'
+            X-Query-Time-Ms:
+              $ref: '#/components/headers/QueryTime'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [messages]
+                properties:
+                  messages:
+                    type: array
+                    maxItems: 25
+                    items:
+                      $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Failure'
+  /servers/{serverId}/leaderboard:
+    parameters:
+      - $ref: '#/components/parameters/ServerId'
+      - $ref: '#/components/parameters/Mode'
+    get:
+      operationId: leaderboard
+      tags: [Leaderboard]
+      summary: Read the exact top players in one server
+      description: Higher MMR wins; higher numeric user ID breaks ties. There is no global leaderboard.
+      parameters:
+        - name: limit
+          in: query
+          description: Maximum players to return.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 100
+      responses:
+        '200':
+          description: Exact ordered ranks at read time, falling back to SQL when required.
+          headers:
+            Server-Timing:
+              $ref: '#/components/headers/ServerTiming'
+            X-Query-Time-Ms:
+              $ref: '#/components/headers/QueryTime'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [players]
+                properties:
+                  players:
+                    type: array
+                    maxItems: 100
+                    items:
+                      $ref: '#/components/schemas/RankedPlayer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Failure'
+  /servers/{serverId}/players/{userId}/rank:
+    parameters:
+      - $ref: '#/components/parameters/ServerId'
+      - $ref: '#/components/parameters/UserId'
+      - $ref: '#/components/parameters/Mode'
+    get:
+      operationId: playerRank
+      tags: [Leaderboard]
+      summary: Read one player's exact server rank and MMR
+      description: A valid user outside this server has no rank here and returns 404.
+      responses:
+        '200':
+          description: The player's current rank.
+          headers:
+            Server-Timing:
+              $ref: '#/components/headers/ServerTiming'
+            X-Query-Time-Ms:
+              $ref: '#/components/headers/QueryTime'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RankedPlayer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Failure'
+  /matches:
+    parameters:
+      - $ref: '#/components/parameters/Mode'
+    post:
+      operationId: ingestMatch
+      tags: [Leaderboard]
+      summary: Apply a ten-player result once and commit its summary message
+      description: |
+        One transaction commits the match, all ten ratings, rank buckets and
+        #match-results summary. Lock players by ascending numeric user ID.
+        Repeating an Idempotency-Key returns the original committed result,
+        without applying Elo again. Keys identify the ingestion operation
+        across modes; retrying with another mode is not a new match.
+        In Mode 3, write the outbox in that transaction, update Redis after
+        commit and before responding; pending outbox ranks fall back to SQL.
+        Cross-team duplicate players and nonmembers are invalid. Conflicting
+        payloads for an existing key require Daniel's explicit policy review.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Stable opaque key reused for every retry of this result.
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MatchRequest'
+            example:
+              server_id: '1789000000000000001'
+              teams:
+                - ['1789000000000000011', '1789000000000000012', '1789000000000000013', '1789000000000000014', '1789000000000000015']
+                - ['1789000000000000021', '1789000000000000022', '1789000000000000023', '1789000000000000024', '1789000000000000025']
+              winner: 1
+      responses:
+        '201':
+          $ref: '#/components/responses/MatchResult'
+        '200':
+          $ref: '#/components/responses/MatchResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+  /explain:
+    parameters:
+      - $ref: '#/components/parameters/Mode'
+    post:
+      operationId: explainQuery
+      tags: [Explain]
+      summary: Run one allowlisted query inside a rolled-back EXPLAIN transaction
+      description: |
+        Only query_name from JC's allowlist is accepted, with bound params.
+        Never accept SQL text. mode_or_step selects the inspected query variant;
+        it is explicit even when X-DB-Mode selects another request default.
+        Use a dedicated transaction with statement_timeout 30 seconds and
+        always ROLLBACK after EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON).
+        Admin demo route, limited to five requests per minute. Identity headers
+        do not provide production authorization; the tailnet remains the boundary.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [query_name, params, mode_or_step]
+              properties:
+                query_name:
+                  type: string
+                  minLength: 1
+                  description: Name from the reviewed allowlist, not arbitrary SQL.
+                params:
+                  type: array
+                  description: Positional values; each named query validates types and arity.
+                  items: {}
+                mode_or_step:
+                  $ref: '#/components/schemas/ApiMode'
+      responses:
+        '200':
+          description: PostgreSQL's raw FORMAT JSON plan array.
+          headers:
+            Server-Timing:
+              $ref: '#/components/headers/ServerTiming'
+            X-Query-Time-Ms:
+              $ref: '#/components/headers/QueryTime'
+          content:
+            application/json:
+              schema:
+                type: array
+                minItems: 1
+                items:
+                  type: object
+                  additionalProperties: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          description: The five-requests-per-minute admin limit was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+  /runs:
+    servers:
+      - url: http://localhost:7070
+        description: Existing k6 runner on Aidan's laptop, not the Go API.
+    post:
+      operationId: createRun
+      tags: [Runner]
+      summary: Start one signed k6 run
+      description: |
+        Documents existing loadtest/runner behavior, not the older role-file
+        signing format. Both headers are mandatory; the exact timestamp,
+        uppercase method, path without query string and raw request bytes are
+        signed. Only one run may be active. Preset script must exist locally.
+        The generic runner accepts rates up to 5000, but the project's measured
+        ladder tops out at 1500. Its syntax permits steps not in our ladder;
+        the admin UI must restrict selection to approved active steps.
+      security:
+        - RunnerTimestamp: []
+          RunnerSignature: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunRequest'
+            example:
+              preset: mixed-traffic
+              mode_or_step: mode2
+              rate_ladder: [100, 200, 400, 800, 1000, 1500]
+              duration: 5m
+      responses:
+        '201':
+          description: A run was accepted; completion is asynchronous.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id:
+                    $ref: '#/components/schemas/RunId'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Another run is active; id identifies that run.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error, id]
+                properties:
+                  error:
+                    type: string
+                  id:
+                    $ref: '#/components/schemas/RunId'
+        default:
+          $ref: '#/components/responses/Failure'
+  /runs/{id}:
+    servers:
+      - url: http://localhost:7070
+        description: Existing k6 runner on Aidan's laptop.
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      operationId: getRun
+      tags: [Runner]
+      summary: Read a running or completed run record
+      description: |
+        Sign a GET with an empty body. passed means k6 exit 0, failed means
+        threshold exit 99, and error means another execution failure.
+        Records live in runner memory; a runner restart loses lookup history,
+        although summaries already written under results/ remain on disk.
+      security:
+        - RunnerTimestamp: []
+          RunnerSignature: []
+      responses:
+        '200':
+          description: Run record with null finished_at and summary while still running.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunRecord'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Failure'
+  /runs/{id}/stream:
+    servers:
+      - url: http://localhost:7070
+        description: Existing k6 runner on Aidan's laptop.
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      operationId: streamRun
+      tags: [Runner]
+      summary: Read live client-side k6 metrics followed by the final summary
+      description: |
+        Signed GET, empty body. Ordinary SSE data frames carry live metric JSON
+        once per second. p95_ms is CLIENT-side k6 latency, not the server-side
+        benchmark gate. The event named done carries the raw summary or null,
+        not a RunRecord. Late subscribers see future metrics only; an already
+        completed run immediately emits done. No replay or Last-Event-ID support.
+        Native EventSource cannot set these signing headers; the browser
+        transport/signing boundary requires Xian/Aidan approval before UI work.
+      security:
+        - RunnerTimestamp: []
+          RunnerSignature: []
+      responses:
+        '200':
+          description: SSE frames until run completion or client disconnection.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+              example: |
+                data: {"t":1797240000,"rps":1000,"p95_ms":42.5,"error_rate":0}
+
+                event: done
+                data: {"metrics":{}}
+
+          x-data-schema:
+            type: object
+            required: [t, rps, p95_ms, error_rate]
+            properties:
+              t:
+                type: integer
+                format: int64
+                description: Unix seconds for this measurement bucket.
+              rps:
+                type: number
+                minimum: 0
+              p95_ms:
+                type: number
+                minimum: 0
+                description: Client-side k6 p95, not server-side gate p95.
+              error_rate:
+                type: number
+                minimum: 0
+                maximum: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Failure'
+components:
+  securitySchemes:
+    DemoUserId:
+      type: apiKey
+      in: header
+      name: X-User-Id
+      description: Valid existing positive int64 user ID as a decimal string; demo impersonation only.
+    RunnerTimestamp:
+      type: apiKey
+      in: header
+      name: X-Timestamp
+      description: Unix seconds within 300 seconds of runner time; signed verbatim.
+    RunnerSignature:
+      type: apiKey
+      in: header
+      name: X-Signature
+      description: |
+        sha256=<lowercase hex HMAC-SHA256> using K6_RUNNER_HMAC_KEY over
+        timestamp + "\n" + METHOD + "\n" + path + "\n" + raw body.
+        The path excludes the query string; GET body is empty. Keep this key
+        out of git, URLs, logs and bundled frontend configuration.
+  parameters:
+    ServerId:
+      name: serverId
+      in: path
+      required: true
+      description: Server Snowflake ID.
+      schema:
+        $ref: '#/components/schemas/Id'
+    ChannelId:
+      name: channelId
+      in: path
+      required: true
+      description: Channel Snowflake ID.
+      schema:
+        $ref: '#/components/schemas/Id'
+    UserId:
+      name: userId
+      in: path
+      required: true
+      description: Player Snowflake ID.
+      schema:
+        $ref: '#/components/schemas/Id'
+    RunId:
+      name: id
+      in: path
+      required: true
+      description: Opaque runner-generated ID, not a database Snowflake.
+      schema:
+        $ref: '#/components/schemas/RunId'
+    Mode:
+      name: X-DB-Mode
+      in: header
+      required: false
+      description: Per-request override; omission uses the deployment's global default. A9 is skipped.
+      schema:
+        $ref: '#/components/schemas/ApiMode'
+    MessageLimit:
+      name: limit
+      in: query
+      description: Maximum messages per page.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 50
+  headers:
+    ServerTiming:
+      description: Successful application request durations in milliseconds, including queue wait.
+      schema:
+        type: string
+      example: db;dur=12.3, redis;dur=0, queue;dur=1.2, total;dur=14.8
+    QueryTime:
+      description: Sum of database query duration in milliseconds, not end-to-end request latency.
+      schema:
+        type: number
+        minimum: 0
+      example: 12.3
+  responses:
+    BadRequest:
+      description: Invalid body, ID, mode, pagination or query parameters.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Missing/invalid demo identity, or invalid runner signature/timestamp on runner routes.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Server, channel, player membership, named query or runner record does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unavailable:
+      description: The application cannot complete the operation, including a failed write batch.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Failure:
+      description: Unexpected service failure. The client must not assume a failed response means no commit occurred.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    MessagePage:
+      description: A message window with each author's exact server rank.
+      headers:
+        Server-Timing:
+          $ref: '#/components/headers/ServerTiming'
+        X-Query-Time-Ms:
+          $ref: '#/components/headers/QueryTime'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MessagePage'
+    MatchResult:
+      description: Committed result; 201 for first ingestion, 200 for an idempotent replay of that same result.
+      headers:
+        Server-Timing:
+          $ref: '#/components/headers/ServerTiming'
+        X-Query-Time-Ms:
+          $ref: '#/components/headers/QueryTime'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MatchResult'
+  schemas:
+    Id:
+      type: string
+      pattern: '^[1-9][0-9]{0,18}$'
+      description: Positive signed-int64 Snowflake in decimal, at most 9223372036854775807. Never coerce to a JS number.
+      example: '1789234567890123456'
+    ApiMode:
+      type: string
+      enum: ['1', '2', '3', A0, A1, A1b, A2, A3, A4, A5, A6, A7, A8, A8b, A10, A11, A12, A13]
+      description: Aliases 1/2/3 resolve to A0/A11/A13. A9 is skipped; optional modes must not silently fall back.
+    Channel:
+      type: object
+      required: [id, server_id, name, category]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        server_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        category:
+          type: [string, 'null']
+    RankedPlayer:
+      type: object
+      required: [id, name, rank, mmr]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        rank:
+          type: integer
+          minimum: 1
+        mmr:
+          type: integer
+    Message:
+      type: object
+      required: [id, channel_id, content, created_at, author]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        channel_id:
+          $ref: '#/components/schemas/Id'
+        content:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        author:
+          $ref: '#/components/schemas/RankedPlayer'
+      example:
+        id: '1789234567890123456'
+        channel_id: '1789000000000000010'
+        content: gg
+        created_at: '2026-12-13T15:04:05Z'
+        author:
+          id: '1789000000000000001'
+          name: Faker
+          rank: 14
+          mmr: 1873
+    MessagePage:
+      type: object
+      required: [messages, has_more, next_before, next_page]
+      properties:
+        messages:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/Message'
+        has_more:
+          type: boolean
+          description: Whether older messages exist beyond this window.
+        next_before:
+          description: Oldest returned ID if keyset history has more; otherwise null.
+          oneOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        next_page:
+          type: [integer, 'null']
+          minimum: 2
+          description: Next OFFSET page before A3 if older messages exist; otherwise null.
+    MatchRequest:
+      type: object
+      additionalProperties: false
+      required: [server_id, teams, winner]
+      properties:
+        server_id:
+          $ref: '#/components/schemas/Id'
+        teams:
+          type: array
+          minItems: 2
+          maxItems: 2
+          description: Exactly two five-player teams; all ten IDs must be distinct server members.
+          items:
+            type: array
+            minItems: 5
+            maxItems: 5
+            uniqueItems: true
+            items:
+              $ref: '#/components/schemas/Id'
+        winner:
+          type: integer
+          enum: [1, 2]
+          description: One-based index into teams; encoding is proposed for Daniel's review.
+    MatchResult:
+      type: object
+      required: [id, server_id, created_at, players, summary_message]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        server_id:
+          $ref: '#/components/schemas/Id'
+        created_at:
+          type: string
+          format: date-time
+        players:
+          type: array
+          minItems: 10
+          maxItems: 10
+          items:
+            type: object
+            required: [user_id, team, mmr_before, mmr_after]
+            properties:
+              user_id:
+                $ref: '#/components/schemas/Id'
+              team:
+                type: integer
+                enum: [1, 2]
+              mmr_before:
+                type: integer
+              mmr_after:
+                type: integer
+        summary_message:
+          $ref: '#/components/schemas/Message'
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: Human-readable failure; do not expose secrets or SQL parameters.
+    RunId:
+      type: string
+      pattern: '^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}$'
+      example: 20261214T120000Z-a1b2c3
+    RunRequest:
+      type: object
+      additionalProperties: false
+      required: [preset, mode_or_step, rate_ladder, duration]
+      properties:
+        preset:
+          type: string
+          pattern: '^[a-z0-9-]+$'
+          description: Existing local script basename, without .js. Scenario owners supply the scripts.
+        mode_or_step:
+          type: string
+          pattern: '^(mode[123]|A[0-9]+b?)$'
+          description: Existing runner syntax, broader than the approved ladder. Unlike API headers, aliases use mode1/2/3.
+        rate_ladder:
+          type: array
+          minItems: 1
+          items:
+            type: integer
+            minimum: 1
+            maximum: 5000
+        duration:
+          type: string
+          minLength: 1
+          description: Positive Go time.ParseDuration value per rung, e.g. 60s or 5m; not ISO 8601.
+    RunRecord:
+      type: object
+      required: [id, status, started_at, finished_at, request, summary]
+      properties:
+        id:
+          $ref: '#/components/schemas/RunId'
+        status:
+          type: string
+          enum: [running, passed, failed, error]
+        started_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: [string, 'null']
+          format: date-time
+        request:
+          $ref: '#/components/schemas/RunRequest'
+        summary:
+          type: [object, 'null']
+          additionalProperties: true
+          description: Raw k6 summary; null while running and an empty object if execution produced no summary.
