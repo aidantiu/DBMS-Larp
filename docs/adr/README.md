@@ -68,6 +68,7 @@ Links to results/, EXPLAIN plans, benchmark runs or issues.
 
 | ADR | Decision | Status | Date | Approver |
 | --- | --- | --- | --- | --- |
+| [ADR-0020](0020-host-b-homelab-monitoring.md) | Host B monitoring reuses the homelab kube-prometheus-stack (platform-gitops); other homelab workloads scaled to zero for the week | Accepted | 2026-12-14 | Aidan |
 | [ADR-0019](0019-host-a-azure-d4as-v5.md) | Host A is an Azure `Standard_D4as_v5` (4 vCPU, 16 GB) with a 3,000 IOPS Premium SSD v2 data disk in East Asia on Aidan's Azure free-trial credit; one API instance, no PgBouncer, A9 skipped, lighter presets | Accepted | 2026-12-14 | Aidan |
 | [ADR-0018](0018-architecture-first-gate.md) | Hard gate: architecture, interfaces and low-level design are written and approved before any low-level application code merges | Accepted | 2026-12-14 | Aidan |
 | [ADR-0017](0017-host-a-runs-until-delivery.md) | Host A runs continuously until delivery (about $36), then is deleted; daily start/stop scripts, the pgdata volume and the watchdog are dropped | Superseded by ADR-0019 | 2026-12-14 | Aidan |
