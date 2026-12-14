@@ -9,6 +9,12 @@ last_updated: 2026-12-14
 
 The single reference picture of where everything runs, how it connects, and how code reaches the benchmark host. Numbers and rules live in the [high-level spec](00-high-level-spec.md#infrastructure-and-database-host); this file shows how they fit together. Any change to a diagram here needs an ADR ([ADR process](00-high-level-spec.md#adr-process)).
 
+## Full overview
+
+Every component, its stack, and how it connects. Host B drives load and monitoring, Host A is the system under test, and everything on Azure is created by Terraform. Details follow in sections 1 to 5.
+
+![Full high-level architecture: React app, Go API, PostgreSQL and Redis on Host A in Azure, k6, Prometheus and Grafana on a Raspberry Pi, Terraform, GitHub and CI](assets/high-level-architecture-light.svg)
+
 ## 1. System context
 
 ```mermaid
