@@ -2,10 +2,10 @@ name: openapi
 
 on:
   pull_request:
-    paths: ["api/openapi.yaml", ".redocly.yaml", ".github/workflows/openapi.yml"]
+    paths: ["api/*.yaml", ".redocly.yaml", ".github/workflows/openapi.yml"]
   push:
     branches: [main]
-    paths: ["api/openapi.yaml", ".redocly.yaml", ".github/workflows/openapi.yml"]
+    paths: ["api/*.yaml", ".redocly.yaml", ".github/workflows/openapi.yml"]
 
 permissions:
   contents: read
@@ -18,4 +18,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npx --yes @redocly/cli@2.91.0 lint api/openapi.yaml --config .redocly.yaml
+      - run: npx --yes @redocly/cli@2.91.0 lint api/openapi.yaml api/frontend-gateway.openapi.yaml --config .redocly.yaml
