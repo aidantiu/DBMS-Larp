@@ -68,6 +68,7 @@ Links to results/, EXPLAIN plans, benchmark runs or issues.
 
 | ADR | Decision | Status | Date | Approver |
 | --- | --- | --- | --- | --- |
+| [ADR-0026](0026-runner-signing-contract.md) | Review the existing runner HMAC protocol, restore planned replay protection and approve a server-side admin signing boundary before frontend implementation | Proposed | 2026-12-14 | Xian |
 | [ADR-0025](0025-realistic-latency-targets.md) | Gate stays 1,000 RPS but server-side p95 < 100 ms and errors < 1%; preset targets relaxed; runs where the laptop was the limit are marked invalid | Accepted | 2026-12-14 | Aidan |
 | [ADR-0024](0024-host-a-nightly-shutdown.md) | Host A is deallocated nightly 02:00 to 09:00 Hong Kong time; the stop schedule is disabled Thursday night for the ablation run | Accepted | 2026-12-14 | Aidan |
 | [ADR-0023](0023-postgres-exporter-cpu.md) | `postgres_exporter` gets 0.2 vCPU (quotas total 4.1 on 4 vCPU) | Accepted | 2026-12-14 | Aidan |

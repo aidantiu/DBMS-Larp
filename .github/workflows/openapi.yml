@@ -1,0 +1,21 @@
+name: openapi
+
+on:
+  pull_request:
+    paths: ["api/openapi.yaml", ".redocly.yaml", ".github/workflows/openapi.yml"]
+  push:
+    branches: [main]
+    paths: ["api/openapi.yaml", ".redocly.yaml", ".github/workflows/openapi.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx --yes @redocly/cli@2.91.0 lint api/openapi.yaml --config .redocly.yaml
