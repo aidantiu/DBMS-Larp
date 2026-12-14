@@ -92,7 +92,6 @@ Guardrails, from cheapest to strongest:
 ```mermaid
 flowchart LR
   subgraph B["Host B: Raspberry Pi 4B, 4 GB, k3s homelab (ADR-0020)"]
-    k6["k6 runner :7070"]
     prom["Prometheus (kube-prometheus-stack)"]
     graf["Grafana NodePort :30300"]
     nodeexp["node-exporter :9100"]
@@ -103,11 +102,14 @@ flowchart LR
     api["go-api :8080<br/>1 vCPU, 256 MB"]
     pg[("postgres :5432<br/>2.5 vCPU, 512 MB<br/>/data/pgdata")]
     redis[("redis :6379<br/>0.25 vCPU, 128 MB")]
-    pgexp["postgres_exporter :9187<br/>0.1 vCPU"]
+    pgexp["postgres_exporter :9187<br/>0.2 vCPU"]
     cadv["cadvisor :8088<br/>0.15 vCPU"]
     api --> pg
     api --> redis
     pgexp --> pg
+  end
+  subgraph L["Aidan's laptop (ADR-0021)"]
+    k6["k6 runner :7070"]
   end
   k6 -- "HTTP load (Tailscale)" --> api
   prom -- "scrape 2 s" --> api
@@ -137,7 +139,7 @@ flowchart LR
   review --> main["main (protected)<br/>squash merge"]
   main --> deploy["Aidan: ssh host-a<br/>git pull --ff-only; start.sh"]
   deploy --> tag["tag bench/&lt;step&gt;"]
-  tag --> run["run-step.sh on Host B<br/>k6 ladder x3"]
+  tag --> run["run-step.sh on Aidan's laptop<br/>k6 ladder x3"]
   run --> results["results/&lt;step&gt;/*.json<br/>EXPLAIN plans"]
   results --> main
 ```
@@ -150,8 +152,8 @@ Branch rules are in [Branching](00-high-level-spec.md#branching).
 | --- | --- |
 | Mon 14 Dec | Host A provisioned with Terraform; Tailscale up; `/data` mounted. Compose files and Pi setup |
 | Tue 15 Dec | Seeder runs against Host A; dashboards provisioned |
-| Wed 16 Dec | First Mixed Traffic run from the Pi; check Pi CPU and `dropped_iterations` |
-| Thu 17 Dec | `freeze` branch cut; overnight ablation runs |
+| Wed 16 Dec | First Mixed Traffic run from Aidan's laptop; check laptop CPU and `dropped_iterations` |
+| Thu 17 Dec | `freeze` branch cut; nightly shutdown disabled; overnight ablation runs (16 steps) |
 | Fri 18 Dec | Results table for every mode and step |
 | Sat 19 Dec | Demo from Aidan's laptop; then `terraform destroy` |
 

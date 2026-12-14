@@ -155,7 +155,7 @@ flowchart LR
   prom -- "scrape" --> cadv
 ```
 
-Host B sends load to the Go API and scrapes metrics from Host A. The admin console in the browser starts k6 runs through a signed webhook.
+Aidan's laptop sends load to the Go API ([ADR-0021](adr/0021-k6-runs-on-aidans-laptop.md)), and Host B scrapes metrics from Host A. The admin console in the browser starts k6 runs through a signed webhook.
 
 ### Host A on Azure
 
@@ -167,6 +167,8 @@ Host A is one Azure VM in East Asia (Hong Kong), paid from the free-trial credit
 | OS disk | 64 GB Standard SSD, Ubuntu Server 24.04 LTS (x64), user `azureuser` | About $1 for the week (estimate) |
 | Data disk | Premium SSD v2, 64 GiB, 3,000 IOPS, 125 MB/s, mounted at `/data`, holds `pgdata` | About $1 for the week |
 | Total, Monday to Saturday (about 120 h) | | **About $31** of the trial credit |
+
+Host A is deallocated nightly from 02:00 to 09:00 Hong Kong time, except Thursday night for the ablation run ([ADR-0024](adr/0024-host-a-nightly-shutdown.md)).
 
 Budget: $40 per month on the `dbms-capstone` resource group, with emails at 25%, 50% and 75% of actual spend and at 100% forecast. At 100% actual spend an Automation runbook deallocates Host A. Azure cost data lags by up to a day, so the cap can trip late; the subscription's spending limit is the hard backstop.
 
@@ -210,10 +212,10 @@ Aidan, as repository admin, can override protection for an emergency fix and rec
 | `postgres` | 2.5 | 512 MB | Data set is several GB, far larger than memory, so reads hit disk. Data on the 3,000 IOPS Premium SSD v2 disk. |
 | `go-api` | 1 | 256 MB | One instance |
 | `redis` | 0.25 | 128 MB | `maxmemory 96mb`, `noeviction` |
-| `postgres_exporter` | 0.1 | 64 MB | Scraped every 10 s |
+| `postgres_exporter` | 0.2 | 64 MB | Scraped every 10 s ([ADR-0023](adr/0023-postgres-exporter-cpu.md)) |
 | `cadvisor` | 0.15 | 128 MB | Reports CPU-quota throttling per container |
 
-The quotas add up to 4 vCPU, the VM's full 4, and about 1.1 GB of the 16 GB. PgBouncer and the second API instance are dropped, so ablation step A9 is skipped ([ADR-0019](adr/0019-host-a-azure-d4as-v5.md)).
+The quotas add up to 4.1 vCPU on the VM's 4 (the exporter's extra 0.1 is accepted, [ADR-0023](adr/0023-postgres-exporter-cpu.md)), and about 1.1 GB of the 16 GB. PgBouncer and the second API instance are dropped, so ablation step A9 is skipped ([ADR-0019](adr/0019-host-a-azure-d4as-v5.md)).
 
 Docker enforces a CPU quota in 100 ms windows, and a container that uses up its share waits for the next window. 512 MB keeps memory as the bottleneck. Throttled periods are reported for every run, and Mode 1 is expected to hit them.
 
@@ -251,7 +253,7 @@ Host B is Aidan's homelab Pi (Debian 13 arm64, k3s). Monitoring reuses its exist
 | Prometheus (k3s) | 400 MiB limit | Jobs `dbms-api`, `dbms-postgres`, `dbms-cadvisor` at host-a's Tailscale address; 7-day retention on the SD card |
 | Grafana (k3s) | 320 MiB limit | NodePort 30300 over Tailscale; dashboard "DBMS / Host A" provisioned from a ConfigMap |
 | node-exporter (k3s) | small | The Pi's own CPU, memory and network |
-| k6 runner | about 2 GB | One run at a time |
+| k6 runner | — | Runs on Aidan's laptop, not the Pi ([ADR-0021](adr/0021-k6-runs-on-aidans-laptop.md)) |
 
 - Stopped for the week with the platform-gitops helpers: Argo CD, Argo Rollouts, Kyverno, Loki, Fluent Bit, Alertmanager, kube-state-metrics, the Prometheus operator, cloudflared, loadgen, podinfo and the incident agent. `scripts/homelab.sh start` in platform-gitops restores them on Saturday.
 - The Pi is on Wi-Fi with an SD card, so the Pi's network throughput and CPU are recorded with every run to prove they were not the limit.
@@ -407,6 +409,7 @@ Each step adds exactly one change to the step before it, and each step runs the 
 | --- | --- | --- | --- |
 | A0 | Denormalized baseline: no indexes, OFFSET, N+1 rank, `LIKE`, new connection per request, autocommit inserts | Starting point (Mode 1) | Knee below 200 RPS |
 | A1 | `pgxpool` connection pool | Connection setup cost | Large gain on short queries; none on scans |
+| A1b | `VACUUM FULL` of the bloated `*_raw` tables, autovacuum back on | Table and index bloat | Scans read fewer pages; gain grows with dead-tuple share ([ADR-0022](adr/0022-seeded-bloat-for-mode-1.md)) |
 | A2 | B-tree indexes on the denormalized tables | Indexing without normalization | The biggest single read gain |
 | A3 | Keyset pagination | OFFSET cost | Deep history goes from linear to constant |
 | A4 | One window query for page ranks instead of N+1 | Query shape | Page-load latency drops about 50 times |
@@ -514,7 +517,7 @@ The project is due Saturday 19 December 2026, five working days from Monday 14 D
 
 Phases map onto days as follows: Phase 1 on Monday, Phase 2 Monday to Tuesday, Phase 3 Tuesday to Wednesday, Phase 4 on Thursday, Phase 5 Wednesday to Thursday, and Phase 6 Monday to Friday in parallel. Each person's daily tasks are in [01 Project lead (Joshua)](roles/01-project-lead-joshua.md).
 
-The overnight ablation run takes about 6 hours: 15 steps, each with resets and a rate ladder at 2-minute holds. If the gate fails on Thursday, the 70% fallback in [Load targets](#load-targets) applies, and effort moves to the report rather than more tuning.
+The overnight ablation run takes about 6.5 hours: 16 steps, each with resets and a rate ladder at 2-minute holds. If the gate fails on Thursday, the 70% fallback in [Load targets](#load-targets) applies, and effort moves to the report rather than more tuning.
 
 ## Open items before Phase 1
 

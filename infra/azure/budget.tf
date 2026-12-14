@@ -52,6 +52,11 @@ resource "azurerm_automation_runbook" "deallocate_host_a" {
       Write-Output 'host-a deallocated by budget cap.'
     }
   PS
+
+  lifecycle {
+    # Azure reports PowerShell72 runbooks back as "PowerShell", which would force a replacement on every plan.
+    ignore_changes = [runbook_type]
+  }
 }
 
 resource "azurerm_automation_webhook" "deallocate_host_a" {

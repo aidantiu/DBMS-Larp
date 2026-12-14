@@ -26,6 +26,7 @@ Turn real League of Legends pro results into a reproducible 5M-row data set, so 
 | `seeder` CLI | 2 | `seeder --seed 42 --target both` fills both schemas from raw files in a fresh database |
 | Elo replay | 2 | Per-server ratings match a reference script on 1,000 sampled games |
 | Synthetic expansion | 2 | Totals reach the seed volumes; every generated row has `is_synthetic = true` |
+| `seeder bloat` | 2 | After loading: about 1M `messages_raw` updates, row-by-row `player_stats_raw` MMR replay, 10% deletes; `ANALYZE` only; at least 30% dead tuples in `messages_raw` ([ADR-0022](../adr/0022-seeded-bloat-for-mode-1.md)) |
 | Redis bootstrap | 5 | `seeder redis-sync` rebuilds every server's rank set from `player_ratings` |
 
 ## Interfaces
@@ -58,7 +59,7 @@ Turn real League of Legends pro results into a reproducible 5M-row data set, so 
 ## Tasks by phase
 
 - [ ] Mon 14 Dec: fetch raw data, write the manifest, normalize to staging CSVs
-- [ ] Tue 15 Dec: Elo replay, synthetic expansion, messages, load both schemas unthrottled with Aidan
+- [ ] Tue 15 Dec: Elo replay, synthetic expansion, messages, load both schemas unthrottled with Aidan, then `seeder bloat`
 - [ ] Wed 16 Dec: fix seed issues; record real-data counts below
 - [ ] Thu 17 Dec: Redis bootstrap command
 - [ ] Fri 18 Dec: data chapter input for Jerico

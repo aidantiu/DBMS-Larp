@@ -68,6 +68,10 @@ Links to results/, EXPLAIN plans, benchmark runs or issues.
 
 | ADR | Decision | Status | Date | Approver |
 | --- | --- | --- | --- | --- |
+| [ADR-0024](0024-host-a-nightly-shutdown.md) | Host A is deallocated nightly 02:00 to 09:00 Hong Kong time; the stop schedule is disabled Thursday night for the ablation run | Accepted | 2026-12-14 | Aidan |
+| [ADR-0023](0023-postgres-exporter-cpu.md) | `postgres_exporter` gets 0.2 vCPU (quotas total 4.1 on 4 vCPU) | Accepted | 2026-12-14 | Aidan |
+| [ADR-0022](0022-seeded-bloat-for-mode-1.md) | Mode 1 `*_raw` tables start bloated (autovacuum off, `seeder bloat`); new step A1b removes the bloat | Accepted | 2026-12-14 | Aidan |
+| [ADR-0021](0021-k6-runs-on-aidans-laptop.md) | k6 and the load runner run on Aidan's laptop, not the Pi | Accepted | 2026-12-14 | Aidan |
 | [ADR-0020](0020-host-b-homelab-monitoring.md) | Host B monitoring reuses the homelab kube-prometheus-stack (platform-gitops); other homelab workloads scaled to zero for the week | Accepted | 2026-12-14 | Aidan |
 | [ADR-0019](0019-host-a-azure-d4as-v5.md) | Host A is an Azure `Standard_D4as_v5` (4 vCPU, 16 GB) with a 3,000 IOPS Premium SSD v2 data disk in East Asia on Aidan's Azure free-trial credit; one API instance, no PgBouncer, A9 skipped, lighter presets | Accepted | 2026-12-14 | Aidan |
 | [ADR-0018](0018-architecture-first-gate.md) | Hard gate: architecture, interfaces and low-level design are written and approved before any low-level application code merges | Accepted | 2026-12-14 | Aidan |
