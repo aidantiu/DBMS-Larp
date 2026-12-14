@@ -22,10 +22,10 @@ All of [`00-high-level-spec.md`](../00-high-level-spec.md). This role is the app
 | Deliverable | Phase | Done when |
 | --- | --- | --- |
 | `infra/host-a/docker-compose.sut.yml` | 1 | All Host A containers start with the limits in Infrastructure and database host; `postgresql.conf` loaded |
-| `infra/host-b/docker-compose.monitoring.yml` | 1 | Prometheus scrapes every Host A target; Grafana opens with provisioned dashboards |
+| Host B monitoring in `aidantiu/platform-gitops` ([ADR-0020](../adr/0020-host-b-homelab-monitoring.md)) | 1 | Homelab Prometheus scrapes every Host A target; Grafana shows "DBMS / Host A" |
 | k6 runner service (`loadtest/runner/`) | 3 | Admin console starts a signed run and streams live RPS and p95 |
 | Ablation run script (`loadtest/run-step.sh`) | 3 | One command runs reset, migrate, vacuum, restart, warm-up, ladder, and saves results |
-| Grafana dashboards | 3 | Four dashboards below, provisioned from JSON in the repo |
+| Grafana dashboards | 3 | Four dashboards below, provisioned as ConfigMaps in platform-gitops |
 | Gate review | 4 | Results table for every mode and step, signed off with Daniel and Joshua |
 
 ## Interfaces
@@ -45,13 +45,15 @@ All of [`00-high-level-spec.md`](../00-high-level-spec.md). This role is the app
 | `postgres_exporter` | 9187 | Yes, every 10 s |
 | cAdvisor | 8088 | Yes, every 5 s |
 
-On Host B (Raspberry Pi 4B, 4 GB): Prometheus 9090, Grafana 3000, k6 runner 7070, node\_exporter 9100. Memory budget and run-validity rules are in [Host B: Raspberry Pi 4B](../00-high-level-spec.md#host-b-raspberry-pi-4b-4-gb) in the high-level spec.
+On Host B (Raspberry Pi 4B, 4 GB, k3s): Prometheus in-cluster, Grafana NodePort 30300, k6 runner 7070, node-exporter 9100. Memory budget and run-validity rules are in [Host B: Raspberry Pi 4B](../00-high-level-spec.md#host-b-raspberry-pi-4b-4-gb) in the high-level spec.
 
 ### Prometheus jobs
 
-- `api`: the API instance, 2 s interval. Histograms `http_request_duration_seconds` labelled by route, mode and step, plus `db_query_duration_seconds`.
-- `postgres`: exporter, 10 s interval, with `pg_stat_statements` queries limited to the top 50 statements.
-- `cadvisor`: 5 s interval, keeping only `container_cpu_*`, `container_memory_*` and `container_cpu_cfs_throttled_*` series.
+Defined in `components/kube-prometheus-stack/values.yaml` (`additionalScrapeConfigs`) in platform-gitops. Pods can't resolve MagicDNS, so targets use host-a's Tailscale address `100.109.123.110`; a rebuilt VM needs that address updated there.
+
+- `dbms-api`: the API instance, 2 s interval. Histograms `http_request_duration_seconds` labelled by route, mode and step, plus `db_query_duration_seconds`.
+- `dbms-postgres`: exporter, 10 s interval, with `pg_stat_statements` limited to the top 50 statements.
+- `dbms-cadvisor`: 5 s interval, keeping only `container_cpu_*`, `container_memory_*`, `container_spec_cpu_*` and `container_spec_memory_*` series.
 
 ### Grafana dashboards
 
@@ -133,4 +135,4 @@ Deploying a change: `ssh azureuser@host-a 'cd /opt/dbms && git pull --ff-only &&
 - The trial credit covers a few weeks of Host A. A forgotten `terraform destroy` keeps spending it after delivery; the budget cap deallocates the VM at $40.
 - A Tailscale relay instead of a direct link adds latency to client-side p95. The gate uses server-side p95 for this reason.
 - The Raspberry Pi may not reach 1,500 RPS. Check its CPU and k6 `dropped_iterations` on Wednesday's first run; if it falls short, move that preset to a teammate's laptop and record an ADR.
-- Prometheus, the k6 runner and the frontend use the Tailscale name host-a, never an IP, so a rebuilt VM needs no config changes.
+- The k6 runner and the frontend use the Tailscale name host-a. Prometheus (a k3s pod) uses host-a's Tailscale IP, so a rebuilt VM needs the scrape targets in platform-gitops updated.

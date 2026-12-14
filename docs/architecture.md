@@ -91,11 +91,11 @@ Guardrails, from cheapest to strongest:
 
 ```mermaid
 flowchart LR
-  subgraph B["Host B: Raspberry Pi 4B, 4 GB, wired"]
+  subgraph B["Host B: Raspberry Pi 4B, 4 GB, k3s homelab (ADR-0020)"]
     k6["k6 runner :7070"]
-    prom["Prometheus :9090"]
-    graf["Grafana :3000"]
-    nodeexp["node_exporter :9100"]
+    prom["Prometheus (kube-prometheus-stack)"]
+    graf["Grafana NodePort :30300"]
+    nodeexp["node-exporter :9100"]
     graf --> prom
     prom --> nodeexp
   end

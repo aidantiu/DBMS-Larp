@@ -44,7 +44,7 @@ Repository layout:
 ```text
 infra/host-a/          docker-compose.sut.yml, postgres/, start.sh
 infra/azure/           Terraform for Host A, budget and spend cap; cloud-init.yaml.tftpl
-infra/host-b/          docker-compose.monitoring.yml, prometheus/, grafana/
+infra/host-b/          README: Prometheus and Grafana live in aidantiu/platform-gitops (ADR-0020)
 api/                   Go API (all modes and ablation steps)
 seeder/                Go data pipeline and seeder
 db/                    0nf_slow.sql, 3nf_fast.sql, migrations/ablation/
@@ -244,16 +244,17 @@ postgres:
 
 ### Host B: Raspberry Pi 4B (4 GB)
 
-Host B runs a 64-bit OS, so the arm64 images of k6, Prometheus and Grafana run natively.
+Host B is Aidan's homelab Pi (Debian 13 arm64, k3s). Monitoring reuses its existing kube-prometheus-stack, managed by Argo CD from `aidantiu/platform-gitops` ([ADR-0020](adr/0020-host-b-homelab-monitoring.md)). For the benchmark week every other homelab workload is scaled to zero.
 
-| Container | Memory | Notes |
+| Component | Memory | Notes |
 | --- | --- | --- |
-| `prometheus` | 1 GB | 7-day retention; data on a USB SSD, not the SD card |
-| `grafana` | 256 MB |  |
+| Prometheus (k3s) | 400 MiB limit | Jobs `dbms-api`, `dbms-postgres`, `dbms-cadvisor` at host-a's Tailscale address; 7-day retention on the SD card |
+| Grafana (k3s) | 320 MiB limit | NodePort 30300 over Tailscale; dashboard "DBMS / Host A" provisioned from a ConfigMap |
+| node-exporter (k3s) | small | The Pi's own CPU, memory and network |
 | k6 runner | about 2 GB | One run at a time |
-| `node_exporter` | 64 MB | The Pi's own CPU, memory and network |
 
-- Wired Ethernet only, no Wi-Fi.
+- Stopped for the week with the platform-gitops helpers: Argo CD, Argo Rollouts, Kyverno, Loki, Fluent Bit, Alertmanager, kube-state-metrics, the Prometheus operator, cloudflared, loadgen, podinfo and the incident agent. `scripts/homelab.sh start` in platform-gitops restores them on Saturday.
+- The Pi is on Wi-Fi with an SD card, so the Pi's network throughput and CPU are recorded with every run to prove they were not the limit.
 - A run is invalid if the Pi's CPU passes 80% or k6 reports any `dropped_iterations`. Either means the load generator, not Host A, was the limit.
 - Load, scrapes and the admin webhook reach Host A over Tailscale at `host-a`, from Manila to Hong Kong. Client-side p95 includes that round trip, which is why the gate uses server-side p95. API responses are gzip-compressed, and the Pi records its network throughput, to prove the home connection was not the limit.
 - If the Pi can't drive a preset (most likely the 1,500 RPS Thundering Herd), run k6 for that preset from a teammate's laptop on the same LAN, and record it in an ADR.
