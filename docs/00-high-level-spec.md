@@ -41,7 +41,8 @@ Conversion rules:
 Repository layout:
 
 ```text
-infra/host-a/          docker-compose.sut.yml, postgres/, pgbouncer/
+infra/host-a/          docker-compose.sut.yml, postgres/, start.sh
+infra/azure/           Terraform for Host A, budget and spend cap; cloud-init.yaml.tftpl
 infra/host-b/          docker-compose.monitoring.yml, prometheus/, grafana/
 api/                   Go API (all modes and ablation steps)
 seeder/                Go data pipeline and seeder
@@ -109,8 +110,8 @@ Reviewers check the gate on every pull request that adds application code: it mu
 | Data sources | Oracle's Elixir and Leaguepedia only | No Riot API, so no API key and no ranked-ladder players ([ADR-0010](adr/README.md#index)). |
 | Leaderboards | Server leaderboards only | No global rating or global leaderboard ([ADR-0013](adr/README.md#index)). |
 | Host B | Raspberry Pi 4B, 4 GB | Memory budget per container, and a run is invalid if the Pi itself saturates ([ADR-0014](adr/README.md#index)). |
-| Disk I/O | Throttled to 3,000 IOPS and 125 MB/s | Host A's fast local disk behaves like a common cloud SSD baseline ([ADR-0015](adr/README.md#index)). |
-| Host A | DigitalOcean CPU-Optimized droplet (8 vCPU, 16 GB) in Singapore, on Joshua Mistal's student credit | Runs continuously from Monday; Joshua deletes it right after delivery on Saturday ([ADR-0016](adr/README.md#index), [ADR-0017](adr/README.md#index)). |
+| Disk I/O | 3,000 IOPS and 125 MB/s, enforced by the Premium SSD v2 data disk | Host A's disk behaves like a common cloud SSD baseline ([ADR-0015](adr/README.md#index), [ADR-0019](adr/0019-host-a-azure-d4as-v5.md)). |
+| Host A | Azure `Standard_D4as_v5` (4 vCPU, 16 GB) in East Asia (Hong Kong), on Aidan's Azure free-trial credit (spending limit on), provisioned with Terraform | About $31 to Saturday from the credit; $40 budget with alerts and an auto-deallocate cap. One API instance, no PgBouncer, A9 skipped, lighter load presets ([ADR-0019](adr/0019-host-a-azure-d4as-v5.md)). |
 
 ## ADR process
 
@@ -138,13 +139,12 @@ flowchart LR
   end
   B == "Tailscale" ==> A
   subgraph A["Host A: system under test"]
-    api["go-api x2"]
-    pgb["pgbouncer"]
+    api["go-api"]
     pg[("postgres")]
     redis[("redis")]
     pgexp["postgres_exporter"]
     cadv["cadvisor"]
-    api --> pgb --> pg
+    api --> pg
     api --> redis
     pgexp --> pg
   end
@@ -156,38 +156,51 @@ flowchart LR
 
 Host B sends load to the Go API and scrapes metrics from Host A. The admin console in the browser starts k6 runs through a signed webhook.
 
-### Host A on DigitalOcean
+### Host A on Azure
 
-Host A is one DigitalOcean droplet in Singapore (`sgp1`), paid from the GitHub Student Developer Pack credit on Joshua Mistal's account. Aidan creates it on Monday afternoon, and it runs continuously until Joshua deletes it after delivery on Saturday 19 December ([ADR-0017](adr/README.md#index)).
+Host A is one Azure VM in East Asia (Hong Kong), paid from the free-trial credit on Aidan's Azure account (spending limit on, so Azure stops resources instead of charging the card). Microsoft blocks `Standard_D4as_v5` in Southeast Asia for this subscription (`NotAvailableForSubscription`). Everything is created by Terraform in `infra/azure/` ([ADR-0019](adr/0019-host-a-azure-d4as-v5.md)). Aidan creates it on Monday, and it runs until Aidan deletes it after delivery on Saturday 19 December.
 
-> **Delete Host A right after delivery on Saturday.** Joshua runs `infra/do/teardown.sh`. A droplet bills until it is deleted, even when powered off, so until then nobody powers it off to save money: it saves nothing.
-
-| Item | Price | Estimate to Saturday |
+| Item | Value | Price (East Asia, pay-as-you-go) |
 | --- | --- | --- |
-| Droplet: CPU-Optimized, 8 dedicated vCPU, 16 GB, 100 GB SSD | About $0.25 per hour | About $6 per day, roughly $36 for the week |
+| VM | `Standard_D4as_v5`: 4 vCPU, 16 GB, AMD, not burstable; availability zone 1 | $0.238 per hour |
+| OS disk | 64 GB Standard SSD, Ubuntu Server 24.04 LTS (x64), user `azureuser` | About $1 for the week (estimate) |
+| Data disk | Premium SSD v2, 64 GiB, 3,000 IOPS, 125 MB/s, mounted at `/data`, holds `pgdata` | About $1 for the week |
+| Total, Monday to Saturday (about 120 h) | | **About $31** of the trial credit |
 
-That sits well inside the $200 credit. Dedicated vCPUs keep neighbouring tenants from adding noise to the benchmarks.
+Budget: $40 per month on the `dbms-capstone` resource group, with emails at 25%, 50% and 75% of actual spend and at 100% forecast. At 100% actual spend an Automation runbook deallocates Host A. Azure cost data lags by up to a day, so the cap can trip late; the subscription's spending limit is the hard backstop.
+
+B-series sizes (such as `B2ms`) are not allowed: they are burstable, drop to a fraction of a core once their CPU credits run out, and would turn long benchmark runs into a measure of Azure's throttling.
+
+> **Delete Host A right after delivery on Saturday.** Aidan runs `terraform destroy` in `infra/azure/`, which removes the VM, both disks, the public IP, the budget and the cap. A stopped but not deallocated VM still bills.
 
 Working rules:
 
-1. Deploy by pulling, never by editing on the droplet: `ssh root@host-a 'cd /opt/dbms && git pull --ff-only && ./infra/host-a/start.sh'`.
-2. Restart containers, not the droplet, when something hangs.
-3. Only Aidan and Joshua hold SSH access and the DigitalOcean token.
+1. Deploy by pulling, never by editing on the VM: `ssh azureuser@host-a 'cd /opt/dbms && git pull --ff-only && ./infra/host-a/start.sh'`.
+2. Restart containers, not the VM, when something hangs.
+3. Only Aidan has a shell on Host A. The tailnet is Aidan's single Tailscale account and holds three machines: Aidan's laptop, Host A and the Raspberry Pi. Aidan's SSH key is the only key on the VM, for break-glass use. App secrets go in a gitignored `.env`, never SSH keys.
+
+### Developer workflow
+
+Developers never connect to Host A and don't join the tailnet.
+
+1. Install Docker and Git, clone the repo, and read this spec plus your file in `docs/roles/`.
+2. Run the same `infra/host-a/docker-compose.sut.yml` on your laptop with a small seed, using a local `.env` copied from `.env.example`.
+3. Open a pull request. CI runs, and the owner in "Who approves what" reviews it. Low-level code needs its approved design first ([ADR-0018](adr/0018-architecture-first-gate.md)).
+4. After merge, Aidan deploys to Host A and runs the benchmarks. Results land in `results/`; Aidan shares Grafana on screen when needed.
 
 ### Host A container limits
 
 | Container | CPU (vCPU quota) | Memory | Notes |
 | --- | --- | --- | --- |
-| `postgres` | 4 | 512 MB | Data set is several GB, far larger than memory, so reads hit disk. Disk limited to 3,000 IOPS and 125 MB/s. |
-| `go-api` × 2 | 1 each | 256 MB each |  |
-| `pgbouncer` | 0.5 | 64 MB |  |
-| `redis` | 0.5 | 128 MB | `maxmemory 96mb`, `noeviction` |
-| `postgres_exporter` | 0.25 | 64 MB | Scraped every 10 s |
-| `cadvisor` | 0.25 | 128 MB | Reports CPU-quota throttling per container |
+| `postgres` | 2.5 | 512 MB | Data set is several GB, far larger than memory, so reads hit disk. Data on the 3,000 IOPS Premium SSD v2 disk. |
+| `go-api` | 1 | 256 MB | One instance |
+| `redis` | 0.25 | 128 MB | `maxmemory 96mb`, `noeviction` |
+| `postgres_exporter` | 0.1 | 64 MB | Scraped every 10 s |
+| `cadvisor` | 0.15 | 128 MB | Reports CPU-quota throttling per container |
 
-The quotas add up to 7.5 vCPU, which fits the droplet's 8 dedicated vCPU and 16 GB.
+The quotas add up to 4 vCPU, the VM's full 4, and about 1.1 GB of the 16 GB. PgBouncer and the second API instance are dropped, so ablation step A9 is skipped ([ADR-0019](adr/0019-host-a-azure-d4as-v5.md)).
 
-Docker enforces a CPU quota in 100 ms windows, and a container that uses up its share waits for the next window. With 4 vCPU the tuned modes have headroom, while 512 MB keeps memory as the bottleneck. Throttled periods are reported for every run, and Mode 1 is expected to hit them.
+Docker enforces a CPU quota in 100 ms windows, and a container that uses up its share waits for the next window. 512 MB keeps memory as the bottleneck. Throttled periods are reported for every run, and Mode 1 is expected to hit them.
 
 ### postgresql.conf for 512 MB
 
@@ -204,20 +217,15 @@ track_io_timing = on
 
 ### Disk limits
 
-The Postgres container's disk is throttled to 3,000 IOPS and 125 MB/s each way, matching a common cloud SSD baseline. Without a limit, a local NVMe disk would hide the I/O cost the project is meant to show.
+Postgres data lives on a Premium SSD v2 data disk provisioned at 3,000 IOPS and 125 MB/s, matching a common cloud SSD baseline. The disk itself enforces the limit, so no Docker `blkio_config` is needed. The VM's own disk cap (6,400 IOPS, 144 MB/s uncached for `D4as_v5`) sits above it.
 
 ```yaml
 postgres:
   volumes:
-    - pgdata:/var/lib/postgresql/data
-  blkio_config:
-    device_read_iops:  [{ path: /dev/vda, rate: 3000 }]
-    device_write_iops: [{ path: /dev/vda, rate: 3000 }]
-    device_read_bps:   [{ path: /dev/vda, rate: 125mb }]
-    device_write_bps:  [{ path: /dev/vda, rate: 125mb }]
+    - /data/pgdata:/var/lib/postgresql/data
 ```
 
-`/dev/vda` is the droplet's own disk, where Docker keeps the `pgdata` volume. The limits need the cgroup v2 `io` controller: `/sys/fs/cgroup/cgroup.controllers` must list `io`. Aidan checks with `fio` on Monday that the limit holds and sits below the disk's own ceiling.
+`/data` is the data disk, formatted and mounted by `infra/azure/cloud-init.yaml.tftpl`. Aidan checks with `fio` on Monday that `/data` tops out at about 3,000 IOPS.
 
 ### Host B: Raspberry Pi 4B (4 GB)
 
@@ -233,7 +241,7 @@ Host B runs a 64-bit OS, so the arm64 images of k6, Prometheus and Grafana run n
 - Wired Ethernet only, no Wi-Fi.
 - A run is invalid if the Pi's CPU passes 80% or k6 reports any `dropped_iterations`. Either means the load generator, not Host A, was the limit.
 - Load, scrapes and the admin webhook reach Host A over Tailscale at `host-a`, from Manila to Singapore. Client-side p95 includes that round trip, which is why the gate uses server-side p95. API responses are gzip-compressed, and the Pi records its network throughput, to prove the home connection was not the limit.
-- If the Pi can't drive a preset (most likely the 3,000 RPS Thundering Herd), run k6 for that preset from a teammate's laptop on the same LAN, and record it in an ADR.
+- If the Pi can't drive a preset (most likely the 1,500 RPS Thundering Herd), run k6 for that preset from a teammate's laptop on the same LAN, and record it in an ADR.
 
 ### Managed Postgres
 
@@ -248,7 +256,7 @@ The managed run is cut for the 19 December deadline ([ADR-0011](adr/README.md#in
 
 ## Load targets
 
-Modes 2 and 3 must hold 1,000 RPS of mixed traffic for 5 minutes with server-side p95 under 50 ms and errors under 0.1%. The stretch goal is 2,000 RPS.
+Modes 2 and 3 must hold 1,000 RPS of mixed traffic for 5 minutes with server-side p95 under 50 ms and errors under 0.1%. There is no stretch goal ([ADR-0019](adr/0019-host-a-azure-d4as-v5.md)).
 
 The number comes from Little's law: 500 concurrent users each making a request every 0.5 s gives about 1,000 RPS. Real chat users act every 5 to 10 s (50 to 100 RPS for 500 users), so the gate is about 10 times a realistic peak.
 
@@ -270,14 +278,14 @@ All load uses k6 arrival-rate executors (`constant-arrival-rate`, `ramping-arriv
 | Preset | Load | Target |
 | --- | --- | --- |
 | Chat Flood | 1,500 RPS send message | p95 < 50 ms, every acknowledged write committed |
-| Hot Channel Thundering Herd | 3,000 RPS reads of one channel's latest page | Mode 3 p95 < 50 ms; Mode 2 reported |
+| Hot Channel Thundering Herd | 1,500 RPS reads of one channel's latest page | Mode 3 p95 < 50 ms; Mode 2 reported |
 | Match Burst | 200 matches/s, 10 players each, Zipf-skewed servers | p95 < 100 ms, zero deadlocks |
 
 ### Mode 1 and the curves
 
 Mode 1 runs an arrival-rate ladder of 25, 50, 100, 200 and 400 RPS. It stops when errors pass 5% or p95 passes 10 s. Mode 1 passes its gate if p95 exceeds 2,000 ms at 200 RPS or less.
 
-Every mode and ablation step runs the same ladder up to 2,000 RPS. The report shows latency against throughput and marks each knee.
+Every mode and ablation step runs the same ladder up to 1,500 RPS. The report shows latency against throughput and marks each knee.
 
 If Mode 2's knee lands below 1,000 RPS, the gate becomes 70% of the measured knee, and the report states this.
 
@@ -391,7 +399,7 @@ Each step adds exactly one change to the step before it, and each step runs the 
 | A7 | `tsvector` + GIN full-text search | Word search versus substring search | Faster; results differ, so the report notes it |
 | A8 | Hash partitioning of `messages` | Partition pruning | Near neutral at 4M rows |
 | A8b | `server_id` denormalized into `messages` | Price of strict 3NF for guild search | Faster search, one documented 3NF exception |
-| A9 | PgBouncer in front of 2 API instances | Pooling beyond `pgxpool` | Gain only with more than one API process |
+| A9 | PgBouncer in front of 2 API instances | Pooling beyond `pgxpool` | Skipped: Host A has one API instance ([ADR-0019](adr/0019-host-a-azure-d4as-v5.md)) |
 | A10 | Micro-batched `COPY` writes every 15 ms | Write path | Higher write throughput, up to 15 ms added latency |
 | A11 | Rank buckets | Rank cost in large servers | Flat rank cost at any server size (Mode 2) |
 | A12 | Redis per-server sorted sets for ranks | Moving ranks out of Postgres | Rank badges under 2 ms |
@@ -417,7 +425,7 @@ All three modes serve the same endpoints, and switching is per request through `
 - 3NF schema, Snowflake keys, hash partitioning, covering indexes and keyset pagination.
 - Rank badges come from one window query per page, with rank buckets for large servers.
 - Full-text search uses `tsvector` and GIN.
-- Writes go through PgBouncer and the 15 ms micro-batched `COPY` worker.
+- Writes go through `pgxpool` and the 15 ms micro-batched `COPY` worker (no PgBouncer, [ADR-0019](adr/0019-host-a-azure-d4as-v5.md)).
 
 ### Mode 3: hybrid (A13)
 
@@ -449,7 +457,7 @@ Each run records:
 - Raspberry Pi CPU and k6 `dropped_iterations`, to prove the load generator was not the limit
 - disk IOPS and throughput of the Postgres container against its limits
 
-The gate is judged on server-side p95, with client-side p95 reported next to it. Image tags for Postgres, PgBouncer, Redis, k6 and the exporters are pinned to exact versions.
+The gate is judged on server-side p95, with client-side p95 reported next to it. Image tags for Postgres, Redis, k6 and the exporters are pinned to exact versions.
 
 ## Correctness and safety rules
 
@@ -460,7 +468,6 @@ These rules apply in every mode. Each one prevents a failure that a benchmark wo
 | Match ingestion | One transaction covers the match, its players' ratings, the rank buckets and the summary message. Rows are locked in ascending `user_id` order (`SELECT … FOR UPDATE ORDER BY user_id`) to prevent deadlocks. |
 | Retries | `idempotency_key` is unique. A repeated key returns the original result. |
 | Micro-batch writes | A request is acknowledged only after its batch commits. A batch flushes at 500 rows or 15 ms. A failed batch returns 503 to every request in it. |
-| pgx with PgBouncer | Transaction pooling needs PgBouncer 1.21 or later with `max_prepared_statements = 200`, or pgx set to `QueryExecModeExec`. |
 | Snowflake IDs | Sent to the frontend as JSON strings, because JavaScript numbers lose precision above 2^53. Worker ID comes from the environment. Generation stops if the clock moves back more than 5 ms. |
 | Read-your-writes | Sending a message clears that channel's cached latest page, so the sender sees their own message. |
 | `/explain` | Only named queries from an allowlist, with bound parameters. Runs inside `BEGIN … ROLLBACK`, because `EXPLAIN ANALYZE` actually executes the query. `statement_timeout` is 30 s. |
@@ -496,9 +503,9 @@ The overnight ablation run takes about 6 hours: 15 steps, each with resets and a
 ## Open items before Phase 1
 
 - [ ] Tailscale: Host A joins once as host-a, so configs use that name; Host B's Tailscale IP to be added later
-- [ ] Host A: DigitalOcean droplet, 8 vCPU and 16 GB ([ADR-0016](adr/README.md#index)); Joshua Mistal sets up the account on Monday morning
+- [x] Host A: Azure `Standard_D4as_v5` in East Asia on Aidan's free-trial credit, created with Terraform on Monday 14 Dec ([ADR-0019](adr/0019-host-a-azure-d4as-v5.md))
 - [x] Global leaderboard: dropped; server leaderboards only ([ADR-0013](adr/README.md#index))
-- [x] Disk IOPS throttling on Postgres: yes, 3,000 IOPS and 125 MB/s ([ADR-0015](adr/README.md#index))
+- [x] Disk IOPS throttling on Postgres: yes, 3,000 IOPS and 125 MB/s on a Premium SSD v2 disk ([ADR-0015](adr/README.md#index), [ADR-0019](adr/0019-host-a-azure-d4as-v5.md))
 - [x] PostgreSQL major version to pin
 - [x] Team delivery package for 19 December: report, deck, live demo and fallback recording (selected by Joshua on 14 December). This is the team's plan, not confirmation of instructor requirements.
 
@@ -510,7 +517,11 @@ The overnight ablation run takes about 6 hours: 15 steps, each with resets and a
 - [Supabase: pricing](https://supabase.com/pricing)
 - [Oracle's Elixir: data downloads](https://oracleselixir.com/tools/downloads)
 - [Leaguepedia API help](https://lol.fandom.com/wiki/Help:Leaguepedia_API)
-- [DigitalOcean: Droplet pricing and billing](https://docs.digitalocean.com/products/droplets/details/pricing/)
-- [DigitalOcean: Volume pricing](https://docs.digitalocean.com/products/volumes/details/pricing/)
-- [DigitalOcean: Snapshot pricing](https://docs.digitalocean.com/products/images/snapshots/details/pricing)
+- [Azure free account](https://azure.microsoft.com/en-us/pricing/purchase-options/azure-account)
+- [Azure: Dasv5 sizes](https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/dasv5-series)
+- [Azure: Bv1 (burstable) sizes](https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/bv1-series)
+- [Azure: managed disk types](https://learn.microsoft.com/en-us/azure/virtual-machines/disks-types)
+- [Azure: deploy Premium SSD v2](https://learn.microsoft.com/en-us/azure/virtual-machines/disks-deploy-premium-v2)
+- [Azure Retail Prices API](https://learn.microsoft.com/en-us/rest/api/cost-management/retail-prices/azure-retail-prices)
+- [GitHub: DigitalOcean leaving the Student Developer Pack](https://github.com/orgs/community/discussions/201240)
 - [GitHub Student Developer Pack](https://education.github.com/pack)

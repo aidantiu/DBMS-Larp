@@ -1,0 +1,8 @@
+
+# Terraform (infra/azure): state holds the Tailscale key and webhook URI
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log

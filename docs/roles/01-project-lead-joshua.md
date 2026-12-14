@@ -62,32 +62,18 @@ Keep eight people building the right things in the right order, and own the Reac
 | Xian | CI security checks; `.env.example`; API skeleton and middleware | Snowflake IDs; identity; mode resolution | `/explain` sandbox; HMAC signing | Threat model; security review | Review the freeze branch | Demo support |
 | Jerico | Convert spec to Markdown | Progress note; report outline | Report chapters 1 to 3 | Charts from first results | Report and deck; rehearsal 1 | Rehearsal 2; deliver |
 
-## DigitalOcean account: Joshua Mistal
+## Azure account
 
-Joshua Mistal owns the DigitalOcean account that pays for Host A. Tasks 1 to 5 are due **Monday 14 Dec by 12:00**, so Aidan can create Host A that afternoon. Host A then runs continuously until task 7 on Saturday.
-
-> **Delete Host A right after delivery on Saturday (task 7).** A droplet bills until it is deleted, even when powered off. At about $6 per day it is cheap for this week but would keep draining the credit afterwards.
-
-| # | Task | Hand to |
-| --- | --- | --- |
-| 1 | Claim the GitHub Student Developer Pack and redeem the DigitalOcean credit ($200 for one year). Add the card or PayPal account that sign-up asks for. |  |
-| 2 | Create a project named `dbms-capstone` and invite Aidan to the team as a member. Region: `sgp1` (Singapore). | Aidan |
-| 3 | Turn on billing alerts at $25 and $50. The week should cost about $36, so the $50 alert means something extra is running. |  |
-| 4 | Create an operator API token (read and write, expiring 31 Dec 2026). Send it to Aidan directly, never in the group chat or the repo. | Aidan |
-| 5 | Add Aidan's and your own SSH public keys to the account. |  |
-| 6 | Once a day, open the billing page: only the `host-a` droplet should be listed, at about $6 per day. | Team chat if anything else appears |
-| 7 | Saturday 19 Dec, after delivery: run `infra/do/teardown.sh`, delete any leftover snapshots or volumes, revoke the token, and confirm nothing is billing. |  |
-
-Joshua is also the backup operator if Aidan is offline.
+Aidan owns the Azure subscription that pays for Host A ([ADR-0019](../adr/0019-host-a-azure-d4as-v5.md)); the tasks are in [02 System architect](02-system-architect-aidan.md#azure-account-aidan). Only Aidan has a shell on Host A; if Aidan is offline, deploys and benchmark runs wait for him.
 
 ## Tasks by phase
 
-- [ ] Mon 14 Dec: DigitalOcean account tasks 1 to 5 by 12:00; board, issues per role, `openapi.yaml` draft
+- [ ] Mon 14 Dec: board, issues per role, `openapi.yaml` draft
 - [ ] Tue 15 Dec: API contract sign-offs; `/admin` scaffold on mocks
 - [ ] Wed 16 Dec: `/app` feed, rank badges and leaderboard drawer on mocks
 - [ ] Thu 17 Dec: wire the frontend to the real API; gate review with Aidan and Daniel
 - [ ] Fri 18 Dec: feature freeze at 12:00; rehearsal 1
-- [ ] Sat 19 Dec: rehearsal 2; deliver; delete Host A with infra/do/teardown.sh (task 7)
+- [ ] Sat 19 Dec: rehearsal 2; deliver
 
 ## Risks and open questions
 

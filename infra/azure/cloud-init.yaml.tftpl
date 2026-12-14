@@ -1,0 +1,32 @@
+#cloud-config
+# Rendered by Terraform (main.tf). The Tailscale key only exists in local state.
+package_update: true
+packages:
+  - fio
+
+write_files:
+  # Terraform attaches the data disk after the VM boots, so wait for LUN 0
+  # instead of relying on cloud-init's disk_setup ordering.
+  - path: /usr/local/sbin/mount-pgdata.sh
+    permissions: "0755"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      dev=/dev/disk/azure/scsi1/lun0
+      for _ in $(seq 1 120); do [ -e "$dev" ] && break; sleep 5; done
+      [ -e "$dev" ] || { echo "data disk $dev never appeared" >&2; exit 1; }
+      if ! blkid "$dev" >/dev/null 2>&1; then
+        mkfs.ext4 -L pgdata "$dev"
+      fi
+      mkdir -p /data
+      grep -q 'LABEL=pgdata' /etc/fstab || echo 'LABEL=pgdata /data ext4 defaults,nofail 0 2' >> /etc/fstab
+      mount -a
+      mkdir -p /data/pgdata
+
+runcmd:
+  - /usr/local/sbin/mount-pgdata.sh
+  - curl -fsSL https://get.docker.com | sh
+  - usermod -aG docker ${admin_username}
+  - mkdir -p /opt/dbms && chown ${admin_username}:${admin_username} /opt/dbms
+  - curl -fsSL https://tailscale.com/install.sh | sh
+  - tailscale up --authkey='${tailscale_auth_key}' --hostname=host-a --ssh

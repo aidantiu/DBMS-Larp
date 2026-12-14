@@ -39,8 +39,7 @@ All of [`00-high-level-spec.md`](../00-high-level-spec.md). This role is the app
 
 | Service | Port | Scraped by Host B |
 | --- | --- | --- |
-| Go API instance 1, 2 | 8080, 8082 | Yes, `/metrics` every 2 s |
-| PgBouncer | 6432 | No |
+| Go API | 8080 | Yes, `/metrics` every 2 s |
 | Postgres | 5432 | No (local to Host A only) |
 | Redis | 6379 | No (local to Host A only) |
 | `postgres_exporter` | 9187 | Yes, every 10 s |
@@ -72,36 +71,41 @@ On Host B (Raspberry Pi 4B, 4 GB): Prometheus 9090, Grafana 3000, k6 runner 7070
 
 For each step: apply that step's migration (JC), `VACUUM (ANALYZE)`, `CHECKPOINT`, restart Postgres, warm up for 60 s at 25%, run the rate ladder 3 times, save k6 summaries, Prometheus snapshots and EXPLAIN plans to `results/<step>/`.
 
-### Host A provisioning (`infra/do/`)
+### Azure account: Aidan
 
-Host A is created once on Monday afternoon, after Joshua's account tasks, and runs until Joshua deletes it after delivery on Saturday (ADR-0017).
+Aidan owns the Azure subscription that pays for Host A: an Azure free trial with the spending limit on, so Azure stops resources instead of charging the card ([ADR-0019](../adr/0019-host-a-azure-d4as-v5.md)). Never click **Upgrade** or remove the spending limit.
 
-1. `doctl auth init` with the operator token from Joshua. Confirm the size slug for the 8 vCPU, 16 GB CPU-Optimized plan with `doctl compute size list`.
-2. Create the droplet:
+| # | Task | Notes |
+| --- | --- | --- |
+| 1 | `az login` and select the trial subscription. | If `az` hangs, IPv6 on the network is broken: `sudo networksetup -setv6off Wi-Fi` until done, then `-setv6automatic` |
+| 2 | Check quota: `Standard DASv5 Family vCPUs` and `Total Regional vCPUs` in East Asia are at least 4. | Below 4: use `Standard_D2as_v5` and record an ADR |
+| 3 | Watch the budget emails (25%, 50%, 75%, forecast 100%). | Team chat if spend runs ahead of about $6 a day |
+| 4 | Saturday 19 Dec, after delivery: `terraform destroy` in `infra/azure/`, then confirm the `dbms-capstone` resource group is gone. | Stops all spend |
 
-```bash
-sed "s|__TS_AUTHKEY__|$TS_AUTHKEY|" infra/do/cloud-init.yaml > /tmp/host-a-init.yaml
-doctl compute droplet create host-a \
-  --region sgp1 --size c-8 --image ubuntu-24-04-x64 \
-  --ssh-keys "$(doctl compute ssh-key list --format FingerPrint --no-header | paste -sd, -)" \
-  --tag-names dbms-capstone --user-data-file /tmp/host-a-init.yaml --wait
-rm -f /tmp/host-a-init.yaml
-```
+### Host A provisioning (`infra/azure/`)
 
-`infra/do/cloud-init.yaml` installs Docker and Tailscale and joins the tailnet as `host-a`:
+Host A, its network, the Premium SSD v2 data disk, the budget and the spend cap are Terraform (`azurerm` 4.x), created once on Monday and destroyed on Saturday. State is local in `infra/azure/` and gitignored, because it holds the Tailscale key and the webhook URI.
 
-```yaml
-#cloud-config
-runcmd:
-  - curl -fsSL https://get.docker.com | sh
-  - curl -fsSL https://tailscale.com/install.sh | sh
-  - tailscale up --authkey=__TS_AUTHKEY__ --hostname=host-a
-```
+1. Copy `terraform.tfvars.example` to `terraform.tfvars` (gitignored): subscription ID, your break-glass SSH public key, alert email.
+2. Create a Tailscale auth key (single-use, expiring in 1 day): `export TF_VAR_tailscale_auth_key=tskey-auth-...`.
+3. `terraform init && terraform plan`, check 16 resources and the VM size, then `terraform apply`.
+4. Wait about 5 minutes for cloud-init, then `tailscale ping host-a` must show a direct connection.
+5. `ssh azureuser@host-a` (Tailscale SSH, Aidan only), check `df -h /data` shows the 64 GiB disk, clone the repo to `/opt/dbms` with a read-only deploy key, and run `./infra/host-a/start.sh`.
+6. Verify the disk with `fio` on `/data`: random 4k reads and writes should top out near 3,000 IOPS.
 
-3. SSH in, clone the repo to `/opt/dbms` with a read-only deploy key, and run `./infra/host-a/start.sh`.
-4. Verify the disk limits with `fio`.
+What Terraform creates:
 
-`infra/host-a/start.sh` (runs on the droplet):
+| Resource | Details |
+| --- | --- |
+| VM `host-a` | `Standard_D4as_v5`, East Asia zone 1, Ubuntu 24.04, 64 GB Standard SSD OS disk; B-series sizes fail validation |
+| Data disk | Premium SSD v2, 64 GiB, 3,000 IOPS, 125 MB/s, LUN 0, no host caching, mounted at `/data` |
+| Network | VNet, NSG with no inbound TCP (only UDP 41641 for direct Tailscale paths), static public IP for outbound; optional `ssh_allowed_cidr` opens port 22 for break-glass |
+| Budget | $40/month on the resource group; emails at 25/50/75% actual and 100% forecast |
+| Spend cap | At 100% actual: action group → Automation webhook → `deallocate-host-a` runbook (managed identity, Virtual Machine Contributor on the group) |
+
+`cloud-init.yaml.tftpl` waits for the data disk (Terraform attaches it after boot), formats and mounts it at `/data`, installs Docker, `fio` and Tailscale, and joins the tailnet as `host-a` with Tailscale SSH on. The tailnet is Aidan's single account: Aidan's laptop, Host A and the Raspberry Pi. Developers don't join it.
+
+`infra/host-a/start.sh` (runs on the VM):
 
 ```bash
 #!/usr/bin/env bash
@@ -110,36 +114,23 @@ cd /opt/dbms
 docker compose -f infra/host-a/docker-compose.sut.yml up -d
 ```
 
-Deploying a change: `ssh root@host-a 'cd /opt/dbms && git pull --ff-only && ./infra/host-a/start.sh'`.
-
-`infra/do/teardown.sh` (Joshua runs it on Saturday after delivery):
-
-```bash
-#!/usr/bin/env bash
-# Deletes Host A. Billing for it stops only after this.
-set -euo pipefail
-doctl compute droplet delete --tag-name dbms-capstone --force
-sleep 10
-if doctl compute droplet list --tag-name dbms-capstone --format ID --no-header | grep -q .; then
-  echo "ERROR: Host A still exists. Open the DigitalOcean console now."; exit 1
-fi
-echo "Host A deleted. Check the billing page: nothing else should be listed."
-```
+Deploying a change: `ssh azureuser@host-a 'cd /opt/dbms && git pull --ff-only && ./infra/host-a/start.sh'`.
 
 ## Tasks by phase
 
-- [ ] Mon 14 Dec: create Host A on DigitalOcean once Joshua's account is ready; both compose files, `postgresql.conf`, Prometheus config, Grafana provisioning; `Pi on a 64-bit OS with a USB SSD and wired Ethernet; verify the disk limits with fio`
+- [ ] Mon 14 Dec: Azure account tasks 1 and 2, then `terraform apply` for Host A; both compose files, `postgresql.conf`, Prometheus config, Grafana provisioning; `Pi on a 64-bit OS with a USB SSD and wired Ethernet; verify the disk limits with fio`
 - [ ] Tue 15 Dec: seed with Ethan unthrottled, then apply limits with `docker update`; k6 runner
 - [ ] Wed 16 Dec: run script, four dashboards, first Mixed Traffic run on Mode 2
 - [ ] Thu 17 Dec: gate runs with Daniel; start the overnight ablation run
 - [ ] Fri 18 Dec: results table for every mode and step; ADR sweep with Jerico
-- [ ] Sat 19 Dec: demo environment on standby
+- [ ] Sat 19 Dec: demo environment on standby; after delivery, delete the `dbms-capstone` resource group (account task 5)
 - [ ] Ongoing: approve or reject ADRs the same day
 
 ## Risks and open questions
 
-- If Host A has fewer than 8 threads, the quotas oversubscribe the CPU. Fallback: one API instance and A9 skipped (needs an ADR).
+- Postgres has 2.5 vCPU, so the 1,000 RPS gate may not hold. If Mode 2's knee is lower, the 70% fallback in [Load targets](../00-high-level-spec.md#load-targets) applies.
+- If the vCPU quota in East Asia is below 4, Host A drops to `Standard_D2as_v5` (2 vCPU, 8 GB): Postgres 1 vCPU, and the gate almost certainly falls back to 70% of the knee. Needs an ADR.
+- The $100 credit covers about three weeks of Host A. A forgotten resource group keeps spending it after delivery.
 - A Tailscale relay instead of a direct link adds latency to client-side p95. The gate uses server-side p95 for this reason.
-- The Raspberry Pi may not reach 3,000 RPS. Check its CPU and k6 `dropped_iterations` on Wednesday's first run; if it falls short, move that preset to a teammate's laptop and record an ADR.
-- Prometheus, the k6 runner and the frontend use the Tailscale name host-a, never an IP, so a rebuilt droplet needs no config changes.
-- A forgotten droplet drains the credit. Run `make host-a-down` after every milestone and at the end of every day; the 01:00 watchdog is only the safety net.
+- The Raspberry Pi may not reach 1,500 RPS. Check its CPU and k6 `dropped_iterations` on Wednesday's first run; if it falls short, move that preset to a teammate's laptop and record an ADR.
+- Prometheus, the k6 runner and the frontend use the Tailscale name host-a, never an IP, so a rebuilt VM needs no config changes.

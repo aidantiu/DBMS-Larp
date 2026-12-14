@@ -1,0 +1,14 @@
+# Copy to terraform.tfvars (gitignored) and fill in.
+subscription_id = "00000000-0000-0000-0000-000000000000"
+
+ssh_public_keys = [
+  "ssh-ed25519 AAAA... aidan (break-glass)",
+]
+
+alert_emails = ["aidan@example.edu"]
+
+# Prefer: export TF_VAR_tailscale_auth_key=tskey-auth-...
+# tailscale_auth_key = "tskey-auth-..."
+
+# Optional break-glass SSH over the public IP:
+# ssh_allowed_cidr = "203.0.113.7/32"

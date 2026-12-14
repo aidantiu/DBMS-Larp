@@ -68,9 +68,10 @@ Links to results/, EXPLAIN plans, benchmark runs or issues.
 
 | ADR | Decision | Status | Date | Approver |
 | --- | --- | --- | --- | --- |
+| [ADR-0019](0019-host-a-azure-d4as-v5.md) | Host A is an Azure `Standard_D4as_v5` (4 vCPU, 16 GB) with a 3,000 IOPS Premium SSD v2 data disk in East Asia on Aidan's Azure free-trial credit; one API instance, no PgBouncer, A9 skipped, lighter presets | Accepted | 2026-12-14 | Aidan |
 | [ADR-0018](0018-architecture-first-gate.md) | Hard gate: architecture, interfaces and low-level design are written and approved before any low-level application code merges | Accepted | 2026-12-14 | Aidan |
-| [ADR-0017](0017-host-a-runs-until-delivery.md) | Host A runs continuously until delivery (about $36), then is deleted; daily start/stop scripts, the pgdata volume and the watchdog are dropped | Accepted | 2026-12-14 | Aidan |
-| [ADR-0016](0016-host-a-digitalocean.md) | Host A is a DigitalOcean CPU-Optimized droplet (8 dedicated vCPU, 16 GB, sgp1) on Joshua Mistal's student credit (run schedule in ADR-0017) | Accepted | 2026-12-14 | Aidan |
+| [ADR-0017](0017-host-a-runs-until-delivery.md) | Host A runs continuously until delivery (about $36), then is deleted; daily start/stop scripts, the pgdata volume and the watchdog are dropped | Superseded by ADR-0019 | 2026-12-14 | Aidan |
+| [ADR-0016](0016-host-a-digitalocean.md) | Host A is a DigitalOcean CPU-Optimized droplet (8 dedicated vCPU, 16 GB, sgp1) on Joshua Mistal's student credit (run schedule in ADR-0017) | Superseded by ADR-0019 | 2026-12-14 | Aidan |
 | [ADR-0015](0015-disk-throttle.md) | Postgres disk throttled to 3,000 IOPS and 125 MB/s each way | Accepted | 2026-12-14 | Aidan |
 | [ADR-0014](0014-host-b-raspberry-pi.md) | Host B is a Raspberry Pi 4B (4 GB); runs are invalid if the Pi passes 80% CPU or k6 drops iterations | Accepted | 2026-12-14 | Aidan |
 | [ADR-0013](0013-server-leaderboards-only.md) | Server leaderboards only; no global rating | Accepted | 2026-12-14 | Joshua |

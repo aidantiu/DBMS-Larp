@@ -9,7 +9,7 @@ last_updated: 2026-12-14
 
 Each role file is that person's low-level plan: what they build, how, in which phase, and what they hand to others. Read it with [`00-high-level-spec.md`](../00-high-level-spec.md) and nothing else.
 
-> **Host A rule for everyone:** Host A is a paid DigitalOcean droplet that runs continuously from Monday until delivery. Don't power it off or delete it. Deploy changes by pulling (see [Host A on DigitalOcean](../00-high-level-spec.md#host-a-on-digitalocean) in the high-level spec). Joshua deletes it right after delivery on Saturday.
+> **Host A rule for everyone:** Host A is an Azure VM on Aidan's student credit that runs from Monday until delivery. Don't stop, resize or rebuild it. Deploy changes by pulling (see [Host A on Azure](../00-high-level-spec.md#host-a-on-azure) in the high-level spec). Aidan deletes it right after delivery on Saturday.
 >
 > **Hard gate rule:** architect first, then build. No low-level application code is merged before its architecture, interfaces and low-level design are written and approved. See [Architecture-first gate](../00-high-level-spec.md#architecture-first-gate).
 
