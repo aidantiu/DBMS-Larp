@@ -1,0 +1,288 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+)
+
+var testKey = []byte("test-key")
+
+const fakeK6 = `#!/bin/sh
+for a in "$@"; do
+  case "$a" in
+    json=*) out="${a#json=}" ;;
+    --summary-export=*) sum="${a#--summary-export=}" ;;
+  esac
+done
+echo "$@" > "$FAKE_ARGS"
+sleep "${FAKE_DELAY:-1}"
+p() { echo "{\"type\":\"Point\",\"metric\":\"$1\",\"data\":{\"time\":\"2026-01-01T00:00:0$2Z\",\"value\":$3,\"tags\":{}}}" >> "$out"; }
+for s in 1 2 3; do
+  p http_reqs $s 1; p http_reqs $s 1
+  p http_req_duration $s 10; p http_req_duration $s 50
+  p http_req_failed $s 0; p http_req_failed $s 1
+done
+echo '{"metrics":{"http_reqs":{"count":6}}}' > "$sum"
+sleep "${FAKE_TAIL:-0}"
+exit "${FAKE_EXIT:-0}"
+`
+
+type fixture struct {
+	srv     *httptest.Server
+	results string
+	args    string
+}
+
+func setup(t *testing.T) *fixture {
+	t.Helper()
+	dir := t.TempDir()
+	scripts := filepath.Join(dir, "k6")
+	os.Mkdir(scripts, 0o755)
+	os.WriteFile(filepath.Join(scripts, "smoke.js"), []byte("//"), 0o644)
+	bin := filepath.Join(dir, "fake-k6")
+	os.WriteFile(bin, []byte(fakeK6), 0o755)
+	e := &fixture{results: filepath.Join(dir, "results"), args: filepath.Join(dir, "args")}
+	t.Setenv("FAKE_ARGS", e.args)
+	ctx, cancel := context.WithCancel(context.Background())
+	s := newServer(ctx, config{key: testKey, k6Bin: bin, target: "http://t:1", scriptsDir: scripts, resultsDir: e.results})
+	e.srv = httptest.NewServer(s.handler())
+	t.Cleanup(func() { cancel(); s.wg.Wait(); e.srv.Close() })
+	return e
+}
+
+func (e *fixture) do(t *testing.T, method, path, body string, mut func(ts *string, sig *string)) *http.Response {
+	t.Helper()
+	ts := strconv.FormatInt(time.Now().Unix(), 10)
+	sig := ""
+	if mut != nil {
+		mut(&ts, &sig)
+	}
+	if sig == "" {
+		sig = sign(testKey, ts, method, path, []byte(body))
+	}
+	req, _ := http.NewRequest(method, e.srv.URL+path, strings.NewReader(body))
+	req.Header.Set("X-Timestamp", ts)
+	req.Header.Set("X-Signature", sig)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp
+}
+
+const goodBody = `{"preset":"smoke","mode_or_step":"mode1","rate_ladder":[100,200],"duration":"60s"}`
+
+func (e *fixture) start(t *testing.T, body string) string {
+	t.Helper()
+	resp := e.do(t, "POST", "/runs", body, nil)
+	defer resp.Body.Close()
+	if resp.StatusCode != 201 {
+		b, _ := io.ReadAll(resp.Body)
+		t.Fatalf("status %d %s", resp.StatusCode, b)
+	}
+	var out struct{ ID string }
+	json.NewDecoder(resp.Body).Decode(&out)
+	return out.ID
+}
+
+func (e *fixture) waitDone(t *testing.T, id string) runRecord {
+	t.Helper()
+	for i := 0; i < 100; i++ {
+		resp := e.do(t, "GET", "/runs/"+id, "", nil)
+		var rec runRecord
+		json.NewDecoder(resp.Body).Decode(&rec)
+		resp.Body.Close()
+		if rec.Status != "running" {
+			return rec
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Fatal("run did not finish")
+	return runRecord{}
+}
+
+func TestAuthRejected(t *testing.T) {
+	e := setup(t)
+	for name, mut := range map[string]func(*string, *string){
+		"bad signature":   func(_, sig *string) { *sig = "sha256=deadbeef" },
+		"stale timestamp": func(ts, _ *string) { *ts = strconv.FormatInt(time.Now().Unix()-301, 10) },
+		"future":          func(ts, _ *string) { *ts = strconv.FormatInt(time.Now().Unix()+301, 10) },
+		"garbage ts":      func(ts, _ *string) { *ts = "abc" },
+	} {
+		resp := e.do(t, "POST", "/runs", goodBody, mut)
+		resp.Body.Close()
+		if resp.StatusCode != 401 {
+			t.Errorf("%s: got %d", name, resp.StatusCode)
+		}
+	}
+	// signature bound to the body
+	req, _ := http.NewRequest("POST", e.srv.URL+"/runs", strings.NewReader(goodBody))
+	ts := strconv.FormatInt(time.Now().Unix(), 10)
+	req.Header.Set("X-Timestamp", ts)
+	req.Header.Set("X-Signature", sign(testKey, ts, "POST", "/runs", []byte("{}")))
+	resp, _ := http.DefaultClient.Do(req)
+	resp.Body.Close()
+	if resp.StatusCode != 401 {
+		t.Errorf("tampered body: got %d", resp.StatusCode)
+	}
+}
+
+func TestInvalidBody(t *testing.T) {
+	e := setup(t)
+	for _, b := range []string{
+		`not json`,
+		`{"preset":"../x","mode_or_step":"mode1","rate_ladder":[1],"duration":"1s"}`,
+		`{"preset":"missing","mode_or_step":"mode1","rate_ladder":[1],"duration":"1s"}`,
+		`{"preset":"smoke","mode_or_step":"mode4","rate_ladder":[1],"duration":"1s"}`,
+		`{"preset":"smoke","mode_or_step":"mode1","rate_ladder":[],"duration":"1s"}`,
+		`{"preset":"smoke","mode_or_step":"mode1","rate_ladder":[5001],"duration":"1s"}`,
+		`{"preset":"smoke","mode_or_step":"mode1","rate_ladder":[0],"duration":"1s"}`,
+		`{"preset":"smoke","mode_or_step":"mode1","rate_ladder":[1],"duration":"soon"}`,
+	} {
+		resp := e.do(t, "POST", "/runs", b, nil)
+		resp.Body.Close()
+		if resp.StatusCode != 400 {
+			t.Errorf("%s: got %d", b, resp.StatusCode)
+		}
+	}
+	for _, m := range []string{"A1", "A12b", "mode3"} {
+		if !modeRe.MatchString(m) {
+			t.Errorf("%s should be valid", m)
+		}
+	}
+}
+
+func TestConflictWhileRunning(t *testing.T) {
+	e := setup(t)
+	id := e.start(t, goodBody)
+	resp := e.do(t, "POST", "/runs", goodBody, nil)
+	resp.Body.Close()
+	if resp.StatusCode != 409 {
+		t.Fatalf("got %d", resp.StatusCode)
+	}
+	e.waitDone(t, id)
+	e.start(t, goodBody) // free again
+}
+
+func TestStreamAndResults(t *testing.T) {
+	e := setup(t)
+	id := e.start(t, goodBody)
+	resp := e.do(t, "GET", "/runs/"+id+"/stream", "", nil)
+	defer resp.Body.Close()
+	var events []event
+	sawDone := false
+	sc := bufio.NewScanner(resp.Body)
+	next := ""
+	for sc.Scan() {
+		line := sc.Text()
+		switch {
+		case line == "event: done":
+			next = "done"
+		case strings.HasPrefix(line, "data: "):
+			if next == "done" {
+				sawDone = true
+				if !strings.Contains(line, `"count":6`) {
+					t.Errorf("done summary: %s", line)
+				}
+				continue
+			}
+			var ev event
+			if err := json.Unmarshal([]byte(line[6:]), &ev); err != nil {
+				t.Fatal(err)
+			}
+			events = append(events, ev)
+		}
+	}
+	if !sawDone {
+		t.Fatal("no done event")
+	}
+	if len(events) != 3 {
+		t.Fatalf("events: %+v", events)
+	}
+	for i, ev := range events {
+		if ev.RPS != 2 || ev.P95MS != 50 || ev.ErrorRate != 0.5 {
+			t.Errorf("event %d: %+v", i, ev)
+		}
+		if i > 0 && ev.T != events[i-1].T+1 {
+			t.Errorf("not per-second: %+v", events)
+		}
+	}
+
+	rec := e.waitDone(t, id)
+	if rec.Status != "passed" || rec.FinishedAt == nil {
+		t.Fatalf("%+v", rec)
+	}
+	b, err := os.ReadFile(filepath.Join(e.results, "mode1", id+".json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved runRecord
+	json.Unmarshal(b, &saved)
+	if saved.ID != id || !strings.Contains(strings.Join(strings.Fields(string(saved.Summary)), ""), `"count":6`) {
+		t.Errorf("saved: %s", b)
+	}
+	args, _ := os.ReadFile(e.args)
+	for _, want := range []string{"run --quiet", "BASE_URL=http://t:1", "MODE_OR_STEP=mode1", "RATE_LADDER=100,200", "STAGE_DURATION=60s", "smoke.js"} {
+		if !strings.Contains(string(args), want) {
+			t.Errorf("k6 args missing %q: %s", want, args)
+		}
+	}
+
+	// after finish: done immediately
+	resp2 := e.do(t, "GET", "/runs/"+id+"/stream", "", nil)
+	defer resp2.Body.Close()
+	all, _ := io.ReadAll(resp2.Body)
+	if !strings.HasPrefix(string(all), "event: done") {
+		t.Errorf("late stream: %s", all)
+	}
+}
+
+func TestFailedOnThresholdExit(t *testing.T) {
+	e := setup(t)
+	t.Setenv("FAKE_EXIT", "99")
+	rec := e.waitDone(t, e.start(t, goodBody))
+	if rec.Status != "failed" {
+		t.Errorf("status %q", rec.Status)
+	}
+	t.Setenv("FAKE_EXIT", "1")
+	rec = e.waitDone(t, e.start(t, goodBody))
+	if rec.Status != "error" {
+		t.Errorf("status %q", rec.Status)
+	}
+}
+
+func TestShutdownKillsK6(t *testing.T) {
+	dir := t.TempDir()
+	scripts := filepath.Join(dir, "k6")
+	os.Mkdir(scripts, 0o755)
+	os.WriteFile(filepath.Join(scripts, "smoke.js"), nil, 0o644)
+	bin := filepath.Join(dir, "k6")
+	os.WriteFile(bin+"bin", []byte("#!/bin/sh\nexec sleep 30\n"), 0o755)
+	ctx, cancel := context.WithCancel(context.Background())
+	s := newServer(ctx, config{key: testKey, k6Bin: bin + "bin", scriptsDir: scripts, resultsDir: filepath.Join(dir, "r")})
+	srv := httptest.NewServer(s.handler())
+	defer srv.Close()
+	e := &fixture{srv: srv}
+	id := e.start(t, goodBody)
+	cancel()
+	done := make(chan struct{})
+	go func() { s.wg.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("k6 not killed")
+	}
+	if rec := s.runs[id].snapshot(); rec.Status != "error" {
+		t.Errorf("status %q", rec.Status)
+	}
+}

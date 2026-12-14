@@ -191,6 +191,21 @@ Developers never connect to Host A and don't join the tailnet.
 3. Open a pull request. CI runs, and the owner in "Who approves what" reviews it. Low-level code needs its approved design first ([ADR-0018](adr/0018-architecture-first-gate.md)).
 4. After merge, Aidan deploys to Host A and runs the benchmarks. Results land in `results/`; Aidan shares Grafana on screen when needed.
 
+### Secrets
+
+Developers need no real secrets: every laptop runs its own Postgres and Redis with the throwaway defaults in `.env.example`, copied to a gitignored `.env` unchanged.
+
+| Secret | Lives in | Who needs it |
+| --- | --- | --- |
+| Host A Postgres password | `/opt/dbms/infra/host-a/.env` on the VM, random | Aidan |
+| k6 runner HMAC key (`K6_RUNNER_HMAC_KEY`) | Aidan's laptop `.env`, made with `openssl rand -hex 32` | Aidan |
+| Grafana login | Homelab | Aidan |
+| CI secrets, if any | GitHub repository secrets | CI only |
+
+1. Every variable is listed in a committed `.env.example` with a safe local default. Real values never enter git, chat, Drive or screenshots.
+2. Aidan keeps the real values in a password manager. If someone needs one, send it as a one-view link that expires within a day (Bitwarden Send).
+3. Leaked or shared by mistake: rotate it, update the host's `.env`, restart the affected containers.
+
 ### Branching
 
 One protected `main`, short-lived branches, no `dev` branch.
