@@ -49,7 +49,7 @@ On Host B (Raspberry Pi 4B, 4 GB): Prometheus 9090, Grafana 3000, k6 runner 7070
 
 ### Prometheus jobs
 
-- `api`: both API instances, 2 s interval. Histograms `http_request_duration_seconds` labelled by route, mode and step, plus `db_query_duration_seconds`.
+- `api`: the API instance, 2 s interval. Histograms `http_request_duration_seconds` labelled by route, mode and step, plus `db_query_duration_seconds`.
 - `postgres`: exporter, 10 s interval, with `pg_stat_statements` queries limited to the top 50 statements.
 - `cadvisor`: 5 s interval, keeping only `container_cpu_*`, `container_memory_*` and `container_cpu_cfs_throttled_*` series.
 

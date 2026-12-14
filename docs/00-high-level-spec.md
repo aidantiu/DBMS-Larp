@@ -20,6 +20,7 @@ The split keeps context small. A teammate, or an AI assistant helping them, load
 | Tab | Repo file | Owner |
 | --- | --- | --- |
 | 00 High-level spec (this tab) | [`docs/00-high-level-spec.md`](00-high-level-spec.md) | Aidan |
+| Infrastructure architecture | [`docs/architecture.md`](architecture.md): diagrams of hosts, Azure resources, network and the code-to-benchmark flow | Aidan |
 | ADR log | [`docs/adr/README.md`](adr/README.md) + one `docs/adr/NNNN-title.md` per decision | Aidan approves, Jerico curates |
 | Role specs | [`docs/roles/README.md`](roles/README.md) | Joshua |
 | 01 Project lead | [`docs/roles/01-project-lead-joshua.md`](roles/01-project-lead-joshua.md) | Joshua |
@@ -51,7 +52,7 @@ loadtest/k6/           scenario scripts per preset
 loadtest/runner/       Go webhook runner for Host B
 web/                   React + Vite + Tailwind
 results/               run summaries (JSON) and EXPLAIN plans
-docs/                  00-high-level-spec.md, adr/, roles/
+docs/                  00-high-level-spec.md, architecture.md, adr/, roles/
 ```
 
 ## Team and roles
@@ -188,6 +189,20 @@ Developers never connect to Host A and don't join the tailnet.
 3. Open a pull request. CI runs, and the owner in "Who approves what" reviews it. Low-level code needs its approved design first ([ADR-0018](adr/0018-architecture-first-gate.md)).
 4. After merge, Aidan deploys to Host A and runs the benchmarks. Results land in `results/`; Aidan shares Grafana on screen when needed.
 
+### Branching
+
+One protected `main`, short-lived branches, no `dev` branch.
+
+| Branch or tag | Rule |
+| --- | --- |
+| `main` | Protected: pull request required, 1 approval, CI (`lint`, `links`) must pass, no force-push or deletion. Squash-merge only |
+| `feat/<role>-<thing>` | Branch from `main`, live under a day, one change, e.g. `feat/daniel-rank-query` |
+| `docs/<thing>`, `fix/<thing>` | Same rules as `feat/` |
+| `bench/<step>` tags | Aidan tags the exact commit each benchmark ran on, e.g. `bench/A7` |
+| `freeze` | Cut from `main` on Thursday 17 December for the final runs and demo; fixes only, merged back to `main` |
+
+Aidan, as repository admin, can override protection for an emergency fix and records why in the pull request.
+
 ### Host A container limits
 
 | Container | CPU (vCPU quota) | Memory | Notes |
@@ -240,7 +255,7 @@ Host B runs a 64-bit OS, so the arm64 images of k6, Prometheus and Grafana run n
 
 - Wired Ethernet only, no Wi-Fi.
 - A run is invalid if the Pi's CPU passes 80% or k6 reports any `dropped_iterations`. Either means the load generator, not Host A, was the limit.
-- Load, scrapes and the admin webhook reach Host A over Tailscale at `host-a`, from Manila to Singapore. Client-side p95 includes that round trip, which is why the gate uses server-side p95. API responses are gzip-compressed, and the Pi records its network throughput, to prove the home connection was not the limit.
+- Load, scrapes and the admin webhook reach Host A over Tailscale at `host-a`, from Manila to Hong Kong. Client-side p95 includes that round trip, which is why the gate uses server-side p95. API responses are gzip-compressed, and the Pi records its network throughput, to prove the home connection was not the limit.
 - If the Pi can't drive a preset (most likely the 1,500 RPS Thundering Herd), run k6 for that preset from a teammate's laptop on the same LAN, and record it in an ADR.
 
 ### Managed Postgres
