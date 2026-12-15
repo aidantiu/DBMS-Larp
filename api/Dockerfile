@@ -3,6 +3,8 @@ WORKDIR /src
 COPY go.mod ./
 COPY *.go ./
 COPY middleware/ ./middleware/
+COPY handler/ ./handler/
+COPY model/ ./model/
 RUN CGO_ENABLED=0 go build -o /api .
 
 FROM gcr.io/distroless/static-debian12:nonroot

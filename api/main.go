@@ -7,6 +7,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/aidantiu/DBMS-Larp/api/handler"
 	"github.com/aidantiu/DBMS-Larp/api/middleware"
 )
 
@@ -50,6 +51,7 @@ func main() {
 
 	// Application routes register here; they all require a demo identity.
 	app := http.NewServeMux()
+	handler.NewMessaging().RegisterRoutes(app)
 
 	// /health skips identity so probes need no X-User-Id.
 	root := http.NewServeMux()
@@ -63,7 +65,7 @@ func main() {
 	))
 
 	// Outer layers apply to every route: request ID+logging, recovery, CORS.
-	handler := middleware.Chain(root,
+	srvHandler := middleware.Chain(root,
 		middleware.RequestID,
 		middleware.Logging,
 		middleware.Recovery,
@@ -72,7 +74,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              cfg.addr,
-		Handler:           handler,
+		Handler:           srvHandler,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
