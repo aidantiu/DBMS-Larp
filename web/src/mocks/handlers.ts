@@ -20,13 +20,13 @@ export function createDraftHandlers() {
   const ratings = new Map(servers.map(server => [server.id, new Map(users.map((user, index) => [user.id, [1873, 2038, 1790, 1830, 1748, 2098, 2010, 1902, 1965, 1801, 1818][index]]))]));
   type StoredMessage = Omit<Message, 'author'> & { authorId: string };
   const messages = new Map<string, StoredMessage[]>();
-  const sentences = ['The channel page keeps author ranks current.', 'Keyset history keeps old messages close.', 'Mode selection changes the request, not the schema.', 'Synthetic fixture only: this is not benchmark evidence.', 'Keep Snowflake IDs as strings in every request.', 'Compare both EXPLAIN plans before drawing a conclusion.'];
+  const sentences = ['Anyone up for one more?', 'That last teamfight was so close.', 'I can play support this round.', 'Give me a minute, grabbing water.', 'Let’s queue when everyone is ready.', 'Good game. That comeback was worth it.', 'We need one more for a full team.', 'I’ll cover mid if someone takes jungle.', 'Same teams or are we switching it up?', 'Save the replay, that was clean.', 'Ready when you are.', 'Nice calls in that last game.'];
   for (const channel of channels) {
     const authors = users.filter(user => member(user.id, channel.server_id));
     messages.set(channel.id, Array.from({ length: channel.name === 'general' ? 64 : 4 }, (_, index) => ({
       id: (1789234567890123000n + BigInt(index) + BigInt(channels.indexOf(channel) * 100)).toString(),
       channel_id: channel.id,
-      content: channel.name === 'general' ? `[synthetic ${index + 1}] ${sentences[index % sentences.length]}` : `[synthetic result ${index + 1}] A committed match summary appears here.`,
+      content: channel.name === 'general' ? sentences[index % sentences.length] : `Team ${index % 2 + 1} won game ${index + 1}. Good game, everyone.`,
       created_at: new Date(Date.UTC(2026, 11, 13, 15, index)).toISOString(),
       authorId: authors[index % authors.length].id,
     })).reverse());
@@ -157,7 +157,7 @@ export function createDraftHandlers() {
         return { user_id: userId, team: teamNumber, mmr_before: before, mmr_after: after };
       }));
       const summaryChannel = channels.find(channel => channel.server_id === body.server_id && channel.name === 'match-results')!;
-      const summary = { id: (++nextMessageId).toString(), channel_id: summaryChannel.id, content: `[synthetic] Team ${body.winner} won the simulated match. No real Elo or match ingestion ran.`, created_at: new Date().toISOString(), authorId: ctx.user.id };
+      const summary = { id: (++nextMessageId).toString(), channel_id: summaryChannel.id, content: `Team ${body.winner} won the match. Good game, everyone.`, created_at: new Date().toISOString(), authorId: ctx.user.id };
       messages.get(summaryChannel.id)!.unshift(summary);
       const result: MatchResult = { id: (++nextMatchId).toString(), server_id: body.server_id, created_at: summary.created_at, players: results, summary_message: message(summary, body.server_id) };
       matched.set(key, { request: serial, result });

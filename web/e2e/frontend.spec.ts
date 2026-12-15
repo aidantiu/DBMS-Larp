@@ -1,88 +1,146 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
+import {
+  channelHeading, connect, currentUser, fakerId, generalOne, hasNoHorizontalOverflow, isMatchPost, isMessageRead, messageRow,
+  oldestId, openSettingsSection, openWithSettingsLink, prepareTopTenMatch, profileMmr, selectMode, serverOne, settingsDialog,
+  settingsHeading, settingsSection, type MatchResponse,
+} from './support';
 
-async function connect(page: Page, path = '/app') {
-  await page.goto(path);
-  await page.getByRole('button', { name: 'Use Faker fixture' }).click();
+interface MessagePageBody { messages: { id: string }[] }
+
+/** Switches mode through the hidden DBMS controls, then reads one older page in that mode. */
+async function readOlderHistory(page: Page, mode: string, pagination: 'offset' | 'keyset') {
+  const latest = page.waitForResponse(response => isMessageRead(response, mode, 'latest'));
+  await selectMode(page, mode);
+  const latestBody = await (await latest).json() as MessagePageBody;
+  const latestOldest = oldestId(latestBody);
+  await expect(messageRow(page, latestOldest)).toBeAttached();
+
+  const older = page.waitForResponse(response => isMessageRead(response, mode, 'older'));
+  await page.getByRole('button', { name: 'Load older messages', exact: true }).click();
+  const response = await older;
+  const params = new URL(response.url()).searchParams;
+  if (pagination === 'offset') {
+    expect(params.get('page')).toBe('2');
+    expect(params.has('before')).toBe(false);
+  } else {
+    // The cursor is the exact 19-digit string ID of the oldest loaded row, never a rounded number.
+    expect(params.get('before')).toBe(latestOldest);
+    expect(params.has('page')).toBe(false);
+  }
+  const olderOldest = oldestId(await response.json() as MessagePageBody);
+  expect(BigInt(olderOldest) < BigInt(latestOldest)).toBe(true);
+  await expect(messageRow(page, olderOldest)).toBeAttached();
+  await expect(messageRow(page, latestOldest)).toBeAttached();
 }
 
-const serverOne = '1789000000000000001';
-const generalOne = '1789000000000000030';
-
-test('history uses OFFSET before A3 and string keyset cursors in tuned modes', async ({ page }) => {
+test('history uses OFFSET page numbers in modes 1, A1b and A2', async ({ page }) => {
   await connect(page);
-  await expect(page.getByRole('heading', { name: '# general', exact: true })).toBeVisible();
-  const modeControl = page.locator('.topbar').getByRole('combobox');
-  for (const mode of ['1', 'A1b', 'A2', 'A3', '2']) {
-    await modeControl.selectOption(mode);
-    const older = page.waitForRequest(request => {
-      const url = new URL(request.url());
-      return url.pathname === `/api/channels/${generalOne}/messages`
-        && request.headers()['x-db-mode'] === mode
-        && (mode === '1' || mode === 'A1b' || mode === 'A2' ? url.searchParams.get('page') === '2' : url.searchParams.has('before'));
-    });
-    await page.getByRole('button', { name: 'Load older messages', exact: true }).click();
-    const request = await older;
-    if (mode === 'A3' || mode === '2') expect(new URL(request.url()).searchParams.get('before')).toMatch(/^178923456789012\d+$/);
-    await expect(page.getByText('[synthetic 1] The channel page keeps author ranks current.', { exact: true })).toBeAttached();
-  }
+  await expect(channelHeading(page)).toBeVisible();
+  for (const mode of ['1', 'A1b', 'A2']) await readOlderHistory(page, mode, 'offset');
+});
+
+test('history uses exact string keyset cursors in modes A3 and 2', async ({ page }) => {
+  await connect(page);
+  await expect(channelHeading(page)).toBeVisible();
+  for (const mode of ['A3', '2']) await readOlderHistory(page, mode, 'keyset');
 });
 
 test('committed messages stay isolated by server and selected identity', async ({ page }) => {
   await connect(page);
-  await expect(page.getByRole('heading', { name: '# general', exact: true })).toBeVisible();
-  const message = 'Joshua frontend smoke: one committed message.';
-  await page.getByRole('textbox', { name: 'Message #general', exact: true }).fill(message);
+  await expect(channelHeading(page)).toBeVisible();
+  const text = 'Joshua frontend smoke: one committed message.';
+  const composer = page.getByRole('textbox', { name: 'Message #general', exact: true });
+  await composer.fill(text);
   const committed = page.waitForResponse(response => new URL(response.url()).pathname === `/api/channels/${generalOne}/messages` && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   const result = await (await committed).json() as { id: string };
   expect(result.id).toMatch(/^1789\d+$/);
-  await expect(page.getByText(message, { exact: true })).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: `Committed message ${result.id}` })).toBeVisible();
-  await page.getByRole('navigation', { name: 'Servers', exact: true }).getByRole('link', { name: 'LEC community', exact: true }).click();
-  await expect(page.locator('.ws-server-name')).toHaveText('LEC community');
-  await expect(page.getByText(message, { exact: true })).toHaveCount(0);
-  await page.getByRole('navigation', { name: 'Servers', exact: true }).getByRole('link', { name: 'LCK community', exact: true }).click();
-  await expect(page.getByText(message, { exact: true })).toBeVisible();
+  const sent = messageRow(page, result.id);
+  await expect(sent).toBeVisible();
+  await expect(sent).toContainText(text);
+  await expect(composer).toHaveValue('');
+  await expect(page.getByRole('status').filter({ hasText: `Committed message ${result.id}` })).toBeAttached();
 
-  await page.getByRole('button', { name: 'Change demo user', exact: true }).click();
-  await page.getByRole('button', { name: 'Use Chovy fixture' }).click();
+  const servers = page.getByRole('navigation', { name: 'Servers', exact: true });
+  await servers.getByRole('link', { name: 'LEC community', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'LEC community', exact: true })).toBeVisible();
+  await expect(channelHeading(page)).toBeVisible();
+  await expect(page.getByText(text, { exact: true })).toHaveCount(0);
+  await servers.getByRole('link', { name: 'LCK community', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'LCK community', exact: true })).toBeVisible();
+  await expect(sent).toBeVisible();
+
+  const settings = await openSettingsSection(page, 'Account');
+  await expect(settings).toContainText('Faker');
+  await expect(settings).toContainText(fakerId);
+  await settings.getByRole('button', { name: 'Change player', exact: true }).click();
+  await expect(settingsDialog(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Use Chovy fixture', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Server link not available' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Servers', exact: true }).getByRole('link', { name: 'LCK community', exact: true })).toHaveCount(0);
-  await expect(page.getByText(message, { exact: true })).toHaveCount(0);
+  await expect(servers.getByRole('link', { name: 'LCK community', exact: true })).toHaveCount(0);
+  await expect(page.getByText(text, { exact: true })).toHaveCount(0);
   await page.getByRole('link', { name: 'Open my first server' }).click();
-  await expect(page.locator('.ws-profile')).toContainText('Chovy');
-  await expect(page.locator('.ws-server-name')).toHaveText('LEC community');
-  await expect(page.getByText(message, { exact: true })).toHaveCount(0);
+  await expect(currentUser(page)).toContainText('Chovy');
+  await expect(page.getByRole('heading', { name: 'LEC community', exact: true })).toBeVisible();
+  await expect(channelHeading(page)).toBeVisible();
+  await expect(page.getByText(text, { exact: true })).toHaveCount(0);
+  await expect(messageRow(page, result.id)).toHaveCount(0);
 });
 
-test('a committed match refreshes ranks and its results channel', async ({ page }) => {
+test('a match previews without posting, posts once on Skip preview, and its response refreshes ranks and results', async ({ page }) => {
   await connect(page);
-  await expect(page.locator('.ws-profile')).toContainText('1873 MMR');
-  await page.getByRole('button', { name: 'Simulate match', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Simulate match', exact: true });
-  await dialog.getByRole('button', { name: 'Fill from top ten' }).click();
-  await dialog.getByRole('radio', { name: 'Team 1', exact: true }).check();
-  const committed = page.waitForResponse(response => new URL(response.url()).pathname === '/api/matches' && response.request().method() === 'POST');
-  await dialog.getByRole('button', { name: 'Submit match', exact: true }).click();
-  const result = await (await committed).json() as { summary_message: { content: string } };
-  await expect(dialog.getByRole('status')).toContainText('Match committed');
+  await expect(channelHeading(page)).toBeVisible();
+  const before = await profileMmr(page);
+  const posts: Request[] = [];
+  page.on('request', request => { if (new URL(request.url()).pathname === '/api/matches' && request.method() === 'POST') posts.push(request); });
+
+  const dialog = await prepareTopTenMatch(page);
+  await dialog.getByRole('button', { name: 'Start match', exact: true }).click();
+  const progress = dialog.getByRole('progressbar', { name: 'Preview progress', exact: true });
+  await expect(progress).toBeVisible();
+  await expect(progress).toHaveAttribute('aria-valuenow', /^[1-9]\d*$/);
+  expect(posts, 'the cosmetic preview has advanced without sending anything').toHaveLength(0);
+  // Ranks change only from the server's answer, never optimistically during the preview.
+  await expect(page.getByRole('region', { name: 'Current user', exact: true, includeHidden: true })).toContainText(`${before} MMR`);
+
+  const committed = page.waitForResponse(isMatchPost);
+  await dialog.getByRole('button', { name: 'Skip preview', exact: true }).click();
+  const result = await (await committed).json() as MatchResponse;
+  expect(posts).toHaveLength(1);
+  const mine = result.players.find(row => row.user_id === fakerId);
+  if (!mine) throw new Error('Faker is missing from the committed lineup');
+  expect(mine).toMatchObject({ team: 1, mmr_before: before });
+  expect(mine.mmr_after).toBeGreaterThan(before);
+  await expect(progress).toHaveCount(0);
+  await expect(dialog.getByRole('status').filter({ hasText: 'Match committed' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(page.locator('.ws-profile')).toContainText('1889 MMR');
-  await expect(page.locator('.ws-board li').filter({ hasText: 'Faker' })).toContainText('1889');
+  await expect(dialog).toHaveCount(0);
+
+  await expect(currentUser(page)).toContainText(`${mine.mmr_after} MMR`);
+  await expect(page.getByRole('list', { name: /^Top \d+ players in LCK community$/ }).getByRole('listitem').filter({ hasText: 'Faker' }))
+    .toContainText(`${mine.mmr_after} MMR`);
   await page.getByRole('link', { name: '# match-results', exact: true }).click();
-  await expect(page.getByText(result.summary_message.content, { exact: true })).toBeVisible();
+  await expect(channelHeading(page, 'match-results')).toBeVisible();
+  const summary = messageRow(page, result.summary_message.id);
+  await expect(summary).toBeVisible();
+  await expect(summary).toContainText(result.summary_message.content);
+  expect(posts).toHaveLength(1);
 });
 
 test('the runner can disconnect, reconnect and recover a completed run without another POST', async ({ page }) => {
-  await connect(page, '/admin');
+  await connect(page);
+  await expect(channelHeading(page)).toBeVisible();
+  await openWithSettingsLink(page, 'Benchmark console');
+  await expect(page.getByRole('heading', { name: 'Benchmark console', exact: true, level: 1 })).toBeVisible();
   const starts: Request[] = [];
   page.on('request', request => { if (new URL(request.url()).pathname === '/runner/runs' && request.method() === 'POST') starts.push(request); });
   await page.getByRole('button', { name: 'Simulate load run', exact: true }).click();
-  await expect(page.locator('.admin-metrics dd').nth(1)).toHaveText(/^\d+\.\d ms$/);
+  await expect(page.locator('.admin-metrics div').filter({ hasText: 'Client p95' }).locator('dd')).toHaveText(/^\d+\.\d ms$/);
   await page.getByRole('button', { name: 'Stop watching', exact: true }).click();
   await expect(page.locator('.admin-status')).toContainText('Not watching');
   await expect(page.locator('[data-stale="true"]')).toContainText('Stale');
-  await page.locator('.topbar').getByRole('combobox').selectOption('A3');
+
+  await selectMode(page, 'A3');
   await expect(page.locator('.admin-run-line')).toContainText('Mode 2');
   await expect(page.getByText('This run keeps its original mode.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Reconnect stream', exact: true }).click();
@@ -90,9 +148,10 @@ test('the runner can disconnect, reconnect and recover a completed run without a
   const id = new URL(page.url()).searchParams.get('run');
   expect(id).toMatch(/^\d{8}T\d{6}Z-[a-f0-9]{6}$/);
   await expect(page.getByLabel('Run summary')).toContainText('"synthetic": true');
-  await page.locator('.primary-nav a[href="/app"]').click();
-  await expect(page.getByRole('heading', { name: '# general', exact: true })).toBeVisible();
-  await page.locator('.primary-nav a[href="/admin"]').click();
+
+  await openWithSettingsLink(page, 'Workspace');
+  await expect(channelHeading(page)).toBeVisible();
+  await openWithSettingsLink(page, 'Benchmark console');
   await page.getByLabel('Observe a run by ID', { exact: true }).fill(id!);
   await page.getByRole('button', { name: 'Observe run', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Final status: passed' })).toBeVisible();
@@ -118,21 +177,27 @@ test('EXPLAIN rejects imprecise IDs and sends each submitted mode explicitly', a
     expect(body.params[0]).toBe('1789000000000000030');
     expect(request.headers()['x-db-mode']).toBe(body.mode_or_step);
   }
+  expect(new Set(explains.map(request => request.headers()['x-db-mode'])).size).toBe(2);
 });
 
-test('mobile navigation, composition and modal dismissal stay usable without horizontal overflow', async ({ page }) => {
+test('mobile composition, leaderboard and match modal dismissal stay usable without horizontal overflow', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await connect(page);
-  await expect(page.getByRole('heading', { name: '# general', exact: true })).toBeVisible();
-  await page.getByRole('textbox', { name: 'Message #general', exact: true }).fill('Mobile committed fixture message.');
+  await expect(channelHeading(page)).toBeVisible();
+  const text = 'Mobile committed fixture message.';
+  await page.getByRole('textbox', { name: 'Message #general', exact: true }).fill(text);
+  const committed = page.waitForResponse(response => new URL(response.url()).pathname === `/api/channels/${generalOne}/messages` && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.getByText('Mobile committed fixture message.', { exact: true })).toBeVisible();
+  const { id } = await (await committed).json() as { id: string };
+  await expect(messageRow(page, id)).toBeVisible();
+  await expect(messageRow(page, id)).toContainText(text);
   await page.getByRole('button', { name: 'Leaderboard', exact: true }).click();
-  await page.getByRole('button', { name: 'Simulate match', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Simulate match', exact: true })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: /^Leaderboard/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Play match', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Play match', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await hasNoHorizontalOverflow(page)).toBe(true);
 });
 
 test('invalid deep links remain explicit errors instead of selecting a different channel', async ({ page }) => {
@@ -140,7 +205,7 @@ test('invalid deep links remain explicit errors instead of selecting a different
   await expect(page.getByRole('heading', { name: 'Channel link not available' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Message #general' })).toHaveCount(0);
   await page.getByRole('link', { name: 'Open #general', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '# general', exact: true })).toBeVisible();
+  await expect(channelHeading(page)).toBeVisible();
 });
 
 test('a production build fails closed without the operator gateway and does not start draft mocks', async ({ page }) => {
@@ -149,4 +214,14 @@ test('a production build fails closed without the operator gateway and does not 
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Use Faker fixture' })).toHaveCount(0);
   expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
+
+  // Settings stays reachable and reports the failure honestly: no demo label, no online claim.
+  await page.getByRole('button', { name: 'User settings', exact: true }).click();
+  const settings = settingsDialog(page);
+  await settingsSection(settings, 'Connection').click();
+  await expect(settingsHeading(settings, 'Connection')).toBeVisible();
+  await expect(settings.getByRole('status')).toHaveText('Offline');
+  await expect(settings).toContainText('VPC health is not exposed');
+  await expect(settings).not.toContainText('Gateway online');
+  await expect(settings).not.toContainText('Local demo');
 });

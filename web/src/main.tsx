@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
+import { PreferencesProvider } from './lib/preferences';
 import { startDraftMocks } from './mocks/browser';
 import './styles.css';
 
@@ -17,5 +18,5 @@ const client = new QueryClient({
 });
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode><QueryClientProvider client={client}><BrowserRouter><App isMock={isMock} /></BrowserRouter></QueryClientProvider></StrictMode>,
+  <StrictMode><PreferencesProvider><QueryClientProvider client={client}><BrowserRouter><App isMock={isMock} /></BrowserRouter></QueryClientProvider></PreferencesProvider></StrictMode>,
 );

@@ -1,8 +1,9 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUpIcon, BarChartIcon, PaperPlaneIcon, ReloadIcon } from '@radix-ui/react-icons';
+import { ArrowUpIcon, BarChartIcon, HamburgerMenuIcon, PaperPlaneIcon, ReloadIcon } from '@radix-ui/react-icons';
 import { errorMessage, scopeKey, type ApiResponse } from '../../lib/http';
-import { MODE_LABELS, usesOffset, type Channel, type Message, type Server } from '../../lib/models';
+import type { Channel, Message } from '../../lib/models';
+import { Avatar } from '../../components/Avatar';
 import { ErrorState, LoadingRows, TimingBadge } from '../../components/ui';
 import { useWorkspace } from '../../lib/workspace';
 import { chronologicalMessages, fetchMessagePage, nextHistoryParam, restoreLatestMessages, sendMessage, type HistoryParam } from './api';
@@ -10,14 +11,17 @@ import { isDefinitiveFailure } from './matchAttempts';
 
 type ScrollIntent = 'bottom' | { height: number; top: number } | null;
 
-function initials(name: string): string {
-  return name.trim().slice(0, 1).toUpperCase() || '?';
-}
+/** Messages from one author within this window share a single avatar and header. */
+const GROUP_WINDOW_MS = 7 * 60 * 1000;
 
-function toneOf(id: string): number {
-  let sum = 0;
-  for (const char of id) sum += char.charCodeAt(0);
-  return sum % 5;
+/** Mobile server/channel navigation lives in AppPanel; headers here only need to open it. */
+export const NavigationContext = createContext<{ open: boolean; openNavigation: () => void } | null>(null);
+
+export function NavigationButton() {
+  const navigation = useContext(NavigationContext);
+  if (!navigation) return null;
+  return <button type="button" className="icon-button ws-nav-toggle" aria-label="Open servers and channels" title="Open servers and channels"
+    aria-expanded={navigation.open} aria-controls="ws-nav" onClick={navigation.openNavigation}><HamburgerMenuIcon /></button>;
 }
 
 function clock(iso: string): string {
@@ -30,17 +34,24 @@ function dayOf(iso: string): string {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-function MessageRow({ message, mine }: { message: Message; mine: boolean }) {
+function MessageRow({ message, mine, grouped }: { message: Message; mine: boolean; grouped: boolean }) {
   const { author } = message;
-  return <li className={`ws-message${mine ? ' mine' : ''}`}>
-    <span className={`ws-avatar tone-${toneOf(author.id)}`} aria-hidden="true">{initials(author.name)}</span>
+  const time = <time dateTime={message.created_at} title={new Date(message.created_at).toString()}>{clock(message.created_at)}</time>;
+  if (grouped) {
+    return <li className={`ws-message grouped${mine ? ' mine' : ''}`} data-message-id={message.id}>
+      <span className="ws-message-gutter">{time}</span>
+      <p className="ws-message-text">{message.content}</p>
+    </li>;
+  }
+  return <li className={`ws-message start${mine ? ' mine' : ''}`} data-message-id={message.id}>
+    <Avatar name={author.name} id={author.id} className="ws-message-avatar" />
     <div className="ws-message-body">
       <div className="ws-message-head">
         <strong>{author.name}</strong>
-        <span className="ws-rank-badge mono" title="Rank and MMR in this server at read time">#{author.rank} / {author.mmr} MMR</span>
-        <time dateTime={message.created_at} title={new Date(message.created_at).toString()}>{clock(message.created_at)}</time>
+        <span className="ws-rank-badge" title="Rank and MMR in this server at read time">#{author.rank} · {author.mmr} MMR</span>
+        {time}
       </div>
-      <p>{message.content}</p>
+      <p className="ws-message-text">{message.content}</p>
     </div>
   </li>;
 }
@@ -89,22 +100,22 @@ function Composer({ channel, onCommitted, onCheckLatest }: { channel: Channel; o
 
   return <form className="ws-composer" onSubmit={event => { event.preventDefault(); void submit(); }}>
     <div className="ws-composer-box">
-      <textarea aria-label={`Message #${channel.name}`} placeholder={`Message #${channel.name}`} rows={2} value={text}
+      <textarea aria-label={`Message #${channel.name}`} placeholder={`Message #${channel.name}`} rows={1} value={text}
         onChange={event => setText(event.target.value)} onKeyDown={onKeyDown} readOnly={sending} aria-describedby="composer-hint" />
-      <button type="submit" className="button" disabled={sending || text.trim() === ''}><PaperPlaneIcon />{sending ? 'Sending…' : 'Send'}</button>
+      <button type="submit" className="icon-button ws-send" aria-label="Send" title="Send" disabled={sending || text.trim() === ''}><PaperPlaneIcon /></button>
     </div>
-    <p id="composer-hint" className="ws-hint muted">Enter sends, Shift+Enter adds a line. The message appears after the server commits it.</p>
+    <p id="composer-hint" className="sr-only">Enter sends. Shift+Enter adds a line. The message appears after the server commits it.</p>
     {problem && <div className="ws-send-error" role="alert">
       <strong>{problem.maybeCommitted ? 'Send did not finish' : 'Message not sent'}</strong>
       <p>{problem.message} Your text is still in the box and was not retried.{problem.maybeCommitted ? ' It may have been committed. Check the latest messages before sending again.' : ''}</p>
       {problem.maybeCommitted && <button type="button" className="button secondary compact" onClick={onCheckLatest}><ReloadIcon />Check latest messages</button>}
     </div>}
-    {sent && <p className="ws-sent" role="status">Committed message {sent.data.id}. <TimingBadge response={sent} /></p>}
+    {sent && <p className="sr-only" role="status">Committed message {sent.data.id}. <TimingBadge response={sent} /></p>}
   </form>;
 }
 
-export function ChatPane({ server, channel, leaderboardOpen, onToggleLeaderboard }: {
-  server: Server; channel: Channel; leaderboardOpen: boolean; onToggleLeaderboard: () => void;
+export function ChatPane({ channel, leaderboardOpen, onToggleLeaderboard }: {
+  channel: Channel; leaderboardOpen: boolean; onToggleLeaderboard: () => void;
 }) {
   const { scope, user } = useWorkspace();
   const client = useQueryClient();
@@ -144,16 +155,15 @@ export function ChatPane({ server, channel, leaderboardOpen, onToggleLeaderboard
   }
 
   let days = '';
+  let previous: Message | undefined;
   return <main className="ws-chat" aria-labelledby="channel-title">
     <header className="ws-chat-head">
-      <div className="ws-chat-title">
-        <h1 id="channel-title"># {channel.name}</h1>
-        <p className="muted">Server ranks are exact at read time · {server.name}</p>
-      </div>
+      <NavigationButton />
+      <h1 id="channel-title" className="ws-chat-title"># {channel.name}</h1>
       <div className="ws-chat-tools">
         <TimingBadge response={lastRead} />
-        <button type="button" className="button secondary" aria-expanded={leaderboardOpen} aria-controls="leaderboard-drawer" onClick={onToggleLeaderboard}>
-          <BarChartIcon />Leaderboard
+        <button type="button" className="icon-button" aria-label="Leaderboard" title="Leaderboard" aria-expanded={leaderboardOpen} aria-controls="leaderboard-drawer" onClick={onToggleLeaderboard}>
+          <BarChartIcon />
         </button>
       </div>
     </header>
@@ -163,25 +173,27 @@ export function ChatPane({ server, channel, leaderboardOpen, onToggleLeaderboard
       : <div className="ws-feed" ref={listRef} tabIndex={0} role="region" aria-label={`Messages in #${channel.name}`}>
         <div className="ws-history-bar">
           {history.hasNextPage
-            ? <button type="button" className="button quiet compact" onClick={() => void loadOlder()} disabled={history.isFetchingNextPage}>
+            ? <button type="button" className="button secondary compact" onClick={() => void loadOlder()} disabled={history.isFetchingNextPage}>
               <ArrowUpIcon />{history.isFetchingNextPage ? 'Loading older messages…' : 'Load older messages'}
             </button>
-            : <span className="muted ws-history-end">{messages.length > 0 ? 'Start of channel history' : ''}</span>}
-          <span className="muted mono ws-history-mode">{usesOffset(scope.mode) ? 'OFFSET pages' : 'Keyset cursor'} · {MODE_LABELS[scope.mode].split(' · ')[0]}</span>
+            : messages.length > 0 && <span className="ws-history-end">Start of #{channel.name} history</span>}
         </div>
         {history.isError && <ErrorState error={history.error}
           title={history.isFetchNextPageError ? 'Could not load older messages' : 'Could not refresh messages'}
           onRetry={() => void (history.isFetchNextPageError ? loadOlder() : history.refetch())} />}
         {messages.length === 0
-          ? <div className="empty-state"><h2>No messages in #{channel.name} yet</h2><p>Send the first message below.</p></div>
+          ? <div className="ws-empty"><h2>No messages in #{channel.name} yet</h2><p>Send the first message below.</p></div>
           : <ol className="ws-messages" aria-label={`${messages.length} loaded messages, oldest first`}>
             {messages.map(message => {
               const day = dayOf(message.created_at);
               const divider = day !== days;
               days = day;
+              const gap = previous ? new Date(message.created_at).getTime() - new Date(previous.created_at).getTime() : Number.NaN;
+              const grouped = !divider && previous?.author.id === message.author.id && gap >= 0 && gap < GROUP_WINDOW_MS;
+              previous = message;
               return <Fragment key={message.id}>
                 {divider && day && <li className="ws-day" aria-hidden="true"><span>{day}</span></li>}
-                <MessageRow message={message} mine={message.author.id === user.id} />
+                <MessageRow message={message} mine={message.author.id === user.id} grouped={grouped} />
               </Fragment>;
             })}
           </ol>}

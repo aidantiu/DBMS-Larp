@@ -23,16 +23,25 @@ Only `npm run dev:mock` enables the development worker. `npm run dev` has no moc
 
 For an optional read-only Grafana link, put `VITE_GRAFANA_URL=https://your-dashboard.example` in untracked `web/.env.local` and restart Vite. No dashboard is embedded. Do not put credentials or signing keys in any `VITE_` variable.
 
+## Appearance and controls
+
+- Open the profile gear for **User settings**. **Ctrl+Shift+D** toggles the hidden **DBMS controls**, including request mode and links to the workspace/benchmark console. The workspace has no separate lab header.
+- Appearance offers **Light, Dark, Night and Onyx**, plus 14/16/18px message text. Preferences survive reloads; **Reset preferences** clears only this app's saved appearance settings. Palettes are inspired by [Discord's appearance options](https://support.discord.com/hc/en-us/articles/207260127-How-to-Change-Discord-Color-Themes-and-Customize-Appearance-Settings); Night is this app's deeper cool-toned preset.
+- Accessibility controls **200ms motion**. Turning animations off, or enabling system reduced motion, removes movement and skips the match preview's artificial delay.
+- **Play match** can shuffle a local-demo lineup and preview the draw before sending. Preview progress is not real match progress. Only a committed server response updates ranks; ambiguous requests retain the same retry key and payload. Against a real gateway, enter completed results explicitly—no browser-generated real-game outcome.
+- The profile's **Local demo** status means no VPC connection. **Gateway online** means only that the operator session endpoint responded, not verified VPC/database health. Details and data attribution are in settings rather than a persistent warning banner.
+- Only supported actions are shown: message writes, match results, local preference updates/reset and existing reads. No fake notification, voice, attachment, account-edit or message-delete controls are added.
+
 ## Checks
 
 ```sh
 npm run build
-npm test -- src/lib src/features
+npm test -- src/lib src/features src/components
 npx playwright install --no-shell chromium
 npm run test:e2e
 ```
 
-The browser checks start the mock dev server and the already-built production preview. They cover history boundaries, identity/mode isolation, sends, matches/rank refresh, run disconnect/recovery, EXPLAIN ID precision, mobile controls, invalid deep links and production failure without a gateway. They do not prove real database integration, security review or load gates.
+The browser checks start the mock dev server and the already-built production preview. They cover history boundaries, identity/mode isolation, sends, matches/rank refresh, run disconnect/recovery, EXPLAIN ID precision, themes, settings, motion preferences, mobile controls, invalid deep links and production failure without a gateway. They do not prove real database integration, security review or load gates.
 
 Regenerate committed contract types after reviewing an OpenAPI change:
 

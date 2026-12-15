@@ -1,4 +1,5 @@
 import { useWorkspace } from '../../lib/workspace';
+import { SettingsButton, WorkspaceBackLink } from '../../components/SettingsDialog';
 import { PlanInspector } from './PlanInspector';
 import { RunConsole } from './RunConsole';
 import './admin.css';
@@ -31,8 +32,9 @@ export function AdminPanel() {
   // results so nothing from one demo identity is shown under another.
   return <main className="admin-page">
     <header className="admin-header">
-      <h1>Benchmark console</h1>
-      <p className="muted">Compare query plans and observe a single load run. Mode selection never applies migrations.</p>
+      <div className="admin-header-main"><WorkspaceBackLink /><div><h1>Benchmark console</h1>
+        <p className="muted">Query plans and load runs.</p></div></div>
+      <SettingsButton />
     </header>
     <RunConsole key={`run:${scope.userId}`} scope={scope} isMock={isMock} />
     <PlanInspector key={`plan:${scope.userId}`} scope={scope} configuredModes={configuredModes} isMock={isMock} />
