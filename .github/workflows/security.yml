@@ -1,0 +1,118 @@
+name: security
+
+# No path filter on pull_request: required checks must report on every PR
+# (same pattern as docs.yml).
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - "**/*.go"
+      - "**/go.mod"
+      - "**/go.sum"
+      - "**/package.json"
+      - "**/package-lock.json"
+      - "**/Dockerfile"
+      - "infra/host-a/docker-compose.sut.yml"
+      - ".github/workflows/security.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          check-latest: true
+          cache: false
+
+      - name: gofmt
+        run: |
+          files=$(gofmt -l api loadtest/runner)
+          if [ -n "$files" ]; then
+            echo "Unformatted Go files:"
+            echo "$files"
+            exit 1
+          fi
+
+      # Two Go modules (api/, loadtest/runner/); there is no root go.mod.
+      # Built from source: prebuilt binaries use an older Go and refuse go 1.27 modules.
+      - name: golangci-lint
+        run: |
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
+          for d in api loadtest/runner; do
+            echo "== golangci-lint $d =="
+            (cd "$d" && golangci-lint run ./...)
+          done
+
+  go-security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          check-latest: true
+          cache: false
+
+      - name: govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          for d in api loadtest/runner; do
+            echo "== govulncheck $d =="
+            (cd "$d" && govulncheck ./...)
+          done
+
+      - name: gosec
+        run: |
+          go install github.com/securego/gosec/v2/cmd/gosec@latest
+          for d in api loadtest/runner; do
+            echo "== gosec $d =="
+            (cd "$d" && gosec ./...)
+          done
+
+  npm-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: npm audit
+        run: |
+          found=0
+          for f in $(find . -name package.json -not -path '*/node_modules/*'); do
+            found=1
+            echo "== npm audit $f =="
+            (cd "$(dirname "$f")" && npm audit --omit=dev --audit-level=high)
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "Skipping npm audit: no package.json in repo yet"
+          fi
+
+  image-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build API image
+        run: docker build -t dbms-api:ci ./api
+
+      # Our image blocks the PR; we can rebuild it.
+      - name: Scan API image with Trivy
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 dbms-api:ci
+
+      # Upstream images pinned in infra/host-a/docker-compose.sut.yml: report only.
+      # Their findings (e.g. Go stdlib in postgres's gosu) need an upstream rebuild or a pin bump.
+      - name: Scan pinned upstream images with Trivy (report only)
+        run: |
+          for img in postgres:17.12-alpine redis:8.6-alpine prometheuscommunity/postgres-exporter:v0.21.1 gcr.io/cadvisor/cadvisor:v0.55.1; do
+            echo "== trivy $img =="
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 0 "$img"
+          done

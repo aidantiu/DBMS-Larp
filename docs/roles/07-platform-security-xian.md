@@ -60,7 +60,7 @@ Build the shared Go platform every endpoint runs on, and make sure nothing that'
 
 Header `X-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of t + "." + body>`. The runner rejects signatures older than 5 minutes and remembers seen signatures for 10 minutes to block replays.
 
-> Proposed drift: [ADR-0026](../adr/0026-runner-signing-contract.md) records that the existing runner instead uses `X-Timestamp` plus `X-Signature: sha256=...`, signs the method and path as well as the body, and does not retain signatures to prevent replay. Xian's protocol review and the admin browser trust-boundary approval remain pending; the OpenAPI draft does not constitute sign-off.
+> Proposed drift: [ADR-0026](../adr/0026-runner-signing-contract.md) records that the existing runner instead uses `X-Timestamp` plus `X-Signature: sha256=...`, signs the method and path as well as the body, and does not retain signatures to prevent replay. [ADR-0027](../adr/0027-frontend-operator-gateway.md) proposes a loopback operator gateway, same-origin session/CSRF checks and a nonce-bound upstream signing cutover so legitimate same-second requests remain possible without accepting replays. Xian's security review and Aidan's architecture approval remain pending; neither OpenAPI draft constitutes sign-off.
 
 ### Secrets
 
@@ -81,7 +81,7 @@ Header `X-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of t + "." + body>`. T
 
 ## Tasks by phase
 
-- [ ] Mon 14 Dec: CI security checks, `.env.example`, git-ignore rules, API skeleton and middleware
+- [x] Mon 14 Dec: CI security checks, `.env.example`, git-ignore rules, API skeleton and middleware
 - [ ] Tue 15 Dec: Snowflake package, identity, mode resolution, Mode 1 semaphore
 - [ ] Wed 16 Dec: `/explain` sandbox and HMAC signing
 - [ ] Thu 17 Dec: threat model review with Aidan; security review of open pull requests

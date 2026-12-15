@@ -59,7 +59,9 @@ func (s *server) auth(h func(http.ResponseWriter, *http.Request, []byte)) http.H
 func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
-	json.NewEncoder(w).Encode(v)
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		log.Printf("write response: %v", err)
+	}
 }
 
 func (s *server) validate(req *runRequest) error {
@@ -161,7 +163,7 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request, _ []byte) {
 	fl.Flush()
 	sendDone := func() {
 		b, _ := json.Marshal(run.snapshot().Summary)
-		fmt.Fprintf(w, "event: done\ndata: %s\n\n", b)
+		_, _ = fmt.Fprintf(w, "event: done\ndata: %s\n\n", b)
 		fl.Flush()
 	}
 	ch, live := run.subscribe()
@@ -178,7 +180,9 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request, _ []byte) {
 				return
 			}
 			b, _ := json.Marshal(e)
-			fmt.Fprintf(w, "data: %s\n\n", b)
+			if _, err := fmt.Fprintf(w, "data: %s\n\n", b); err != nil {
+				return
+			}
 			fl.Flush()
 		case <-r.Context().Done():
 			return
@@ -215,7 +219,9 @@ func main() {
 		s.wg.Wait()
 		sc, c := context.WithTimeout(context.Background(), 5*time.Second)
 		defer c()
-		srv.Shutdown(sc)
+		if err := srv.Shutdown(sc); err != nil {
+			log.Printf("shutdown: %v", err)
+		}
 	}()
 	log.Printf("k6 runner listening on %s", srv.Addr)
 	if err := srv.ListenAndServe(); err != http.ErrServerClosed {

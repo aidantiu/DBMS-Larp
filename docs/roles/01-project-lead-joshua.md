@@ -51,11 +51,19 @@ The [OpenAPI draft](../../api/openapi.yaml) covers messaging, matches, server ra
 | James Russel | Messaging envelopes, pagination, search and committed writes | Pending |
 | Daniel | Match payloads, idempotency, exact ranks and leaderboards | Pending |
 | Xian | Demo identity, timing, EXPLAIN, HMAC and replay protection | Pending |
-| Aidan | Architecture, runner interoperability and admin signing boundary | Pending |
+| Aidan | Architecture, runner interoperability and admin signing boundary | Earlier architecture/runner contract approved in [PR #30](https://github.com/aidantiu/DBMS-Larp/pull/30); new ADR-0027 gateway design pending |
 
-Validate the draft with `npx --yes @redocly/cli@2.91.0 lint api/openapi.yaml --config .redocly.yaml`; the `openapi` workflow runs that same command. No application code or generated frontend mocks are authorized by a passing schema check. Application response details require review; the runner section documents existing code, not a new implementation.
+Validate both drafts with `npx --yes @redocly/cli@2.91.0 lint api/openapi.yaml api/frontend-gateway.openapi.yaml --config .redocly.yaml`; the `openapi` workflow runs that same command. No application code or generated frontend mocks are authorized by a passing schema check. Application response details require review; the runner section documents existing code, not a new implementation.
 
-The runner and the older security role file disagree on signing and replay protection. [Proposed ADR-0026](../adr/0026-runner-signing-contract.md) records the discrepancy. The browser signing/streaming boundary, server discovery and global-mode interface still need approved designs before those parts are built. The runner HMAC key must never enter a frontend bundle.
+The runner and the older security role file disagree on signing and replay protection. [Proposed ADR-0026](../adr/0026-runner-signing-contract.md) records the discrepancy. [Proposed ADR-0027](../adr/0027-frontend-operator-gateway.md) now defines discovery, per-request mode selection and the browser signing/streaming boundary; those designs still require approval before implementation. The runner HMAC key must never enter a frontend bundle.
+
+### Proposed frontend interfaces
+
+- Resolve the operator-selected existing user through `GET /me`, then page `GET /me/servers` and use the existing channel-list route. Empty lists and invalid deep links remain real empty/error states; no hardcoded identity or invented server is substituted.
+- Scope frontend query state by user and mode as well as server/channel/cursor. Select modes through explicit `X-DB-Mode` headers, not a new process-global toggle. Changing a selection does not apply migrations or resubmit a write.
+- Serve the operator demo from a loopback Go gateway on Aidan's laptop. Its [browser-facing contract](../../api/frontend-gateway.openapi.yaml) requires an operator session and CSRF header for every dynamic proxy request, including fetch-based SSE.
+- Keep upstream HMAC signing and nonce replay protection server-side. The gateway does not enter k6's direct benchmark path; label its streamed p95 as client-side and preserve the Go API's own timing headers.
+- These are proposed interfaces for Aidan/Xian and endpoint-owner review, not completed application code or approved mocks. Acceptance cases and the clean runner-protocol cutover are in ADR-0027.
 
 ## Project management
 
