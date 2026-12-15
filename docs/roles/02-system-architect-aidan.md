@@ -87,6 +87,8 @@ Code and signing details: `loadtest/runner/` (Go, stdlib only) and its README. S
 
 `--dry-run` prints the migration plan without changing anything.
 
+The overnight run is `loadtest/run-ablation.sh [--from STEP] [--to STEP] [--preset P] [--ladder ...] [--duration D] [--dry-run]`. It runs `run-step.sh` for every step from A0 to A13 in order and keeps the Mac awake with `caffeinate`. A failed or invalid step is recorded and the run moves on to the next step. At the end it writes `results/ablation-<UTC time>.csv` with one row per ladder run (status, validity, requests, RPS, client p95, error rate) and exits 1 if any step failed. `loadtest/k6/smoke.js` is a low-rate preset that checks this pipeline before real presets exist: `loadtest/run-step.sh A0 --preset smoke --ladder 10,20 --duration 30s`.
+
 ### Azure account: Aidan
 
 Aidan owns the Azure subscription that pays for Host A: an Azure free trial with the spending limit on, so Azure stops resources instead of charging the card ([ADR-0019](../adr/0019-host-a-azure-d4as-v5.md)). Never click **Upgrade** or remove the spending limit.
