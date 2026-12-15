@@ -59,8 +59,6 @@ x-review:
     - ADR-0027 proposes nonce-bound upstream signing; the runner section below still describes the unmodified two-header implementation.
 paths:
   /me:
-    parameters:
-      - $ref: '#/components/parameters/Mode'
     get:
       operationId: currentUser
       tags: [Discovery]
@@ -90,8 +88,6 @@ paths:
         default:
           $ref: '#/components/responses/Failure'
   /me/servers:
-    parameters:
-      - $ref: '#/components/parameters/Mode'
     get:
       operationId: userServers
       tags: [Discovery]
