@@ -1,18 +1,16 @@
 #!/usr/bin/env bash
 # Runs one measured ablation step or mode end to end, from Aidan's laptop (ADR-0021).
 #
-#   loadtest/run-step.sh <A0..A13|A1b|A8b|mode1|mode2|mode3> [options]
+#   loadtest/run-step.sh <A0..A11|A1b|A8b|mode1|mode2> [options]
 #
 # For the target step it:
-#   1. moves the schema to that step: applies db/migrations/ablation/<STEP>.sql forward (or <STEP>.down.sql
-#      backward) for every step between the current one and the target, tracked in ablation_state.
-#      Files run as-is with ON_ERROR_STOP and manage their own transactions (VACUUM FULL can't run in one);
-#   2. VACUUM (ANALYZE), CHECKPOINT, restarts the Postgres container (clears shared_buffers);
+#   1. restores the cold A0 whole-cluster snapshot, then applies each forward migration to the target;
+#      every transition is marked dirty before SQL, and clean only after success;
+#   2. preserves raw dead tuples at A0/A1; later steps VACUUM (ANALYZE), then CHECKPOINT;
 #   3. warms up 60 s at 25% of the first ladder rate through the runner and discards that result;
 #   4. runs the rate ladder N times through the k6 runner (results/<step>/<run-id>.json);
 #   5. saves Prometheus range snapshots (through Grafana's datasource proxy) and EXPLAIN plans into
-#      results/<step>/: every db/queries/<name>.sql that has a db/queries/<name>.args file (one line of SQL
-#      literals for $1, $2, ..., e.g. `42, 'gg'`) runs as PREPARE + EXPLAIN (ANALYZE, BUFFERS) EXECUTE.
+#      results/<step>/: the registry selects applicable queries; each plan and its metadata is run-scoped.
 #
 # Options:
 #   --preset NAME       k6 script in loadtest/k6/ (default mixed-traffic)
@@ -28,6 +26,7 @@
 #   PG_CONTAINER        default dbms-sut-postgres-1
 #   GRAFANA_URL         default http://100.90.142.25:30300
 #   GRAFANA_TOKEN       Grafana service-account token (Viewer); without it, snapshots are skipped
+#   QUERY_ARGS_DIR      optional reviewed full-seed .args overrides (same basenames as query files)
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -115,7 +114,7 @@ run_ladder() { # ladder duration -> prints run id once finished, fails on runner
   body=$(jq -cn --arg p "$PRESET" --arg s "$LABEL" --arg d "$duration" --arg l "$ladder" \
     '{preset:$p, mode_or_step:$s, rate_ladder:($l|split(",")|map(tonumber)), duration:$d}')
   id=$(sign_and_call POST /runs "$body" | jq -r .id)
-  [[ -n $id && $id != null ]] || die "runner did not return a run id"
+  [[ $id =~ ^[a-zA-Z0-9_-]+$ && $id != null ]] || die "runner did not return a safe run id"
   while :; do
     sleep 5
     status=$(sign_and_call GET "/runs/$id" | jq -r .status)
@@ -194,78 +193,124 @@ dead_tuples|sum by (relname) (pg_stat_user_tables_n_dead_tup{datname=\"dbms\"})"
   done <<<"$queries"
 }
 
-save_explains() {
-  shopt -s nullglob
-  local files=("$QUERY_DIR"/*.sql) f name args
-  (( ${#files[@]} )) || { log "no db/queries/*.sql yet: skipping EXPLAIN"; return; }
-  mkdir -p "$OUT/explain"
-  for f in "${files[@]}"; do
-    name=$(basename "$f" .sql)
-    if [[ -f $QUERY_DIR/$name.args ]]; then
-      args=$(tr -d '\n' < "$QUERY_DIR/$name.args")
-      # EXPLAIN ANALYZE executes the statement: wrap in a rolled-back transaction so write queries change nothing.
-      { printf 'BEGIN;\nPREPARE q AS\n'; sed 's/;[[:space:]]*$//' "$f"; printf ';\nEXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) EXECUTE q(%s);\nROLLBACK;\n' "$args"; } \
-        | psql_a "-tA" > "$OUT/explain/$name.json" || { rm -f "$OUT/explain/$name.json"; log "EXPLAIN $name failed"; }
-    else
-      { printf 'BEGIN;\nEXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)\n'; sed 's/;[[:space:]]*$//' "$f"; printf ';\nROLLBACK;\n'; } \
-        | psql_a "-tA" > "$OUT/explain/$name.json" 2>/dev/null || { rm -f "$OUT/explain/$name.json"; log "EXPLAIN $name skipped: needs $name.args"; }
-    fi
+save_explains() { # run-id; fail closed on every applicable query
+  local run=$1 name file types setup args f destination count=0
+  local registry="$QUERY_DIR/manifest.json" args_dir=${QUERY_ARGS_DIR:-$QUERY_DIR}
+  [[ -f $registry ]] || die "missing query manifest"
+  destination="$OUT/explain/$run"
+  mkdir -p "$destination"
+  while IFS=$'\t' read -r name file types setup; do
+    [[ $name =~ ^[a-z][a-z0-9_]*$ && $file =~ ^[a-z][a-z0-9_]*\.sql$ ]] || die "unsafe registry entry"
+    f="$QUERY_DIR/$file"
+    [[ -f $f && -f $args_dir/${file%.sql}.args ]] || die "missing SQL/args for $name"
+    args=$(tr -d '\r\n' < "$args_dir/${file%.sql}.args")
+    [[ -n $args ]] || die "empty arguments for $name"
+    printf '%s\n' "$args" > "$destination/$name.args"
+    { printf "BEGIN;\nSET LOCAL statement_timeout = '30s';\n"
+      if [[ -n $setup ]]; then
+        printf 'PREPARE evidence_setup(%s) AS %s\nEXECUTE evidence_setup(%s);\n' "$types" "$setup" "$args"
+      fi
+      printf 'PREPARE q(%s) AS\n' "$types"
+      cat "$f"
+      printf '\nEXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) EXECUTE q(%s);\nROLLBACK;\n' "$args"
+    } | psql_a "-tA" > "$destination/$name.json" || die "EXPLAIN $name failed ($STEP/$run)"
+    jq -e 'type == "array" and length > 0 and (.[0].Plan | type == "object")' "$destination/$name.json" >/dev/null || die "invalid EXPLAIN JSON for $name"
+    count=$((count + 1))
+  done < <(jq -r --arg step "$STEP" '.queries[] as $q | $q.variants[] | select(.steps | index($step)) | [$q.name,.file,($q.parameters | map(.type) | join(",")),(.setup // "")] | @tsv' "$registry")
+  (( count > 0 )) || die "no applicable queries for $STEP"
+  local commit dirty seed
+  commit=$(git -C "$ROOT" rev-parse HEAD)
+  dirty=false; [[ -z $(git -C "$ROOT" status --porcelain -- db loadtest) ]] || dirty=true
+  seed=$(ssh "$HOST_A" 'sudo -n cat /data/dbms-snapshots/baseline/cluster.sha256')
+  jq --arg step "$STEP" '{version,queries:[.queries[] | .variants |= map(select(.steps | index($step))) | select(.variants | length > 0)]}' "$registry" > "$destination/queries.json"
+  jq -n --arg commit "$commit" --argjson dirty "$dirty" --arg step "$STEP" --arg run "$run" --arg seed "$seed" --argjson count "$count" \
+    '{commit:$commit,worktree_dirty:$dirty,step:$step,run_id:$run,baseline_checksum:$seed,query_count:$count}' > "$destination/metadata.json"
+}
+
+snapshot_cluster() { # fixed host-side paths; no browser/API entrypoint
+  ssh "$HOST_A" "sudo -n bash -s -- '$1' '$2' '$PG_CONTAINER'" < "$ROOT/loadtest/pg-snapshot.sh"
+}
+
+set_state() { # step dirty
+  psql_a <<SQL
+CREATE TABLE IF NOT EXISTS ablation_state (id boolean PRIMARY KEY DEFAULT true CHECK (id), step text NOT NULL, dirty boolean NOT NULL DEFAULT false, applied_at timestamptz NOT NULL DEFAULT now());
+ALTER TABLE ablation_state ADD COLUMN IF NOT EXISTS dirty boolean NOT NULL DEFAULT false;
+INSERT INTO ablation_state (step,dirty) VALUES ('$1',$2) ON CONFLICT (id) DO UPDATE SET step=EXCLUDED.step,dirty=EXCLUDED.dirty,applied_at=now();
+SQL
+}
+
+prepare_target() {
+  local s f i
+  snapshot_cluster restore baseline
+  [[ $(current_step | tail -n1) == A0 ]] || die "baseline is not A0"
+  for (( i=1; i<=TARGET_IDX; i++ )); do
+    s=${STEPS[$i]}; f=$(mig_file "$s" up)
+    case "$s" in
+      A1b|A2|A5|A6|A7|A8|A8b|A11)
+        [[ -f $f && -f $(mig_file "$s" down) ]] || die "missing migration pair for $s"
+        set_state "${STEPS[$((i - 1))]}" true
+        psql_a < "$f" || die "$s failed; state is dirty; restore baseline before resuming"
+        ;;
+    esac
+    set_state "$s" false
   done
+  if [[ $STEP == A0 || $STEP == A1 ]]; then
+    # Never reclaim the deliberately dead raw tuples before A1b.
+    printf 'ANALYZE messages_raw;\nANALYZE player_stats_raw;\nANALYZE matches_raw;\nCHECKPOINT;\n' | psql_a
+  else
+    printf 'VACUUM (ANALYZE);\nCHECKPOINT;\n' | psql_a
+  fi
 }
 
 # --- main ---
 command -v jq >/dev/null || die "jq is required"
+[[ $PG_CONTAINER =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || die "invalid PG_CONTAINER"
+(( TARGET_IDX <= $(index_of A11) )) || die "SQL registry supports Must steps through A11; optional modes need a reviewed extension"
 (( DRY_RUN )) || [[ -n ${K6_RUNNER_HMAC_KEY:-} ]] || die "K6_RUNNER_HMAC_KEY is not set"
 
 CUR=$(current_step | tail -n1)
 CUR_IDX=$(index_of "$CUR") || die "ablation_state holds unknown step $CUR"
 PLAN=()
-while IFS= read -r line; do PLAN+=("$line"); done < <(plan_migrations "$CUR_IDX")
+# Every measured invocation starts from the immutable A0 snapshot.
+while IFS= read -r line; do PLAN+=("$line"); done < <(plan_migrations 0)
 
-log "target $LABEL (step $STEP), schema now at $CUR, preset $PRESET, ladder $LADDER x$REPEATS, hold $DURATION"
+log "target $LABEL (step $STEP), schema now at $CUR; restore baseline A0, preset $PRESET, ladder $LADDER x$REPEATS, hold $DURATION"
 for entry in ${PLAN[@]+"${PLAN[@]}"}; do
   read -r s dir <<<"$entry"
   f=$(mig_file "$s" "$dir")
+  case "$s" in
+    A1b|A2|A5|A6|A7|A8|A8b|A11)
+      [[ -f $f && -f $(mig_file "$s" down) ]] || die "missing migration pair for $s" ;;
+  esac
   if [[ -f $f ]]; then log "  migrate $s $dir (${f#$ROOT/})"
   elif [[ -f $(mig_file "$s" up) || -f $(mig_file "$s" down) ]]; then die "$s has only one of $s.sql / $s.down.sql"
   else log "  $s: API-only step, no SQL"; fi
 done
 (( DRY_RUN )) && { log "dry run: nothing changed"; exit 0; }
 
-for entry in ${PLAN[@]+"${PLAN[@]}"}; do
-  read -r s dir <<<"$entry"
-  f=$(mig_file "$s" "$dir")
-  # Each file manages its own transactions: A1b runs VACUUM FULL, which cannot run inside one.
-  [[ -f $f ]] && { log "applying ${f#$ROOT/}"; psql_a < "$f"; }
-done
-psql_a <<SQL
-CREATE TABLE IF NOT EXISTS ablation_state (id boolean PRIMARY KEY DEFAULT true CHECK (id), step text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now());
-INSERT INTO ablation_state (step) VALUES ('$STEP') ON CONFLICT (id) DO UPDATE SET step = EXCLUDED.step, applied_at = now();
-SQL
-
-log "VACUUM (ANALYZE) + CHECKPOINT"
-printf 'VACUUM (ANALYZE);\nCHECKPOINT;\n' | psql_a
-log "restarting $PG_CONTAINER"
-ssh "$HOST_A" "docker restart $PG_CONTAINER >/dev/null && until docker exec $PG_CONTAINER pg_isready -q; do sleep 1; done"
+prepare_target
+PREPARED="prepared-$STEP-$$"
+trap 'snapshot_cluster discard "$PREPARED" || true' EXIT
+snapshot_cluster capture "$PREPARED"
 
 FIRST=${LADDER%%,*}
 WARM=$(( FIRST / 4 > 0 ? FIRST / 4 : 1 ))
-log "warm-up 60s at $WARM RPS (discarded)"
-WID=$(run_ladder "$WARM" 60s)
-rm -f "$OUT/$WID.json"
-
 mkdir -p "$OUT"
 INVALID=0
 for (( r = 1; r <= REPEATS; r++ )); do
+  snapshot_cluster restore "$PREPARED"
+  log "warm-up 60s at $WARM RPS (discarded)"
+  WID=$(run_ladder "$WARM" 60s)
+  rm -f "$OUT/$WID.json"
   log "ladder run $r/$REPEATS"
   check_direct_path
   START=$(date +%s)
   RID=$(run_ladder "$LADDER" "$DURATION")
   snapshot_prometheus "$START" "$(date +%s)"
   validate_run "$RID" || INVALID=$((INVALID + 1))
+  save_explains "$RID"
 done
 
-save_explains
 if (( INVALID )); then
   log "done with $INVALID invalid run(s): see results/$LABEL/*.invalid; rerun them before using the numbers"
   exit 2

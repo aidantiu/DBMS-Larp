@@ -11,3 +11,5 @@ crash.log
 .env
 !.env.example
 .pgdata/
+.local/
+node_modules/
