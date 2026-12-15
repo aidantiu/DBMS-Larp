@@ -56,6 +56,11 @@ func main() {
 	// /health skips identity so probes need no X-User-Id.
 	root := http.NewServeMux()
 	root.Handle("GET /health", middleware.Mode(cfg.globalMode)(http.HandlerFunc(healthHandler)))
+	// /explain is an admin-only endpoint that runs EXPLAIN ANALYZE BUFFERS
+	// against allowlisted queries. Protected by X-Admin-Id header and rate-limited.
+	root.Handle("POST /explain", middleware.ExplainHandler(cfg.DatabaseURL, cfg.RedisAddr, cfg.GlobalMode)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeJSONError(w, http.StatusNotFound, "unknown query")
+	})))
 	// Middleware in spec order: identity, mode resolution, Mode 1 semaphore, metrics/Server-Timing.
 	root.Handle("/", middleware.Chain(app,
 		middleware.Identity,
