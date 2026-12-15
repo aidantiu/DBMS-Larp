@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"regexp"
 	"strconv"
 	"time"
 
@@ -39,16 +40,41 @@ func writeError(w http.ResponseWriter, code int, message string) {
 	writeJSON(w, code, map[string]string{"error": message})
 }
 
+// idPattern matches the OpenAPI Id schema: positive signed-int64 Snowflake in decimal.
+var idPattern = regexp.MustCompile(`^[1-9][0-9]{0,18}$`)
+
+// pathID returns the named path value if it is a valid Id, else writes 400.
+func pathID(w http.ResponseWriter, r *http.Request, name string) (string, bool) {
+	id := r.PathValue(name)
+	if !idPattern.MatchString(id) {
+		writeError(w, http.StatusBadRequest, "invalid "+name)
+		return "", false
+	}
+	return id, true
+}
+
+// queryInt parses an optional integer query parameter within [lo, hi].
+// Absent returns def; malformed or out of range writes 400.
+func queryInt(w http.ResponseWriter, r *http.Request, name string, def, lo, hi int) (int, bool) {
+	raw := r.URL.Query().Get(name)
+	if raw == "" {
+		return def, true
+	}
+	v, err := strconv.Atoi(raw)
+	if err != nil || v < lo || v > hi {
+		writeError(w, http.StatusBadRequest, "invalid "+name)
+		return 0, false
+	}
+	return v, true
+}
+
 // ListChannels handles GET /servers/{serverId}/channels
 // Returns channels grouped by category for the given server.
 func (m *Messaging) ListChannels(w http.ResponseWriter, r *http.Request) {
-	serverID := r.PathValue("serverId")
-	if serverID == "" {
-		writeError(w, http.StatusBadRequest, "missing serverId")
+	serverID, ok := pathID(w, r, "serverId")
+	if !ok {
 		return
 	}
-
-	log.Printf("ListChannels: serverId=%s", serverID)
 
 	// TODO: Replace with real query:
 	// SELECT id, name, category FROM channels WHERE server_id = $1 ORDER BY category, name
@@ -69,29 +95,32 @@ func (m *Messaging) ListChannels(w http.ResponseWriter, r *http.Request) {
 }
 
 // ListMessages handles GET /channels/{channelId}/messages
-// Query params: before (cursor), limit (default 50)
-// Mode 1 uses: page (OFFSET-based, legacy)
+// Query params: before (keyset cursor, A3+) or page (OFFSET, before A3), limit (1-50, default 50).
 func (m *Messaging) ListMessages(w http.ResponseWriter, r *http.Request) {
-	channelID := r.PathValue("channelId")
-	if channelID == "" {
-		writeError(w, http.StatusBadRequest, "missing channelId")
+	channelID, ok := pathID(w, r, "channelId")
+	if !ok {
 		return
 	}
 
-	// Parse query params
-	before := r.URL.Query().Get("before") // keyset cursor (message ID)
-	limitStr := r.URL.Query().Get("limit")
-	limit := 50
-	if limitStr != "" {
-		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 && l <= 100 {
-			limit = l
-		}
+	before := r.URL.Query().Get("before")
+	if before != "" && !idPattern.MatchString(before) {
+		writeError(w, http.StatusBadRequest, "invalid before")
+		return
 	}
-
-	// Mode 1 uses OFFSET pagination (legacy)
-	page := r.URL.Query().Get("page")
-
-	log.Printf("ListMessages: channelId=%s, before=%s, limit=%d, page=%s", channelID, before, limit, page)
+	limit, ok := queryInt(w, r, "limit", 50, 1, 50)
+	if !ok {
+		return
+	}
+	page, ok := queryInt(w, r, "page", 1, 1, 1<<30)
+	if !ok {
+		return
+	}
+	if before != "" && r.URL.Query().Has("page") {
+		writeError(w, http.StatusBadRequest, "before and page are mutually exclusive")
+		return
+	}
+	// TODO: pick OFFSET vs keyset from the request mode (ModeFromContext) once the skeleton lands.
+	offsetPaging := r.URL.Query().Has("page")
 
 	// TODO: Replace with real query based on mode:
 	// Mode 1 (A0): SELECT ... FROM messages_raw WHERE channel_name = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3
@@ -101,7 +130,7 @@ func (m *Messaging) ListMessages(w http.ResponseWriter, r *http.Request) {
 
 	now := time.Now()
 	oldestID := "1789234567890123452"
-	nextPage := 2
+	nextPage := page + 1
 	mockMessages := model.MessagesPage{
 		Messages: []model.MessageResponse{
 			{
@@ -140,9 +169,14 @@ func (m *Messaging) ListMessages(w http.ResponseWriter, r *http.Request) {
 				Author:    model.Author{ID: "1789000000000000005", Name: "Keria", Rank: 5, MMR: 1950},
 			},
 		},
-		HasMore:    true,
-		NextBefore: &oldestID, // keyset cursor for A3+
-		NextPage:   &nextPage, // OFFSET page for A0-A2
+		HasMore: true,
+	}
+	mockMessages.Messages = mockMessages.Messages[:min(limit, len(mockMessages.Messages))]
+	// Exactly one cursor is set: OFFSET page before A3, keyset cursor from A3.
+	if offsetPaging {
+		mockMessages.NextPage = &nextPage
+	} else {
+		mockMessages.NextBefore = &oldestID
 	}
 
 	writeJSON(w, http.StatusOK, mockMessages)
@@ -151,13 +185,10 @@ func (m *Messaging) ListMessages(w http.ResponseWriter, r *http.Request) {
 // OldestMessages handles GET /channels/{channelId}/messages/oldest
 // Returns the oldest 50 messages in the channel (for "Jump to Oldest" button).
 func (m *Messaging) OldestMessages(w http.ResponseWriter, r *http.Request) {
-	channelID := r.PathValue("channelId")
-	if channelID == "" {
-		writeError(w, http.StatusBadRequest, "missing channelId")
+	channelID, ok := pathID(w, r, "channelId")
+	if !ok {
 		return
 	}
-
-	log.Printf("OldestMessages: channelId=%s", channelID)
 
 	// TODO: Replace with real query:
 	// SELECT ... FROM messages WHERE channel_id = $1 ORDER BY id ASC LIMIT 50
@@ -192,9 +223,8 @@ func (m *Messaging) OldestMessages(w http.ResponseWriter, r *http.Request) {
 // SendMessage handles POST /channels/{channelId}/messages
 // Creates a new message in the channel.
 func (m *Messaging) SendMessage(w http.ResponseWriter, r *http.Request) {
-	channelID := r.PathValue("channelId")
-	if channelID == "" {
-		writeError(w, http.StatusBadRequest, "missing channelId")
+	channelID, ok := pathID(w, r, "channelId")
+	if !ok {
 		return
 	}
 
@@ -209,13 +239,12 @@ func (m *Messaging) SendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// TODO: Get user ID from X-User-Id header (Xian's identity middleware)
+	// TODO: read from middleware.UserIDFromContext once Xian's identity middleware lands.
 	userID := r.Header.Get("X-User-Id")
-	if userID == "" {
-		userID = "1789000000000000001" // mock user for testing
+	if !idPattern.MatchString(userID) {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
 	}
-
-	log.Printf("SendMessage: channelId=%s, userId=%s, content=%q", channelID, userID, req.Content)
 
 	// TODO: Generate Snowflake ID using Xian's generator
 	// TODO: Mode 1 (A0): autocommit INSERT
@@ -239,11 +268,9 @@ func (m *Messaging) SendMessage(w http.ResponseWriter, r *http.Request) {
 }
 
 // SearchMessages handles GET /servers/{serverId}/search
-// Query params: q (search text), limit (default 25)
+// Query params: q (search text), limit (1-25, default 25)
 func (m *Messaging) SearchMessages(w http.ResponseWriter, r *http.Request) {
-	serverID := r.PathValue("serverId")
-	if serverID == "" {
-		writeError(w, http.StatusBadRequest, "missing serverId")
+	if _, ok := pathID(w, r, "serverId"); !ok {
 		return
 	}
 
@@ -253,15 +280,10 @@ func (m *Messaging) SearchMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	limitStr := r.URL.Query().Get("limit")
-	limit := 25
-	if limitStr != "" {
-		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 && l <= 100 {
-			limit = l
-		}
+	limit, ok := queryInt(w, r, "limit", 25, 1, 25)
+	if !ok {
+		return
 	}
-
-	log.Printf("SearchMessages: serverId=%s, q=%q, limit=%d", serverID, query, limit)
 
 	// TODO: Replace with real query based on mode:
 	// Mode 1 (A0-A4): SELECT ... FROM messages_raw WHERE server_name = $1 AND content LIKE '%' || $2 || '%'
@@ -291,6 +313,7 @@ func (m *Messaging) SearchMessages(w http.ResponseWriter, r *http.Request) {
 		},
 	}
 
+	mockResults.Messages = mockResults.Messages[:min(limit, len(mockResults.Messages))]
 	writeJSON(w, http.StatusOK, mockResults)
 }
 
