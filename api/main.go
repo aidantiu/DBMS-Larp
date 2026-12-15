@@ -52,7 +52,7 @@ func main() {
 	mux.HandleFunc("GET /health", healthHandler)
 
 	// Middleware in spec order: request ID+logging, recovery, CORS, identity,
-	// mode resolution, Mode 1 semaphore, metrics/Server-Timing.
+	// mode resolution, ExplainHandler, Mode 1 semaphore, metrics/Server-Timing.
 	handler := middleware.Chain(mux,
 		middleware.RequestID,
 		middleware.Logging,
@@ -60,6 +60,7 @@ func main() {
 		middleware.CORS(cfg.corsOrigin),
 		middleware.Identity,
 		middleware.Mode(cfg.globalMode),
+		middleware.ExplainHandler(cfg.databaseURL, cfg.redisAddr, cfg.globalMode),
 		middleware.Mode1Semaphore,
 		middleware.ServerTiming,
 	)
