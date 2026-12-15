@@ -47,10 +47,10 @@ func setup(t *testing.T) *fixture {
 	t.Helper()
 	dir := t.TempDir()
 	scripts := filepath.Join(dir, "k6")
-	os.Mkdir(scripts, 0o755)
-	os.WriteFile(filepath.Join(scripts, "smoke.js"), []byte("//"), 0o644)
+	mustMkdir(t, scripts)
+	mustWrite(t, filepath.Join(scripts, "smoke.js"), []byte("//"), 0o644)
 	bin := filepath.Join(dir, "fake-k6")
-	os.WriteFile(bin, []byte(fakeK6), 0o755)
+	mustWrite(t, bin, []byte(fakeK6), 0o755)
 	e := &fixture{results: filepath.Join(dir, "results"), args: filepath.Join(dir, "args")}
 	t.Setenv("FAKE_ARGS", e.args)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -85,23 +85,44 @@ const goodBody = `{"preset":"smoke","mode_or_step":"mode1","rate_ladder":[100,20
 func (e *fixture) start(t *testing.T, body string) string {
 	t.Helper()
 	resp := e.do(t, "POST", "/runs", body, nil)
-	defer resp.Body.Close()
+	defer closeBody(resp)
 	if resp.StatusCode != 201 {
 		b, _ := io.ReadAll(resp.Body)
 		t.Fatalf("status %d %s", resp.StatusCode, b)
 	}
 	var out struct{ ID string }
-	json.NewDecoder(resp.Body).Decode(&out)
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		t.Fatal(err)
+	}
 	return out.ID
 }
+
+func mustMkdir(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.Mkdir(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func mustWrite(t *testing.T, path string, b []byte, perm os.FileMode) {
+	t.Helper()
+	if err := os.WriteFile(path, b, perm); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func closeBody(resp *http.Response) { _ = resp.Body.Close() }
 
 func (e *fixture) waitDone(t *testing.T, id string) runRecord {
 	t.Helper()
 	for i := 0; i < 100; i++ {
 		resp := e.do(t, "GET", "/runs/"+id, "", nil)
 		var rec runRecord
-		json.NewDecoder(resp.Body).Decode(&rec)
-		resp.Body.Close()
+		err := json.NewDecoder(resp.Body).Decode(&rec)
+		closeBody(resp)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if rec.Status != "running" {
 			return rec
 		}
@@ -120,7 +141,7 @@ func TestAuthRejected(t *testing.T) {
 		"garbage ts":      func(ts, _ *string) { *ts = "abc" },
 	} {
 		resp := e.do(t, "POST", "/runs", goodBody, mut)
-		resp.Body.Close()
+		closeBody(resp)
 		if resp.StatusCode != 401 {
 			t.Errorf("%s: got %d", name, resp.StatusCode)
 		}
@@ -131,7 +152,7 @@ func TestAuthRejected(t *testing.T) {
 	req.Header.Set("X-Timestamp", ts)
 	req.Header.Set("X-Signature", sign(testKey, ts, "POST", "/runs", []byte("{}")))
 	resp, _ := http.DefaultClient.Do(req)
-	resp.Body.Close()
+	closeBody(resp)
 	if resp.StatusCode != 401 {
 		t.Errorf("tampered body: got %d", resp.StatusCode)
 	}
@@ -150,7 +171,7 @@ func TestInvalidBody(t *testing.T) {
 		`{"preset":"smoke","mode_or_step":"mode1","rate_ladder":[1],"duration":"soon"}`,
 	} {
 		resp := e.do(t, "POST", "/runs", b, nil)
-		resp.Body.Close()
+		closeBody(resp)
 		if resp.StatusCode != 400 {
 			t.Errorf("%s: got %d", b, resp.StatusCode)
 		}
@@ -166,7 +187,7 @@ func TestConflictWhileRunning(t *testing.T) {
 	e := setup(t)
 	id := e.start(t, goodBody)
 	resp := e.do(t, "POST", "/runs", goodBody, nil)
-	resp.Body.Close()
+	closeBody(resp)
 	if resp.StatusCode != 409 {
 		t.Fatalf("got %d", resp.StatusCode)
 	}
@@ -178,7 +199,7 @@ func TestStreamAndResults(t *testing.T) {
 	e := setup(t)
 	id := e.start(t, goodBody)
 	resp := e.do(t, "GET", "/runs/"+id+"/stream", "", nil)
-	defer resp.Body.Close()
+	defer closeBody(resp)
 	var events []event
 	sawDone := false
 	sc := bufio.NewScanner(resp.Body)
@@ -227,7 +248,9 @@ func TestStreamAndResults(t *testing.T) {
 		t.Fatal(err)
 	}
 	var saved runRecord
-	json.Unmarshal(b, &saved)
+	if err := json.Unmarshal(b, &saved); err != nil {
+		t.Fatal(err)
+	}
 	if saved.ID != id || !strings.Contains(strings.Join(strings.Fields(string(saved.Summary)), ""), `"count":6`) {
 		t.Errorf("saved: %s", b)
 	}
@@ -240,7 +263,7 @@ func TestStreamAndResults(t *testing.T) {
 
 	// after finish: done immediately
 	resp2 := e.do(t, "GET", "/runs/"+id+"/stream", "", nil)
-	defer resp2.Body.Close()
+	defer closeBody(resp2)
 	all, _ := io.ReadAll(resp2.Body)
 	if !strings.HasPrefix(string(all), "event: done") {
 		t.Errorf("late stream: %s", all)
@@ -264,10 +287,10 @@ func TestFailedOnThresholdExit(t *testing.T) {
 func TestShutdownKillsK6(t *testing.T) {
 	dir := t.TempDir()
 	scripts := filepath.Join(dir, "k6")
-	os.Mkdir(scripts, 0o755)
-	os.WriteFile(filepath.Join(scripts, "smoke.js"), nil, 0o644)
+	mustMkdir(t, scripts)
+	mustWrite(t, filepath.Join(scripts, "smoke.js"), nil, 0o644)
 	bin := filepath.Join(dir, "k6")
-	os.WriteFile(bin+"bin", []byte("#!/bin/sh\nexec sleep 30\n"), 0o755)
+	mustWrite(t, bin+"bin", []byte("#!/bin/sh\nexec sleep 30\n"), 0o755)
 	ctx, cancel := context.WithCancel(context.Background())
 	s := newServer(ctx, config{key: testKey, k6Bin: bin + "bin", scriptsDir: scripts, resultsDir: filepath.Join(dir, "r")})
 	srv := httptest.NewServer(s.handler())

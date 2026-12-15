@@ -31,7 +31,7 @@ The OpenAPI draft must describe the runner that already exists so callers do not
 
 **Proposed, not approved or implemented by this change:**
 
-- Retain the implemented two-header, method-and-path-bound HMAC format for interoperability, subject to Xian's review.
+- Use the existing method-and-path-bound HMAC request as the starting point for review. [Proposed ADR-0027](0027-frontend-operator-gateway.md) refines it with a per-request nonce and a clean caller/verifier cutover; neither proposal is approved.
 - Restore the planned replay protection before accepting the runner as conforming to the security design. Retention must cover the full permitted timestamp window; Xian owns the implementation and review.
 - Keep `K6_RUNNER_HMAC_KEY` in the operator's server-side environment. Never ship it in a frontend bundle, `VITE_*` variable, URL or browser storage.
 - Have Xian and Aidan approve a same-origin server-side signing/streaming bridge and its access controls before adding that interface. No bridge route is added or silently assumed by the OpenAPI draft.
