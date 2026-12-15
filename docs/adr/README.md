@@ -68,6 +68,7 @@ Links to results/, EXPLAIN plans, benchmark runs or issues.
 
 | ADR | Decision | Status | Date | Approver |
 | --- | --- | --- | --- | --- |
+| [ADR-0028](0028-frontend-draft-branch-exception.md) | Frontend-only branch development against labelled draft-contract mocks; merge/deployment and security gates remain unchanged | Proposed | 2026-12-15 | Aidan |
 | [ADR-0027](0027-frontend-operator-gateway.md) | Proposed identity/server discovery and loopback operator gateway; browser session/CSRF boundary, per-request mode selection and nonce-bound runner signing | Proposed | 2026-12-14 | Aidan (Xian also reviews security) |
 | [ADR-0026](0026-runner-signing-contract.md) | Review the existing runner HMAC protocol, restore planned replay protection and approve a server-side admin signing boundary before frontend implementation | Proposed | 2026-12-14 | Xian |
 | [ADR-0025](0025-realistic-latency-targets.md) | Gate stays 1,000 RPS but server-side p95 < 100 ms and errors < 1%; preset targets relaxed; runs where the laptop was the limit are marked invalid | Accepted | 2026-12-14 | Aidan |

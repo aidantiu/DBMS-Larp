@@ -1,0 +1,43 @@
+# Draft frontend
+
+React `/app` workspace and `/admin` console for Joshua's frontend-only branch exception ([ADR-0028](../docs/adr/0028-frontend-draft-branch-exception.md)). This branch does **not** approve merge, deployment, the operator gateway or security protocol. Contract reviews [#40](https://github.com/aidantiu/DBMS-Larp/issues/40), [#41](https://github.com/aidantiu/DBMS-Larp/issues/41) and [#42](https://github.com/aidantiu/DBMS-Larp/issues/42) remain required.
+
+## Run the explicit mock workspace
+
+Use Node 22.12 or newer.
+
+```sh
+cd web
+npm ci
+npm run dev:mock
+```
+
+Open <http://127.0.0.1:5173>. Choose the Faker or Chovy fixture. Faker can view both synthetic servers; Chovy can view only LEC. All Snowflake IDs remain decimal strings.
+
+- `/app`: servers/channels, ranked messages, older history, committed sends, leaderboard and two-team match simulation. Mode 1 and A0–A2 (including A1b) use OFFSET; Mode 2/3 and A3 onward use keyset cursors. Search and Jump to Oldest remain optional, unimplemented UI.
+- `/admin`: load preset/ladder/hold form, run observation/reconnection/status recovery and two-mode EXPLAIN comparison. Copy the observed run ID to recover it after leaving the console; `?run=` also restores observation on remount. Stopping observation does not cancel the runner.
+- The mock runs in compressed time without k6. Metrics, plans and fixed ±16 rating deltas are **synthetic, not benchmark evidence**. Mock data resets on page reload. Match retry keys/payloads are retained in session storage by user/server until resolved or explicitly discarded; a retry does not silently become a new match.
+- Mock EXPLAIN names and the same-key/different-payload 409 rule are provisional fixture policies, not endpoint-owner sign-offs. The real server must enforce its allowlist and idempotency semantics.
+
+Only `npm run dev:mock` enables the development worker. `npm run dev` has no mock fallback: it requires a same-origin operator gateway for `/session`, `/api/*` and `/runner/*`, which this branch does not implement. Production builds do not start mocks or include the mock worker. No browser HMAC key is configured.
+
+For an optional read-only Grafana link, put `VITE_GRAFANA_URL=https://your-dashboard.example` in untracked `web/.env.local` and restart Vite. No dashboard is embedded. Do not put credentials or signing keys in any `VITE_` variable.
+
+## Checks
+
+```sh
+npm run build
+npm test -- src/lib src/features
+npx playwright install --no-shell chromium
+npm run test:e2e
+```
+
+The browser checks start the mock dev server and the already-built production preview. They cover history boundaries, identity/mode isolation, sends, matches/rank refresh, run disconnect/recovery, EXPLAIN ID precision, mobile controls, invalid deep links and production failure without a gateway. They do not prove real database integration, security review or load gates.
+
+Regenerate committed contract types after reviewing an OpenAPI change:
+
+```sh
+npm run generate:types
+```
+
+The gateway draft is bundled before type generation to resolve its cross-file references. The generated declarations are not a contract approval.
