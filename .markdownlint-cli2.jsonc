@@ -10,10 +10,7 @@
     // Exported tables use mixed cell padding.
     "MD060": false,
     // Numbered steps continue across code blocks.
-    "MD029": false,
-    // Knowledge-capture handoff docs use compact headings/lists.
-    "MD022": false,
-    "MD032": false
+    "MD029": false
   },
   "ignores": ["node_modules/**"]
 }

@@ -111,7 +111,7 @@ func tail(path string, done <-chan struct{}, a *aggregator) {
 	pump := func() {
 		if f == nil {
 			var err error
-			if f, err = os.Open(path); err != nil {
+			if f, err = os.Open(path); err != nil { // #nosec G304 -- path is the k6 output file in our temp dir
 				f = nil
 				return
 			}
@@ -141,7 +141,7 @@ func tail(path string, done <-chan struct{}, a *aggregator) {
 			}
 			a.drain(true)
 			if f != nil {
-				f.Close()
+				_ = f.Close()
 			}
 			return
 		case <-tk.C:

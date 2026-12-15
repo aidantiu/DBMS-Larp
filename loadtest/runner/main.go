@@ -59,7 +59,9 @@ func (s *server) auth(h func(http.ResponseWriter, *http.Request, []byte)) http.H
 func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
-	json.NewEncoder(w).Encode(v)
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		log.Printf("write response: %v", err)
+	}
 }
 
 func (s *server) validate(req *runRequest) error {
@@ -215,7 +217,9 @@ func main() {
 		s.wg.Wait()
 		sc, c := context.WithTimeout(context.Background(), 5*time.Second)
 		defer c()
-		srv.Shutdown(sc)
+		if err := srv.Shutdown(sc); err != nil {
+			log.Printf("shutdown: %v", err)
+		}
 	}()
 	log.Printf("k6 runner listening on %s", srv.Addr)
 	if err := srv.ListenAndServe(); err != http.ErrServerClosed {

@@ -11,12 +11,12 @@ import (
 )
 
 type config struct {
-	addr         string
-	corsOrigin   string
-	databaseURL  string
-	redisAddr    string
-	workerID     string
-	globalMode   string
+	addr        string
+	corsOrigin  string
+	databaseURL string
+	redisAddr   string
+	workerID    string
+	globalMode  string
 }
 
 func loadConfig() config {
@@ -48,20 +48,26 @@ func healthHandler(w http.ResponseWriter, r *http.Request) {
 func main() {
 	cfg := loadConfig()
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", healthHandler)
+	// Application routes register here; they all require a demo identity.
+	app := http.NewServeMux()
 
-	// Middleware in spec order: request ID+logging, recovery, CORS, identity,
-	// mode resolution, Mode 1 semaphore, metrics/Server-Timing.
-	handler := middleware.Chain(mux,
-		middleware.RequestID,
-		middleware.Logging,
-		middleware.Recovery,
-		middleware.CORS(cfg.corsOrigin),
+	// /health skips identity so probes need no X-User-Id.
+	root := http.NewServeMux()
+	root.Handle("GET /health", middleware.Mode(cfg.globalMode)(http.HandlerFunc(healthHandler)))
+	// Middleware in spec order: identity, mode resolution, Mode 1 semaphore, metrics/Server-Timing.
+	root.Handle("/", middleware.Chain(app,
 		middleware.Identity,
 		middleware.Mode(cfg.globalMode),
 		middleware.Mode1Semaphore,
 		middleware.ServerTiming,
+	))
+
+	// Outer layers apply to every route: request ID+logging, recovery, CORS.
+	handler := middleware.Chain(root,
+		middleware.RequestID,
+		middleware.Logging,
+		middleware.Recovery,
+		middleware.CORS(cfg.corsOrigin),
 	)
 
 	srv := &http.Server{

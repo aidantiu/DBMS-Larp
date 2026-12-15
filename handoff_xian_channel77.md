@@ -1,50 +1,54 @@
 # Xian's First Exercise: Channel 77 Message Query
 
-**Query:** 25 messages from channel 77  
-**Command:** EXPLAIN (ANALYZE, BUFFERS) SELECT id, author_id FROM lab_messages WHERE channel_id = 77 ORDER BY id DESC LIMIT 25
+**Query:** 25 newest messages from channel 77
 
----
+```sql
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT id, author_id FROM lab_messages
+WHERE channel_id = 77
+ORDER BY id DESC
+LIMIT 25;
+```
 
-## Before Index
+## Before index
 
 | Metric | Value |
 |--------|-------|
 | **Scan type** | `Seq Scan on lab_messages` |
-| **Sort** | Yes — `Sort Key: id DESC`, `Sort Method: quicksort Memory: 26kB` |
+| **Sort** | `Sort Key: id DESC`, `Sort Method: quicksort Memory: 26kB` |
 | **Execution time** | 0.140 ms |
 | **Buffers (runtime)** | shared hit=4 |
 | **Buffers (planning)** | shared hit=70 |
-| **Rows read** | 40 total → 25 returned (filter: `channel_id = 77`) |
-| **Planning Time** | 3.199 ms |
-| **Observation** | Postgres scans all 40 rows, sorts them, then limits to 25. The sequential scan is chosen because the table is small (40 rows). |
+| **Rows** | 40 read, 25 returned (filter `channel_id = 77`) |
+| **Planning time** | 3.199 ms |
 
----
+## After index
 
-## After Index (`CREATE INDEX ON lab_messages (channel_id, id)`; `ANALYZE lab_messages`)
+`CREATE INDEX ON lab_messages (channel_id, id); ANALYZE lab_messages;`
 
 | Metric | Value |
 |--------|-------|
-| **Scan type** | `Seq Scan on lab_messages` *(Postgres still chooses Seq Scan for this small table)* |
-| **Sort** | Yes — `Sort Key: id DESC`, `Sort Method: quicksort Memory: 26kB` |
-| **Execution time** | 0.079 ms *(~44% faster than baseline)* |
+| **Scan type** | `Seq Scan on lab_messages` (index not used) |
+| **Sort** | `Sort Key: id DESC`, `Sort Method: quicksort Memory: 26kB` |
+| **Execution time** | 0.079 ms |
 | **Buffers (runtime)** | shared hit=4 |
-| **Buffers (planning)** | shared hit=85 read=1 *(I/O timing: shared read=0.493)* |
-| **Rows read** | 40 total → 25 returned (filter: `channel_id = 77`) |
-| **Planning Time** | 4.830 ms |
-| **Execution Time** | 0.079 ms |
-| **Observation** | Cost estimates are lower with the index (cost 1.51 vs 29.75), but Postgres still uses Seq Scan due to the small table size. Execution time improves from 0.140 ms to 0.079 ms. |
+| **Buffers (planning)** | shared hit=85 read=1 |
+| **Rows** | 40 read, 25 returned (filter `channel_id = 77`) |
+| **Planning time** | 4.830 ms |
+| **Estimated cost** | 1.51 (was 29.75) |
 
----
+## Output check
 
-## Output Check
-- Same 25 IDs in same order: **yes** ✅
-
----
+Same 25 IDs in the same order, all with `channel_id = 77`: **yes**.
 
 ## Finding
-The index on `(channel_id, id)` reduces planner cost estimates and improves execution time by ~44% (0.140 ms → 0.079 ms), but PostgreSQL still chooses a sequential scan over an index scan for this small table (40 rows). The index would be more impactful on a larger dataset where the index scan avoids reading all rows.
 
----
+The plan did not change: Postgres still runs a Seq Scan plus Sort, because all 40 rows fit in 4 buffer pages and reading them is cheaper than an index lookup. The index therefore did no work here.
+
+- The lower estimated cost comes from `ANALYZE` replacing default row estimates with real statistics, not from the index.
+- 0.140 ms to 0.079 ms is run-to-run noise on a cached 4-page table, not an index speedup. Runtime buffers are identical (shared hit=4).
+- Planning got slightly slower (3.2 ms to 4.8 ms) because the planner now also considers the index.
 
 ## Next test
-Run the same EXPLAIN query on a larger table (e.g., 100K+ rows with channel_id=77) to observe whether PostgreSQL switches to an Index Scan instead of Seq Scan, and measure the differential performance gain.
+
+Repeat on 100K+ rows with channel 77 a small fraction of them. Expect `Index Scan Backward` on `(channel_id, id)` with no Sort node, stopping after 25 rows. Compare runtime buffers, not only execution time.

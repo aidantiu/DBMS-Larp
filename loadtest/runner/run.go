@@ -95,7 +95,8 @@ func (s *server) execute(ctx context.Context, r *run, script string) {
 		for i, v := range req.RateLadder {
 			ladder[i] = strconv.Itoa(v)
 		}
-		cmd := exec.CommandContext(ctx, s.cfg.k6Bin, "run", "--quiet",
+		// k6Bin and script come from operator config; preset/mode are regex-validated in validate().
+		cmd := exec.CommandContext(ctx, s.cfg.k6Bin, "run", "--quiet", // #nosec G204
 			"--out", "json="+out, "--summary-export="+sum,
 			"-e", "BASE_URL="+s.cfg.target,
 			"-e", "MODE_OR_STEP="+req.ModeOrStep,
@@ -118,7 +119,7 @@ func (s *server) execute(ctx context.Context, r *run, script string) {
 		case errors.As(runErr, &ee) && ee.ExitCode() == 99:
 			status = "failed"
 		}
-		if b, e := os.ReadFile(sum); e == nil && json.Valid(b) {
+		if b, e := os.ReadFile(sum); e == nil && json.Valid(b) { // #nosec G304 -- sum is inside our own MkdirTemp dir
 			summary = b
 		}
 	}
@@ -133,8 +134,8 @@ func (s *server) execute(ctx context.Context, r *run, script string) {
 
 	if b, e := json.MarshalIndent(rec, "", "  "); e == nil {
 		dir := filepath.Join(s.cfg.resultsDir, req.ModeOrStep)
-		if os.MkdirAll(dir, 0o755) == nil {
-			_ = os.WriteFile(filepath.Join(dir, rec.ID+".json"), b, 0o644)
+		if os.MkdirAll(dir, 0o750) == nil {
+			_ = os.WriteFile(filepath.Join(dir, rec.ID+".json"), b, 0o600)
 		}
 	}
 
