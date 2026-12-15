@@ -10,8 +10,12 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/aidantiu/DBMS-Larp/api/middleware"
 	"github.com/aidantiu/DBMS-Larp/api/model"
 )
+
+// offsetModes are the steps that still page with OFFSET; keyset history starts at A3.
+var offsetModes = map[string]bool{"A0": true, "A1": true, "A1b": true, "A2": true}
 
 // Messaging holds dependencies for messaging handlers.
 // TODO: Add db pool, rank service, snowflake generator when available.
@@ -115,12 +119,16 @@ func (m *Messaging) ListMessages(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if before != "" && r.URL.Query().Has("page") {
-		writeError(w, http.StatusBadRequest, "before and page are mutually exclusive")
+	// The resolved mode decides the pagination style; the other style's parameter is rejected.
+	offsetPaging := offsetModes[middleware.ModeFromContext(r.Context())]
+	if offsetPaging && before != "" {
+		writeError(w, http.StatusBadRequest, "before requires step A3 or later")
 		return
 	}
-	// TODO: pick OFFSET vs keyset from the request mode (ModeFromContext) once the skeleton lands.
-	offsetPaging := r.URL.Query().Has("page")
+	if !offsetPaging && r.URL.Query().Has("page") {
+		writeError(w, http.StatusBadRequest, "page is only valid before step A3")
+		return
+	}
 
 	// TODO: Replace with real query based on mode:
 	// Mode 1 (A0): SELECT ... FROM messages_raw WHERE channel_name = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3
@@ -239,12 +247,8 @@ func (m *Messaging) SendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// TODO: read from middleware.UserIDFromContext once Xian's identity middleware lands.
-	userID := r.Header.Get("X-User-Id")
-	if !idPattern.MatchString(userID) {
-		writeError(w, http.StatusUnauthorized, "unauthorized")
-		return
-	}
+	// Identity middleware has already validated X-User-Id.
+	userID := middleware.UserIDFromContext(r.Context())
 
 	// TODO: Generate Snowflake ID using Xian's generator
 	// TODO: Mode 1 (A0): autocommit INSERT
@@ -318,7 +322,7 @@ func (m *Messaging) SearchMessages(w http.ResponseWriter, r *http.Request) {
 }
 
 // RegisterRoutes registers all messaging routes on the given mux.
-// TODO: Call this from main.go once Xian's skeleton lands.
+// The mux must sit behind the Identity and Mode middleware.
 func (m *Messaging) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /servers/{serverId}/channels", m.ListChannels)
 	mux.HandleFunc("GET /channels/{channelId}/messages", m.ListMessages)
