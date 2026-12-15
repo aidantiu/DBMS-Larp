@@ -25,7 +25,7 @@ All of [`00-high-level-spec.md`](../00-high-level-spec.md). This role is the app
 | Host B monitoring in `aidantiu/platform-gitops` ([ADR-0020](../adr/0020-host-b-homelab-monitoring.md)) | 1 | Homelab Prometheus scrapes every Host A target; Grafana shows "DBMS / Host A" |
 | k6 runner service (`loadtest/runner/`) | 3 | Admin console starts a signed run and streams live RPS and p95 |
 | Ablation run script (`loadtest/run-step.sh`) | 3 | One command runs reset, migrate, vacuum, restart, warm-up, ladder, and saves results |
-| Grafana dashboards | 3 | Four dashboards below, provisioned as ConfigMaps in platform-gitops |
+| Grafana dashboard | 3 | One dashboard with four rows, below, provisioned as a ConfigMap in platform-gitops |
 | Gate review | 4 | Results table for every mode and step, signed off with Daniel and Joshua |
 
 ## Interfaces
@@ -57,12 +57,12 @@ Defined in `components/kube-prometheus-stack/values.yaml` (`additionalScrapeConf
 
 ### Grafana dashboards
 
-All four live in one ConfigMap, `components/kube-prometheus-stack/manifests/grafana-dbms-host-a-dashboard-configmap.yaml` in platform-gitops, and link to each other through the `dbms` tag.
+One dashboard, **DBMS / Host A** (uid `dbms-host-a`), in `components/kube-prometheus-stack/manifests/grafana-dbms-host-a-dashboard-configmap.yaml` in platform-gitops. Filters: mode, step, route. Rows:
 
-1. **DBMS / 1 API latency** (`dbms-api`): p50, p95, p99 and RPS by route, mode and step; error rate (needs a `status` label on `http_request_duration_seconds`); database query p95. Filters: mode, step, route.
-2. **DBMS / 2 Postgres** (`dbms-postgres`): CPU against quota, buffer hit ratio, connections, transactions, temp bytes, deadlocks, locks by mode, dead tuples by table, autovacuum runs, top statements.
-3. **DBMS / 3 Containers** (`dbms-containers`): CPU use against quota, throttled periods, memory against limit, for every Host A container.
-4. **DBMS / 4 Ablation compare** (`dbms-ablation`): one p95 panel and one RPS panel per step, repeated from the `step` label, with fixed axes (0 to 1 s, 0 to 1,200 RPS).
+1. **API latency (server side)**: p50, p95, p99 and RPS by route, mode and step; error rate (needs a `status` label on `http_request_duration_seconds`); database query p95.
+2. **Postgres**: CPU against quota, buffer hit ratio, connections, transactions, temp bytes, deadlocks, locks by mode, dead tuples by table, autovacuum runs, top statements.
+3. **Containers on Host A**: CPU use against quota, throttled periods, memory against limit, for every Host A container.
+4. **Ablation compare**: one p95 panel and one RPS panel per step, repeated from the `step` label, with fixed axes (0 to 1 s, 0 to 1,200 RPS).
 
 ### k6 runner API
 
@@ -86,6 +86,8 @@ Code and signing details: `loadtest/runner/` (Go, stdlib only) and its README. S
 6. Check each run ([ADR-0025](../adr/0025-realistic-latency-targets.md)): before it, a direct Tailscale path (not DERP); after it, if it passed its thresholds, zero `dropped_iterations` and at least 95% of the planned requests. A failing run gets `results/<step>/<run-id>.invalid` and the script exits 2.
 
 `--dry-run` prints the migration plan without changing anything.
+
+The overnight run is `loadtest/run-ablation.sh [--from STEP] [--to STEP] [--preset P] [--ladder ...] [--duration D] [--dry-run]`. It runs `run-step.sh` for every step from A0 to A13 in order and keeps the Mac awake with `caffeinate`. A failed or invalid step is recorded and the run moves on to the next step. At the end it writes `results/ablation-<UTC time>.csv` with one row per ladder run (status, validity, requests, RPS, client p95, error rate) and exits 1 if any step failed. `loadtest/k6/smoke.js` is a low-rate preset that checks this pipeline before real presets exist: `loadtest/run-step.sh A0 --preset smoke --ladder 10,20 --duration 30s`.
 
 ### Azure account: Aidan
 
@@ -136,7 +138,7 @@ Deploying a change: `ssh azureuser@host-a 'cd /opt/dbms && git pull --ff-only &&
 
 - [x] Mon 14 Dec: `terraform apply` for Host A; Host A compose stack and `postgresql.conf`; homelab Prometheus and Grafana (ADR-0020); fio on `/data`
 - [ ] Tue 15 Dec: seed with Ethan unthrottled, run `seeder bloat`, record dead tuples and sizes (ADR-0022), then apply limits with `docker update`; k6 runner on the laptop
-- [ ] Wed 16 Dec: run script, four dashboards, first Mixed Traffic run on Mode 2
+- [ ] Wed 16 Dec: run script, Grafana dashboard, first Mixed Traffic run on Mode 2
 - [ ] Thu 17 Dec: gate runs with Daniel; disable the 02:00 shutdown (ADR-0024); start the overnight ablation run
 - [ ] Fri 18 Dec: results table for every mode and step; ADR sweep with Jerico
 - [ ] Sat 19 Dec: demo environment on standby; after delivery, `terraform destroy` in `infra/azure/` (account task 4)
