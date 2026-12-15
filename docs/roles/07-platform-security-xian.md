@@ -81,7 +81,7 @@ Header `X-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of t + "." + body>`. T
 
 ## Tasks by phase
 
-- [ ] Mon 14 Dec: CI security checks, `.env.example`, git-ignore rules, API skeleton and middleware
+- [x] Mon 14 Dec: CI security checks, `.env.example`, git-ignore rules, API skeleton and middleware
 - [ ] Tue 15 Dec: Snowflake package, identity, mode resolution, Mode 1 semaphore
 - [ ] Wed 16 Dec: `/explain` sandbox and HMAC signing
 - [ ] Thu 17 Dec: threat model review with Aidan; security review of open pull requests
