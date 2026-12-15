@@ -163,7 +163,7 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request, _ []byte) {
 	fl.Flush()
 	sendDone := func() {
 		b, _ := json.Marshal(run.snapshot().Summary)
-		fmt.Fprintf(w, "event: done\ndata: %s\n\n", b)
+		_, _ = fmt.Fprintf(w, "event: done\ndata: %s\n\n", b)
 		fl.Flush()
 	}
 	ch, live := run.subscribe()
@@ -180,7 +180,9 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request, _ []byte) {
 				return
 			}
 			b, _ := json.Marshal(e)
-			fmt.Fprintf(w, "data: %s\n\n", b)
+			if _, err := fmt.Fprintf(w, "data: %s\n\n", b); err != nil {
+				return
+			}
 			fl.Flush()
 		case <-r.Context().Done():
 			return

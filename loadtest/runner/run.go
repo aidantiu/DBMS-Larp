@@ -34,7 +34,6 @@ type run struct {
 	rec  runRecord
 	subs map[chan event]struct{}
 	done chan struct{}
-	err  string
 }
 
 func (r *run) snapshot() runRecord {
@@ -86,9 +85,9 @@ func (s *server) execute(ctx context.Context, r *run, script string) {
 	req := r.rec.Request
 	tmp, err := os.MkdirTemp("", "k6run-")
 	status := "error"
-	var summary json.RawMessage = json.RawMessage("{}")
+	summary := json.RawMessage("{}")
 	if err == nil {
-		defer os.RemoveAll(tmp)
+		defer func() { _ = os.RemoveAll(tmp) }()
 		out := filepath.Join(tmp, "out.json")
 		sum := filepath.Join(tmp, "summary.json")
 		ladder := make([]string, len(req.RateLadder))
