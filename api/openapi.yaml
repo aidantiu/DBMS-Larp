@@ -46,7 +46,13 @@ x-review:
   status: draft
   issue: https://github.com/aidantiu/DBMS-Larp/issues/11
   required_reviewers: [James Russel, Daniel, Xian, Aidan]
-  approvals: []
+  approvals:
+    - reviewer: Aidan
+      github: aidantiu
+      scope: Architecture, runner interoperability and operator gateway placement only; endpoint and security reviews remain pending.
+      evidence:
+        - https://github.com/aidantiu/DBMS-Larp/pull/30
+        - https://github.com/aidantiu/DBMS-Larp/pull/32
   open_points:
     - Confirm application envelopes, status codes, page bounds and match winner encoding.
     - Confirm duplicate match keys with conflicting payloads and deterministic retry responses.

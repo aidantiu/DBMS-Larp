@@ -2,7 +2,7 @@
 owner: Aidan
 status: Proposed
 spec_version: 2
-last_updated: 2026-12-14
+last_updated: 2026-12-15
 id: ADR-0027
 title: "Frontend discovery and a loopback operator gateway"
 date: 2026-12-14
@@ -13,7 +13,7 @@ spec_section: docs/roles/01-project-lead-joshua.md#low-level-design-frontend
 
 # ADR-0027: Frontend discovery and a loopback operator gateway
 
-**Proposed only.** Aidan must approve the architecture, Xian the security boundary and signing protocol, James Russel the messaging/discovery integration, and Daniel the rank/match integration. This design does not authorize application code or mocks and does not claim any reviewer has approved it.
+**Not fully approved.** Aidan approved the architecture in [PR #32](https://github.com/aidantiu/DBMS-Larp/pull/32). Xian's security/signing review ([#42](https://github.com/aidantiu/DBMS-Larp/issues/42)), James Russel's messaging/discovery review ([#40](https://github.com/aidantiu/DBMS-Larp/issues/40)) and Daniel's rank/match review ([#41](https://github.com/aidantiu/DBMS-Larp/issues/41)) remain pending. This scoped architecture approval does not authorize application code or generated mocks before the remaining gate approvals.
 
 ## Planned
 

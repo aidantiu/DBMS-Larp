@@ -2,7 +2,7 @@
 owner: Joshua
 status: Accepted
 spec_version: 2
-last_updated: 2026-12-14
+last_updated: 2026-12-15
 ---
 
 # 01 Project lead: Joshua
@@ -24,12 +24,12 @@ Keep eight people building the right things in the right order, and own the Reac
 | Project board and milestone plan | 1 | Every Must item has an owner, a phase and an issue |
 | API contract `api/openapi.yaml` | 3 | James Russel, Daniel and Xian have each signed off on their endpoints |
 | Minimal `/admin` console | 6 | Mode switch, load-test trigger with live RPS and p95, plan inspector work against Host A |
-| `/app` client | 6 | Rank badges, history scroll, search, leaderboard drawer and Simulate Match work in all three modes |
+| `/app` client | 6 | Feed, rank badges, history scroll, leaderboard drawer and Simulate Match work in Modes 1 and 2; Mode 3, guild-search UI and Jump to Oldest remain Should scope (ADR-0011) |
 | Demo build and run-through | 6 | Two full rehearsals with Jerico's demo script |
 
 ## Interfaces
 
-- **Needs:** endpoints from James Russel and Daniel; `Server-Timing` and identity from Xian; k6 runner API and Grafana embeds from Aidan; the demo script from Jerico.
+- **Needs:** endpoints from James Russel and Daniel; `Server-Timing` and identity from Xian; k6 runner API and Grafana dashboard links from Aidan; the demo script from Jerico.
 - **Provides:** priorities and scope calls; the OpenAPI contract; the frontend.
 
 ## Low-level design: frontend
@@ -48,10 +48,10 @@ The [OpenAPI draft](../../api/openapi.yaml) covers messaging, matches, server ra
 
 | Reviewer | Area | Approval |
 | --- | --- | --- |
-| James Russel | Messaging envelopes, pagination, search and committed writes | Pending |
-| Daniel | Match payloads, idempotency, exact ranks and leaderboards | Pending |
-| Xian | Demo identity, timing, EXPLAIN, HMAC and replay protection | Pending |
-| Aidan | Architecture, runner interoperability and admin signing boundary | Earlier architecture/runner contract approved in [PR #30](https://github.com/aidantiu/DBMS-Larp/pull/30); new ADR-0027 gateway design pending |
+| James Russel | Messaging envelopes, pagination, search and committed writes | Pending: [#40](https://github.com/aidantiu/DBMS-Larp/issues/40) |
+| Daniel | Match payloads, idempotency, exact ranks and leaderboards | Pending: [#41](https://github.com/aidantiu/DBMS-Larp/issues/41) |
+| Xian | Demo identity, timing, EXPLAIN, HMAC and replay protection | Pending: [#42](https://github.com/aidantiu/DBMS-Larp/issues/42) |
+| Aidan | Architecture, runner interoperability and gateway placement | Approved in [PR #30](https://github.com/aidantiu/DBMS-Larp/pull/30) and [PR #32](https://github.com/aidantiu/DBMS-Larp/pull/32); this does not replace Xian's security review |
 
 Validate both drafts with `npx --yes @redocly/cli@2.91.0 lint api/openapi.yaml api/frontend-gateway.openapi.yaml --config .redocly.yaml`; the `openapi` workflow runs that same command. No application code or generated frontend mocks are authorized by a passing schema check. Application response details require review; the runner section documents existing code, not a new implementation.
 
@@ -72,9 +72,26 @@ The runner and the older security role file disagree on signing and replay prote
 - The frontend is built against mocks generated from `openapi.yaml` from Tuesday and wired to the real API on Thursday (ADR-0011).
 - Delivery package selected on 14 December for 19 December: report, deck, live demo and fallback recording. Jerico records the fallback on Friday after rehearsal 1. Instructor-specific submission requirements still need confirmation.
 
+### Scope priorities and staged handoffs
+
+- **Must:** Modes 1 and 2, the active ablation ladder through A11, the real-data seed, timing and EXPLAIN, minimal admin, core app, report and presentation. Include A1b and A8b; skip A9 under [ADR-0019](../adr/0019-host-a-azure-d4as-v5.md).
+- **Should:** Mode 3/A12/A13, guild-search UI and Jump to Oldest. They must not delay Must work or become required acceptance criteria for Modes 1 and 2 ([ADR-0011](../adr/0011-scope-cut-for-deadline.md)). Guild search still belongs to the measured API workload even when its UI is deferred.
+- **Cut:** reactions, presence, chat SSE, embedded Grafana and managed Postgres. Runner metric SSE is not the cut chat-delivery feature.
+- Benchmark acceptance uses [ADR-0025](../adr/0025-realistic-latency-targets.md), not superseded ADR-0003. If Wednesday's exit check fails, cut Should work in the documented order and record each actual cut; retain the measured-knee fallback rather than inventing a passing result.
+
+Staged handoffs, not circular whole-issue completion dependencies:
+
+1. JC's reviewed schema draft and Daniel's shared Elo function unblock Ethan's seed work; JC and Ethan complete load/vacuum/size evidence together.
+2. Approved interfaces, Xian's platform and JC's named queries unblock API slices; Daniel's rank-service contract feeds James Russel's page assembly.
+3. Actual endpoint-owner approvals in #40, #41 and #42 unblock approved-contract frontend mocks and implementation. Aidan's architecture approvals are already recorded; no substitute approvals are inferred from merged PRs.
+4. Seeded API modes plus Daniel's scenarios unblock Aidan's integrated load runs and Thursday's gate. A script or handler stub alone is not integration evidence.
+5. Draft report chapters and approved frontend work run in parallel. Real API wiring and measured results feed the freeze, report, two rehearsals and delivery.
+
+The priority audit preserves current issue assignments and milestones. Issue #29 still has Phase 1 in its title/body but no GitHub milestone; that existing unset assignment is not silently restored.
+
 ### Delivery tracking
 
-Six [phase milestones](https://github.com/aidantiu/DBMS-Larp/milestones) and twenty [Must issues](https://github.com/aidantiu/DBMS-Larp/issues?q=is%3Aissue%20label%3Apriority%3Amust) record the required scope, named role owners, target dates and acceptance criteria. Owner labels remain authoritative where an account mapping is unconfirmed: JC and Ethan have no confirmed GitHub assignee; Jerico's issues are assigned to `delatorrecj`.
+Six [phase milestones](https://github.com/aidantiu/DBMS-Larp/milestones) and twenty [Must issues](https://github.com/aidantiu/DBMS-Larp/issues?q=is%3Aissue%20label%3Apriority%3Amust) record the required scope, named role owners, target dates and acceptance criteria. The [canonical delivery board](https://github.com/users/aidantiu/projects/5) preserves current issue assignees, owner labels and milestone assignments. The 15 December priority audit confirmed all twenty role/phase assignments and removed stale account-mapping warnings; it did not restore unset metadata.
 
 Joshua's issues:
 
@@ -86,9 +103,9 @@ Joshua's issues:
 | App feed, rank badges and leaderboard | [#23](https://github.com/aidantiu/DBMS-Larp/issues/23) |
 | Integration, freeze, rehearsals and delivery | [#27](https://github.com/aidantiu/DBMS-Larp/issues/27) |
 
-Joshua's Projects authorization is available. The required board must be **Aidan-owned** so it can appear in the repository's Projects tab: GitHub rejects attaching a project owned by a different account. Aidan must create the project under `aidantiu` and grant `JoshuaHM-p4` project-admin access before Joshua can attach and populate it.
+The [Aidan-owned delivery board](https://github.com/users/aidantiu/projects/5) is linked in the repository's Projects tab, and `JoshuaHM-p4` has project-admin access. On 15 December, Joshua copied and verified all twenty Must issues plus the completed access prerequisite [#31](https://github.com/aidantiu/DBMS-Larp/issues/31), preserving issue identities and recorded statuses. The [old Joshua-owned board](https://github.com/users/JoshuaHM-p4/projects/1) is closed with its history retained.
 
-A [temporary Joshua-owned delivery board](https://github.com/users/JoshuaHM-p4/projects/1) contains all twenty Must issues, preserving owners and phase milestones, with Todo, In Progress and Done columns. It is not the accepted replacement for the required Aidan-owned board; [issue #10](https://github.com/aidantiu/DBMS-Larp/issues/10) remains open.
+[Planning issue #10](https://github.com/aidantiu/DBMS-Larp/issues/10) is complete after the board transfer and scope/dependency audit. The separate contract review remains open in [#11](https://github.com/aidantiu/DBMS-Larp/issues/11), with actual owner confirmations tracked in #40, #41 and #42. Planning completion does not complete the frontend, real API integration or rehearsals.
 
 ### Team daily plan
 
@@ -109,9 +126,9 @@ Aidan owns the Azure subscription that pays for Host A ([ADR-0019](../adr/0019-h
 
 ## Tasks by phase
 
-- [ ] Mon 14 Dec: board, issues per role, `openapi.yaml` draft
+- [x] Mon 14 Dec: board, issues per role, `openapi.yaml` draft
   - [x] Six phase milestones and twenty Must issues, each with an explicit owner and acceptance criteria
-  - [ ] Required Aidan-owned Projects board linked and populated (waiting for Aidan to create it and grant Joshua project-admin access)
+  - [x] Required Aidan-owned Projects board linked and populated; 21 transferred items and statuses verified on 15 December
   - [x] OpenAPI draft written with a repeatable schema-validation check; endpoint-owner approvals remain pending
 - [ ] Tue 15 Dec: API contract sign-offs; `/admin` scaffold on mocks
 - [ ] Wed 16 Dec: `/app` feed, rank badges and leaderboard drawer on mocks
