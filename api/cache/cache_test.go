@@ -1,6 +1,7 @@
 package cache
 
 import (
+	"context"
 	"testing"
 )
 
@@ -48,7 +49,7 @@ func TestNilCacheIsNoOp(t *testing.T) {
 		t.Errorf("Close on nil: %v", err)
 	}
 
-	result, fromCache, err := c.GetOrFetch(nil, "key", func() (any, error) {
+	result, fromCache, err := c.GetOrFetch(context.TODO(), "key", func() (any, error) {
 		return "data", nil
 	})
 	if err != nil {

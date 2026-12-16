@@ -53,7 +53,7 @@ func (m *Messaging) Close() {
 		m.batcher.Stop()
 	}
 	if m.cache != nil {
-		m.cache.Close()
+		_ = m.cache.Close() // #nosec G104 -- best-effort close on shutdown
 	}
 }
 
@@ -219,7 +219,7 @@ func (m *Messaging) ListMessages(w http.ResponseWriter, r *http.Request) {
 		if jsonBytes, ok := result.([]byte); ok {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
-			w.Write(jsonBytes)
+			_, _ = w.Write(jsonBytes) // #nosec G104,G705 -- error handled by http server; data is from our own JSON marshal
 			return
 		}
 
@@ -749,7 +749,7 @@ func (m *Messaging) SendMessage(w http.ResponseWriter, r *http.Request) {
 
 	// Invalidate cache for this channel (Mode 3)
 	if m.cache != nil {
-		m.cache.InvalidateChannel(r.Context(), channelID)
+		_ = m.cache.InvalidateChannel(r.Context(), channelID) // #nosec G104 -- best-effort cache invalidation
 	}
 
 	writeJSON(w, http.StatusCreated, resp)
@@ -791,7 +791,7 @@ func (m *Messaging) sendMessageResponse(w http.ResponseWriter, r *http.Request, 
 
 	// Invalidate cache for this channel (Mode 3)
 	if m.cache != nil {
-		m.cache.InvalidateChannel(r.Context(), strconv.FormatInt(channelID, 10))
+		_ = m.cache.InvalidateChannel(r.Context(), strconv.FormatInt(channelID, 10)) // #nosec G104 -- best-effort cache invalidation
 	}
 
 	writeJSON(w, http.StatusCreated, resp)
