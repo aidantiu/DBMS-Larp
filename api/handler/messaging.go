@@ -12,6 +12,7 @@ import (
 
 	"github.com/aidantiu/DBMS-Larp/api/middleware"
 	"github.com/aidantiu/DBMS-Larp/api/model"
+	"github.com/aidantiu/DBMS-Larp/api/rank"
 	"github.com/aidantiu/DBMS-Larp/api/snowflake"
 )
 
@@ -350,28 +351,29 @@ type rankInfo struct {
 	MMR  int
 }
 
-// fetchPageRanks batch-fetches ranks for a list of author IDs.
+// fetchPageRanks batch-fetches ranks for a list of author IDs using Daniel's RankService.
+// From A4 this is one query per page; before A4 it's one query per author.
 func (m *Messaging) fetchPageRanks(ctx context.Context, step string, serverID int64, authorIDs []int64) map[int64]rankInfo {
 	ranks := make(map[int64]rankInfo)
-	if len(authorIDs) == 0 {
+	if len(authorIDs) == 0 || m.db == nil {
 		return ranks
 	}
 
-	rows, err := m.db.Query(ctx, "page_ranks", step, serverID, authorIDs)
+	// Use Daniel's RankService for consistent rank computation
+	svc, err := rank.New(m.db.Pool(), step)
 	if err != nil {
-		log.Printf("page_ranks query error: %v", err)
+		log.Printf("rank.New error: %v", err)
 		return ranks
 	}
-	defer rows.Close()
 
-	for rows.Next() {
-		var userID int64
-		var mmr, rank int
-		if err := rows.Scan(&userID, &mmr, &rank); err != nil {
-			log.Printf("page_ranks scan error: %v", err)
-			continue
-		}
-		ranks[userID] = rankInfo{Rank: rank, MMR: mmr}
+	rankMap, err := svc.RanksFor(ctx, serverID, authorIDs)
+	if err != nil {
+		log.Printf("RanksFor error: %v", err)
+		return ranks
+	}
+
+	for userID, r := range rankMap {
+		ranks[userID] = rankInfo{Rank: int(r.Rank), MMR: r.MMR}
 	}
 
 	return ranks

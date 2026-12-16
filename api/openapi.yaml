@@ -410,8 +410,9 @@ paths:
         across modes; retrying with another mode is not a new match.
         In Mode 3, write the outbox in that transaction, update Redis after
         commit and before responding; pending outbox ranks fall back to SQL.
-        Cross-team duplicate players and nonmembers are invalid. Conflicting
-        payloads for an existing key require Daniel's explicit policy review.
+        Cross-team duplicate players are 400; nonmembers are 404. Reusing a key
+        with a different payload is 409 and applies nothing (Daniel's policy).
+        The summary message is posted by the first listed winning player.
       parameters:
         - name: Idempotency-Key
           in: header
@@ -443,6 +444,12 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: The Idempotency-Key was already used for a different match payload; nothing was applied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '503':
           $ref: '#/components/responses/Unavailable'
         default:
@@ -958,7 +965,7 @@ components:
         winner:
           type: integer
           enum: [1, 2]
-          description: One-based index into teams; encoding is proposed for Daniel's review.
+          description: One-based index into teams (accepted by Daniel).
     MatchResult:
       type: object
       required: [id, server_id, created_at, players, summary_message]

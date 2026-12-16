@@ -12,6 +12,7 @@ import (
 	"github.com/aidantiu/DBMS-Larp/api/handler"
 	"github.com/aidantiu/DBMS-Larp/api/middleware"
 	"github.com/aidantiu/DBMS-Larp/api/snowflake"
+	"github.com/aidantiu/DBMS-Larp/api/store"
 )
 
 type config struct {
@@ -72,16 +73,27 @@ func main() {
 		explainer = pg
 	}
 
-	// Initialize database for messaging handlers
+	// Initialize database connections
+	var conns handler.Conns
+	if cfg.databaseURL != "" {
+		st, err := store.Open(context.Background(), cfg.databaseURL)
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer st.Close()
+		conns = st
+		log.Printf("database: connected")
+	} else {
+		log.Printf("database: running without database (mock mode)")
+	}
+
+	// Initialize messaging DB wrapper with query manifest
 	db, err := handler.NewDB(context.Background(), cfg.databaseURL, cfg.queryDir)
 	if err != nil {
 		log.Fatal(err)
 	}
 	if db != nil {
 		defer db.Close()
-		log.Printf("messaging: connected to database")
-	} else {
-		log.Printf("messaging: running without database (mock mode)")
 	}
 
 	// Application routes register here; they all require a demo identity.
@@ -89,6 +101,7 @@ func main() {
 	messaging := handler.NewMessaging(db, ids)
 	defer messaging.Close() // Stop batcher on shutdown
 	messaging.RegisterRoutes(app)
+	handler.NewLeaderboard(conns, ids).RegisterRoutes(app)
 	app.Handle("POST /explain", explain.NewHandler(registry, explainer))
 
 	// /health skips identity so probes need no X-User-Id.
