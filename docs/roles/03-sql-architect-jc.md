@@ -38,7 +38,7 @@ Own every table, index and query plan, so each ablation step changes exactly one
 
 ### Column types
 
-Implementation and consumer contracts are in the [SQL handoff](../../db/README.md). [ADR-0029](../adr/0029-sql-delivery-and-reproducible-ablation.md) records proposed corrections; Aidan and affected owners have not approved this implementation yet. Bootstrap starts at A0; the separate final initializer reaches A11. Reference metadata and the transactional retry ledger are shared; measured raw reads do not join normalized workload tables.
+Implementation and consumer contracts are in the [SQL handoff](../../db/README.md). [ADR-0029](../adr/0029-sql-delivery-and-reproducible-ablation.md) (Accepted) records the corrections; ingestion, seed and messaging owners still review their parts. Bootstrap starts at A0; the separate final initializer reaches A11. Reference metadata and the transactional retry ledger are shared; measured raw reads do not join normalized workload tables.
 
 - IDs: `BIGINT` Snowflakes. Names: `TEXT` with `CHECK (length(...) <= 64)`. MMR: `INTEGER`. Times: `TIMESTAMPTZ`.
 - `users`, `servers`, `matches` and `player_ratings` carry `is_synthetic BOOLEAN NOT NULL DEFAULT false`.
@@ -65,8 +65,8 @@ This is the final shape. Benchmark bootstrap is unpartitioned without `content_t
 
 | Index | Step added | Serves |
 | --- | --- | --- |
-| `messages_raw (channel_id, id)` | A2 (proposed ADR-0029) | ID-filtered channel page and later keyset history |
-| `player_stats_raw (server_id, mmr, user_id)` | A2 (proposed ADR-0029) | ID-filtered exact rank/tie-break |
+| `messages_raw (channel_id, id)` | A2 (ADR-0029) | ID-filtered channel page and later keyset history |
+| `player_stats_raw (server_id, mmr, user_id)` | A2 (ADR-0029) | ID-filtered exact rank/tie-break |
 | `messages_raw USING gin (content gin_trgm_ops)` | A5 | Substring search |
 | `messages` primary key `(channel_id, id)` | A6 | Channel page and keyset history |
 | `player_ratings (server_id, mmr, user_id)` | A6 | Rank window pass and range count |

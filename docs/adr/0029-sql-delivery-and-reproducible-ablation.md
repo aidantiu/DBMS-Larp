@@ -1,8 +1,8 @@
 ---
 owner: JC
-status: Proposed
+status: Accepted
 spec_version: 2
-last_updated: 2026-12-15
+last_updated: 2026-12-16
 id: ADR-0029
 title: "SQL interfaces and reproducible ablation state"
 date: 2026-12-15
@@ -19,7 +19,7 @@ spec_section: docs/00-high-level-spec.md#ablation-ladder
 
 ## Actual
 
-The local implementation is reviewable, not approved for merge or Host A deployment. ADR-0028 is reserved by Joshua's unmerged frontend PR; this record intentionally uses 0029. Required reviews: Aidan (architecture/harness), Ethan (paired seed), James Russel (messaging), Daniel (rank/ingestion), Xian (registry/EXPLAIN).
+Accepted by Aidan on 2026-12-16 after the review fixes in #45 (A11 lock at every step, snapshot disk accounting, EXPLAIN preflight). Full-seed timings stay pending #14 in the SQL handoff. Owner reviews still requested: Ethan (paired seed), James Russel (messaging), Daniel (rank/ingestion), Xian (registry/EXPLAIN). ADR-0028 is reserved by Joshua's unmerged frontend PR; this record intentionally uses 0029.
 
 ## Why it drifted
 
