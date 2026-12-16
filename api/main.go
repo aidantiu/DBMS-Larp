@@ -86,7 +86,9 @@ func main() {
 
 	// Application routes register here; they all require a demo identity.
 	app := http.NewServeMux()
-	handler.NewMessaging(db, ids).RegisterRoutes(app)
+	messaging := handler.NewMessaging(db, ids)
+	defer messaging.Close() // Stop batcher on shutdown
+	messaging.RegisterRoutes(app)
 	app.Handle("POST /explain", explain.NewHandler(registry, explainer))
 
 	// /health skips identity so probes need no X-User-Id.

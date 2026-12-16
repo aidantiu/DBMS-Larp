@@ -20,14 +20,29 @@ var offsetModes = map[string]bool{"A0": true, "A1": true, "A1b": true, "A2": tru
 
 // Messaging holds dependencies for messaging handlers.
 type Messaging struct {
-	db  *DB
-	ids *snowflake.Node
+	db      *DB
+	ids     *snowflake.Node
+	batcher *Batcher // micro-batch writer for A10+ (nil if DB is nil)
 }
 
 // NewMessaging creates a new Messaging handler with database and snowflake ID generator.
 // db may be nil for testing without a database.
+// If db is non-nil, starts a background batcher for A10+ micro-batch writes.
 func NewMessaging(db *DB, ids *snowflake.Node) *Messaging {
-	return &Messaging{db: db, ids: ids}
+	m := &Messaging{db: db, ids: ids}
+	if db != nil {
+		// Start batcher for A10+ using the 3NF schema (A11 step queries work for A10+)
+		m.batcher = NewBatcher(db, "A11")
+		m.batcher.Start()
+	}
+	return m
+}
+
+// Close stops the background batcher. Call when shutting down.
+func (m *Messaging) Close() {
+	if m.batcher != nil {
+		m.batcher.Stop()
+	}
 }
 
 // writeJSON writes a JSON response with the given status code.
@@ -521,9 +536,34 @@ func (m *Messaging) SendMessage(w http.ResponseWriter, r *http.Request) {
 	channelIDInt, _ := strconv.ParseInt(channelID, 10, 64)
 	userIDInt, _ := strconv.ParseInt(userID, 10, 64)
 
-	// Insert message using mode-appropriate query
+	// A10+ uses micro-batch writer for high-throughput writes
+	if UsesMicroBatch(step) && m.batcher != nil {
+		// Enqueue to batcher and wait for commit
+		done := make(chan error, 1)
+		m.batcher.Enqueue(&MessageBatch{
+			ChannelID: channelIDInt,
+			ID:        id,
+			AuthorID:  userIDInt,
+			Content:   req.Content,
+			CreatedAt: createdAt,
+			Done:      done,
+		})
+
+		// Wait for batch commit (commit-before-acknowledge)
+		if err := <-done; err != nil {
+			log.Printf("batcher commit error: %v", err)
+			writeError(w, http.StatusServiceUnavailable, "write failed")
+			return
+		}
+
+		// Message committed, build response
+		m.sendMessageResponse(w, r, step, id, channelIDInt, userIDInt, req.Content, createdAt)
+		return
+	}
+
+	// A0-A9: autocommit INSERT using mode-appropriate query
 	// A0-A5: message_insert__raw (into messages_raw table)
-	// A6+: message_insert__sql (into normalized messages table)
+	// A6-A9: message_insert__sql (into normalized messages table)
 	row, err := m.db.QueryRow(r.Context(), "message_insert", step, channelIDInt, id, userIDInt, req.Content, createdAt)
 	if err != nil {
 		log.Printf("message_insert query error: %v", err)
@@ -568,6 +608,43 @@ func (m *Messaging) SendMessage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if rank, ok := ranks[userIDInt]; ok {
+		resp.Author.Rank = rank.Rank
+		resp.Author.MMR = rank.MMR
+	}
+
+	writeJSON(w, http.StatusCreated, resp)
+}
+
+// sendMessageResponse builds and sends the response for a created message.
+// Used by both autocommit and micro-batch paths.
+func (m *Messaging) sendMessageResponse(w http.ResponseWriter, r *http.Request, step string, id, channelID, userID int64, content string, createdAt time.Time) {
+	// Get user info and rank
+	serverID, _ := m.getChannelServerID(r.Context(), step, channelID)
+	ranks := m.fetchPageRanks(r.Context(), step, serverID, []int64{userID})
+
+	// Fetch user name
+	userName := "User"
+	userRow, err := m.db.QueryRow(r.Context(), "current_user", step, userID)
+	if err == nil {
+		var uid int64
+		var uname string
+		if userRow.Scan(&uid, &uname) == nil {
+			userName = uname
+		}
+	}
+
+	resp := model.MessageResponse{
+		ID:        strconv.FormatInt(id, 10),
+		ChannelID: strconv.FormatInt(channelID, 10),
+		Content:   content,
+		CreatedAt: createdAt,
+		Author: model.Author{
+			ID:   strconv.FormatInt(userID, 10),
+			Name: userName,
+		},
+	}
+
+	if rank, ok := ranks[userID]; ok {
 		resp.Author.Rank = rank.Rank
 		resp.Author.MMR = rank.MMR
 	}
