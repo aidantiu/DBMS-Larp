@@ -3,7 +3,8 @@
 //
 //  1. claim the Idempotency-Key in the shared ledger; a repeated key replays
 //     the stored result, and a different payload under the same key is a conflict
-//  2. at A11, take the per-server rating lock before any rating row lock
+//  2. take the per-server rating lock before any rating row lock; it is a no-op
+//     until the database is physically at A11, whatever the request's step
 //  3. lock the ten rating rows in ascending user ID (no deadlocks)
 //  4. Elo through the shared api/elo package, then match, players and ratings
 //  5. post the #match-results summary, store the full response in the ledger
@@ -155,10 +156,9 @@ func Ingest(ctx context.Context, db Beginner, ids IDs, step, key string, req Req
 		return res, false, err
 	}
 
-	if step == "A11" {
-		if _, err := tx.Exec(ctx, qServerLock, p.server); err != nil {
-			return res, false, err
-		}
+	// Every step: an A6-A10 request against an A11 database still needs the lock.
+	if _, err := tx.Exec(ctx, qServerLock, p.server); err != nil {
+		return res, false, err
 	}
 
 	var channelID int64

@@ -947,6 +947,70 @@
           ]
         }
       ]
+    },
+    {
+      "name": "match_results_channel",
+      "parameters": [
+        {
+          "name": "server_id",
+          "type": "bigint"
+        }
+      ],
+      "columns": [
+        "id"
+      ],
+      "variants": [
+        {
+          "file": "match_results_channel__shared.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5",
+            "A6",
+            "A7",
+            "A8",
+            "A8b",
+            "A10",
+            "A11"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "user_name",
+      "parameters": [
+        {
+          "name": "user_id",
+          "type": "bigint"
+        }
+      ],
+      "columns": [
+        "name"
+      ],
+      "variants": [
+        {
+          "file": "user_name__shared.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5",
+            "A6",
+            "A7",
+            "A8",
+            "A8b",
+            "A10",
+            "A11"
+          ]
+        }
+      ]
     }
   ]
 }
