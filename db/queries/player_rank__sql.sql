@@ -1,0 +1,1 @@
+SELECT p.user_id, p.mmr, 1 + (SELECT count(*) FROM player_ratings r WHERE r.server_id = p.server_id AND (r.mmr, r.user_id) > (p.mmr, p.user_id)) AS rank FROM player_ratings p WHERE p.server_id = $1 AND p.user_id = $2;

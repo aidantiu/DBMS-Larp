@@ -1,0 +1,1 @@
+INSERT INTO matches_raw (id, server_id, server_name, idempotency_key, created_at, is_synthetic, source, source_game_id, raw) SELECT $1, s.id, s.name, $3, $4, $5, $6, $7, '{"players":[]}'::jsonb FROM servers s WHERE s.id = $2 RETURNING id;

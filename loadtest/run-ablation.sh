@@ -10,7 +10,7 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-STEPS=(A0 A1 A1b A2 A3 A4 A5 A6 A7 A8 A8b A10 A11 A12 A13)   # same order as run-step.sh; A9 skipped (ADR-0019)
+STEPS=(A0 A1 A1b A2 A3 A4 A5 A6 A7 A8 A8b A10 A11)   # Must scope; extend with reviewed SQL registry for A12/A13
 
 die() { echo "run-ablation: $*" >&2; exit 1; }
 log() { echo "$(date +%H:%M:%S) $*"; }

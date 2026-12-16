@@ -1,0 +1,1 @@
+INSERT INTO messages (channel_id, id, author_id, content, created_at) SELECT c.id, $2, $3, $4, $5 FROM channels c JOIN server_members sm ON sm.server_id = c.server_id AND sm.user_id = $3 WHERE c.id = $1 RETURNING id, channel_id, author_id, content, created_at;

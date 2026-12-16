@@ -2,7 +2,7 @@
 owner: JC
 status: Accepted
 spec_version: 2
-last_updated: 2026-12-14
+last_updated: 2026-12-15
 ---
 
 # 03 SQL architecture: JC
@@ -38,6 +38,8 @@ Own every table, index and query plan, so each ablation step changes exactly one
 
 ### Column types
 
+Implementation and consumer contracts are in the [SQL handoff](../../db/README.md). [ADR-0029](../adr/0029-sql-delivery-and-reproducible-ablation.md) (Accepted) records the corrections; ingestion, seed and messaging owners still review their parts. Bootstrap starts at A0; the separate final initializer reaches A11. Reference metadata and the transactional retry ledger are shared; measured raw reads do not join normalized workload tables.
+
 - IDs: `BIGINT` Snowflakes. Names: `TEXT` with `CHECK (length(...) <= 64)`. MMR: `INTEGER`. Times: `TIMESTAMPTZ`.
 - `users`, `servers`, `matches` and `player_ratings` carry `is_synthetic BOOLEAN NOT NULL DEFAULT false`.
 - `matches` also carries `source` (`oracles_elixir`, `synthetic`) and `source_game_id` (unique when present).
@@ -57,23 +59,39 @@ CREATE TABLE messages (
 -- 16 partitions: messages_p00 ... messages_p15
 ```
 
-The `simple` text configuration keeps champion and team names unstemmed.
+This is the final shape. Benchmark bootstrap is unpartitioned without `content_tsv`; A7 adds the generated column and A8 creates these partitions. The `simple` text configuration keeps champion and team names unstemmed. A8b subsequently adds constrained `server_id`; its trigger derives it for COPY rows that omit it.
 
 ### Indexes by mode
 
 | Index | Step added | Serves |
 | --- | --- | --- |
-| `messages_raw (channel_name, created_at)` | A2 | Channel page on denormalized tables |
-| `player_stats_raw (server_name, mmr)` | A2 | Rank on denormalized tables |
+| `messages_raw (channel_id, id)` | A2 (ADR-0029) | ID-filtered channel page and later keyset history |
+| `player_stats_raw (server_id, mmr, user_id)` | A2 (ADR-0029) | ID-filtered exact rank/tie-break |
 | `messages_raw USING gin (content gin_trgm_ops)` | A5 | Substring search |
 | `messages` primary key `(channel_id, id)` | A6 | Channel page and keyset history |
 | `player_ratings (server_id, mmr, user_id)` | A6 | Rank window pass and range count |
+| `messages USING gin (content gin_trgm_ops)` | A6, replaced at A7 | Preserve indexed substring semantics during normalization |
 | `messages USING gin (content_tsv)` | A7 | Full-text search |
 | `messages (server_id, id)` after denormalizing | A8b | Guild search |
 
 ### Rank buckets
 
-`rating_buckets(server_id, bucket, players)`, with `bucket = mmr / 25`. An `AFTER INSERT OR UPDATE OF mmr OR DELETE` trigger on `player_ratings` moves the player between buckets. Using a trigger means no code path can skip the update. The trigger is created only by `A11.sql`.
+`rating_buckets(server_id, bucket, players)`, with PostgreSQL integer `bucket = mmr / 25`. A11 backfills counts and creates INSERT/UPDATE/DELETE triggers. Exact rank sums higher buckets and counts the lexicographically greater `(mmr,user_id)` tuples in the current bucket using bounded index predicates. Negative ratings and integer extremes remain exact.
+
+At A11 every writer acquires `lock_rating_server(server_id)` before locking player rows in ascending ID order. A guard trigger rejects missing server locks and rating-key changes; the AFTER trigger updates bucket counts in the same transaction. This server-level serialization is part of A11's measured write cost, not a claim that bucket writes scale without contention.
+
+### Query and rollback contracts
+
+The [query manifest](../../db/queries/manifest.json) maps stable logical names to parameter types, result columns and applicable SQL variants. Xian resolves the same registry for the EXPLAIN allowlist; James/Daniel bind values through their driver. The harness uses reviewed `.args` samples and trusted fixture preparation, with every plan rolled back and every failure fatal.
+
+Only A1b/A2/A5/A6/A7/A8/A8b/A11 have SQL migrations. Ordinary down files reverse objects while preserving data. A1b has no SQL inverse: its down file rejects direct use, and Aidan restores the whole-cluster baseline snapshot. A0/A1 never vacuum raw tables. Every migration transition is marked dirty before SQL and advanced only on success.
+
+### Delivery status
+
+- Implemented locally: schema entrypoints, staged migration pairs, 21 logical queries, query registry, deterministic fixture, exact buckets, SQL integration suite and harness corrections/tests.
+- Local validation and fixture plans are in [results/local-jc](../../results/local-jc/README.md); these are not full-seed or benchmark evidence.
+- Pending handoffs: Ethan's approved full seed and representative arguments; Aidan's design/harness review and cold-restore acceptance; James/Daniel/Xian's SQL-consumer reviews and API integration.
+- Keep issues #13/#20 and the daily acceptance checkboxes open until their required seed, review and measured evidence exist.
 
 ### Maintenance settings
 

@@ -1,0 +1,1 @@
+SELECT m.id, m.channel_id, c.server_id, m.author_id, u.name AS author_name, m.content, m.created_at FROM messages m JOIN channels c ON c.id = m.channel_id JOIN users u ON u.id = m.author_id WHERE c.server_id = $1 AND m.content_tsv @@ plainto_tsquery('simple', $2) ORDER BY m.id DESC LIMIT $3;

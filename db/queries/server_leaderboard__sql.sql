@@ -1,0 +1,1 @@
+SELECT p.user_id, u.name, p.mmr, row_number() OVER (ORDER BY p.mmr DESC, p.user_id DESC) AS rank FROM player_ratings p JOIN users u ON u.id = p.user_id WHERE p.server_id = $1 ORDER BY p.mmr DESC, p.user_id DESC LIMIT $2;
