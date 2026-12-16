@@ -65,10 +65,6 @@ The runner and the older security role file disagree on signing and replay prote
 - Keep upstream HMAC signing and nonce replay protection server-side. The gateway does not enter k6's direct benchmark path; label its streamed p95 as client-side and preserve the Go API's own timing headers.
 - These are proposed interfaces for Aidan/Xian and endpoint-owner review, not completed application code or approved mocks. Acceptance cases and the clean runner-protocol cutover are in ADR-0027.
 
-### Frontend-only branch exception
-
-Joshua authorizes frontend-only development against the draft contracts on a feature branch ([proposed ADR-0028](../adr/0028-frontend-draft-branch-exception.md)). Mocks must be explicitly enabled and visibly synthetic. This exception does not authorize merging, deployment, the unapproved operator gateway/security protocol, or fabricated owner approvals. The required confirmations in [#40](https://github.com/aidantiu/DBMS-Larp/issues/40), [#41](https://github.com/aidantiu/DBMS-Larp/issues/41) and [#42](https://github.com/aidantiu/DBMS-Larp/issues/42) remain pending.
-
 ## Project management
 
 - Daily cadence until 19 December: a 15-minute standup at 09:00, and an end-of-day check against the exit checks in [Day-by-day plan](../00-high-level-spec.md#day-by-day-plan).
