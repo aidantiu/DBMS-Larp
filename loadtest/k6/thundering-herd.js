@@ -1,7 +1,7 @@
 // Hot Channel Thundering Herd preset: 1,500 RPS of one channel's latest page.
 // Mode 3 target p95 < 100 ms (server side); Modes 1 and 2 are reported, not gated.
 //
-//   loadtest/run-step.sh mode3 --preset hot-channel --ladder 1500 --duration 5m
+//   loadtest/run-step.sh mode3 --preset thundering-herd --ladder 1500 --duration 5m
 import { base, data, step, scenarios, thresholds, pick, ok, http_get } from './lib/common.js';
 
 const server = data.servers[0];
