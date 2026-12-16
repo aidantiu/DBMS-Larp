@@ -60,7 +60,7 @@ Build the shared Go platform every endpoint runs on, and make sure nothing that'
 
 Header `X-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of t + "." + body>`. The runner rejects signatures older than 5 minutes and remembers seen signatures for 10 minutes to block replays.
 
-> Proposed drift: [ADR-0026](../adr/0026-runner-signing-contract.md) records that the existing runner instead uses `X-Timestamp` plus `X-Signature: sha256=...`, signs the method and path as well as the body, and does not retain signatures to prevent replay. [ADR-0027](../adr/0027-frontend-operator-gateway.md) proposes a loopback operator gateway, same-origin session/CSRF checks and a nonce-bound upstream signing cutover so legitimate same-second requests remain possible without accepting replays. Xian's security review and Aidan's architecture approval remain pending; neither OpenAPI draft constitutes sign-off.
+> Implemented in PR #46: the runner follows [ADR-0026](../adr/0026-runner-signing-contract.md) and the signing cutover in [ADR-0027](../adr/0027-frontend-operator-gateway.md) rather than the header above. It uses `X-Timestamp`, a per-request `X-Nonce` and `X-Signature: sha256=...` over timestamp, nonce, method, path and body; accepts ±300 s; reserves each nonce atomically (reuse returns 401) and keeps it until 10 minutes after acceptance and its timestamp's window has ended; returns 503 instead of evicting a valid entry from a full cache; and rejects the old two-header format and bodies over 1 MiB. Xian's security review (#42) and Aidan's architecture approval remain pending; neither OpenAPI draft nor this implementation constitutes sign-off.
 
 ### Secrets
 

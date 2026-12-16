@@ -19,27 +19,27 @@ spec_section: docs/roles/07-platform-security-xian.md#webhook-signing
 
 ## Actual
 
-The existing [runner](../../loadtest/runner/README.md) uses separate `X-Timestamp` and `X-Signature: sha256=<hex>` headers. It signs `timestamp + "\n" + METHOD + "\n" + path + "\n" + body`, with the query string excluded and an empty body for GET. Requests may be at most 300 seconds ahead of or behind the runner clock.
+Before PR #46 the [runner](../../loadtest/runner/README.md) used separate `X-Timestamp` and `X-Signature: sha256=<hex>` headers, signed `timestamp + "\n" + METHOD + "\n" + path + "\n" + body`, and did not remember used signatures. A timestamp window alone did not meet the planned replay guarantee.
 
-The implementation checks the timestamp and HMAC but does not remember used signatures. It also does not provide CORS/preflight handling. Native browser `EventSource` cannot attach the signing headers. A timestamp window alone does not meet the planned replay guarantee, and documenting the current code is not a security sign-off.
+PR #46 implements the [ADR-0027](0027-frontend-operator-gateway.md#proposed-upstream-signing-cutover) cutover: `X-Timestamp`, a per-request `X-Nonce` (32 lowercase hex characters) and `X-Signature: sha256=<hex>` over `timestamp + "\n" + nonce + "\n" + METHOD + "\n" + path + "\n" + body`, with the query string excluded and an empty body for GET. The ±300 second window is inclusive. The runner reserves each nonce atomically before the handler runs, rejects reuse with 401, retains it until 10 minutes after acceptance and its timestamp is outside the window, and returns 503 rather than evict a valid entry when the cache bound is reached. Bodies over 1 MiB are rejected with 413. The old two-header format is rejected. The runner still provides no CORS/preflight handling, and native browser `EventSource` cannot attach the signing headers.
 
 ## Why it drifted
 
-The OpenAPI draft must describe the runner that already exists so callers do not implement the incompatible older header format. Before building the admin client, Xian and Aidan must approve both the wire protocol and the browser-to-runner trust boundary.
+The OpenAPI draft must describe the runner as implemented so callers do not use the incompatible older header format. Before building the admin client, Xian and Aidan must approve both the wire protocol and the browser-to-runner trust boundary.
 
 ## Decision
 
-**Proposed, not approved or implemented by this change:**
+**Implemented in PR #46; Xian's security review (#42) and Aidan's approval of the wire protocol and browser trust boundary are still pending. Nothing here is a sign-off.**
 
-- Use the existing method-and-path-bound HMAC request as the starting point for review. [Proposed ADR-0027](0027-frontend-operator-gateway.md) refines it with a per-request nonce and a clean caller/verifier cutover; neither proposal is approved.
-- Restore the planned replay protection before accepting the runner as conforming to the security design. Retention must cover the full permitted timestamp window; Xian owns the implementation and review.
+- The method-and-path-bound HMAC request now carries the per-request nonce and replay protection specified by [ADR-0027](0027-frontend-operator-gateway.md), applied as a clean verifier/caller cutover (runner, `loadtest/run-step.sh`, README, OpenAPI).
+- Retention covers the full permitted timestamp window; Xian owns the security review.
 - Keep `K6_RUNNER_HMAC_KEY` in the operator's server-side environment. Never ship it in a frontend bundle, `VITE_*` variable, URL or browser storage.
 - Have Xian and Aidan approve a same-origin server-side signing/streaming bridge and its access controls before adding that interface. No bridge route is added or silently assumed by the OpenAPI draft.
 - Keep runner p95 labelled as client-side latency; use server-side metrics for the benchmark gate.
 
 ## Consequences
 
-The runner section of `api/openapi.yaml` documents existing behavior, while application response details remain a draft for endpoint-owner review. The admin implementation and generated mocks remain gated on contract, architecture and signing-boundary approval. No approval or replay guarantee is claimed here.
+The runner section of `api/openapi.yaml` documents the implemented behavior, while application response details remain a draft for endpoint-owner review. The admin implementation and generated mocks remain gated on contract, architecture and signing-boundary approval. The replay guarantee is implemented and tested but not yet security-reviewed.
 
 ## Evidence
 

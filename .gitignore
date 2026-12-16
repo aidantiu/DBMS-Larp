@@ -6,6 +6,8 @@
 *.tfvars
 !*.tfvars.example
 crash.log
+run_logs.zip
+run_logs/
 
 # Local env files
 .env

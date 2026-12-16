@@ -102,10 +102,11 @@ plan_migrations() {
 
 # --- request signing (contract in loadtest/runner/README.md) ---
 sign_and_call() { # method path [body]
-  local method=$1 path=$2 body=${3:-} ts sig
+  local method=$1 path=$2 body=${3:-} ts nonce sig
   ts=$(date +%s)
-  sig=$(printf '%s\n%s\n%s\n%s' "$ts" "$method" "$path" "$body" | openssl dgst -sha256 -hmac "$K6_RUNNER_HMAC_KEY" -r | cut -d' ' -f1)
-  curl -fsS -X "$method" "$RUNNER_URL$path" -H "X-Timestamp: $ts" -H "X-Signature: sha256=$sig" \
+  nonce=$(openssl rand -hex 16) # 32 lowercase hex chars, fresh per request
+  sig=$(printf '%s\n%s\n%s\n%s\n%s' "$ts" "$nonce" "$method" "$path" "$body" | openssl dgst -sha256 -hmac "$K6_RUNNER_HMAC_KEY" -r | cut -d' ' -f1)
+  curl -fsS -X "$method" "$RUNNER_URL$path" -H "X-Timestamp: $ts" -H "X-Nonce: $nonce" -H "X-Signature: sha256=$sig" \
     ${body:+-H 'Content-Type: application/json' --data-binary "$body"}
 }
 
