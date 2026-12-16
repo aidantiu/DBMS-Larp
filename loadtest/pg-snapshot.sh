@@ -26,9 +26,23 @@ IMAGE=$(docker inspect -f '{{.Image}}' "$PG_CONTAINER")
 CONFIG=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/etc/postgresql/postgresql.conf"}}{{.Source}}{{end}}{{end}}' "$PG_CONTAINER")
 [[ -f $CONFIG ]] || { echo 'expected mounted PostgreSQL configuration is missing' >&2; exit 1; }
 CONFIG_HASH=$(sha256sum "$CONFIG" | awk '{print $1}')
-NEEDED=$(du -sk "$DATA" | awk '{print $1}')
+STAGE="$DATA.restore"
+PREVIOUS="$DATA.previous"
+# Both are fixed siblings of the verified /data/pgdata mount.
+[[ $(realpath -m "$STAGE") == /data/pgdata.restore && $(realpath -m "$PREVIOUS") == /data/pgdata.previous && ! -L $STAGE && ! -L $PREVIOUS ]] || exit 1
+# Leftovers of an interrupted restore. The live cluster is $DATA, so neither copy is needed.
+if [[ -e $STAGE ]]; then echo 'removing stale /data/pgdata.restore' >&2; rm -rf -- "$STAGE"; fi
+if [[ -e $PREVIOUS ]]; then echo 'removing stale /data/pgdata.previous' >&2; rm -rf -- "$PREVIOUS"; fi
+# Free space must cover every copy this snapshot will add, plus 10% for growth during the ladder.
+#   capture: the new archive (cluster-sized) and, later, its extraction for each restore.
+#   restore: the extraction; the old cluster stays until the new one is verified.
+if [[ $ACTION == capture ]]; then
+  NEEDED=$(( 2 * $(du -sk "$DATA" | awk '{print $1}') ))
+else
+  NEEDED=$(( $(stat -c %s "$SNAP/cluster.tar" 2>/dev/null || echo 0) / 1024 ))
+fi
 AVAILABLE=$(df -Pk /data | awk 'NR==2 {print $4}')
-(( AVAILABLE > NEEDED + NEEDED / 10 )) || { echo 'not enough free space for another whole-cluster copy' >&2; exit 1; }
+(( AVAILABLE > NEEDED + NEEDED / 10 )) || { echo "not enough free space on /data: need $(( (NEEDED + NEEDED / 10) / 1048576 )) GiB, have $(( AVAILABLE / 1048576 )) GiB" >&2; exit 1; }
 psql_container() { docker exec -i "$PG_CONTAINER" sh -c 'exec psql -X -q -tA -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'; }
 if [[ $ACTION == capture ]]; then
   [[ ! -e $SNAP ]] || { echo 'snapshot already exists; refusing overwrite' >&2; exit 1; }
@@ -42,10 +56,10 @@ fi
 API_CONTAINER=${PG_CONTAINER%-postgres-1}-go-api-1
 API_RUNNING=$(docker inspect -f '{{.State.Running}}' "$API_CONTAINER" 2>/dev/null || true)
 STOPPED=0
-STAGE="$DATA.restore"
-PREVIOUS="$DATA.previous"
 cleanup() {
   local status=$?
+  # A partial extraction is never valid on its own; drop it so it neither blocks nor fills the disk.
+  rm -rf -- "$STAGE"
   if (( STOPPED )); then
     # On failure before the stage was installed, put the previous cluster back.
     if [[ ! -d $DATA && -d $PREVIOUS ]]; then mv -- "$PREVIOUS" "$DATA"; fi
@@ -70,13 +84,10 @@ if [[ $ACTION == capture ]]; then
   printf '%s\n' "$STEP" > "$SNAP/step"
   cp "$DATA/PG_VERSION" "$SNAP/PG_VERSION"
 else
-  [[ $(cat "$DATA/PG_VERSION") == "$(cat "$SNAP/PG_VERSION")" && ! -e $STAGE && ! -L $PREVIOUS ]] || exit 1
+  [[ $(cat "$DATA/PG_VERSION") == "$(cat "$SNAP/PG_VERSION")" ]] || exit 1
   mkdir "$STAGE"
   tar -C "$STAGE" -xpf "$SNAP/cluster.tar"
   [[ -f $STAGE/PG_VERSION ]] || exit 1
-  # Both paths are fixed siblings of the verified /data/pgdata mount.
-  [[ $(realpath -m "$PREVIOUS") == /data/pgdata.previous ]] || exit 1
-  rm -rf -- "$PREVIOUS"
   mv -- "$DATA" "$PREVIOUS"
   mv -- "$STAGE" "$DATA"
 fi
@@ -90,6 +101,9 @@ docker exec "$PG_CONTAINER" pg_isready -q
 STOPPED=0
 if [[ $ACTION == restore ]]; then
   ACTUAL=$(printf 'SELECT step FROM ablation_state WHERE NOT dirty;\n' | psql_container)
-  [[ $ACTUAL == "$(cat "$SNAP/step")" ]] || { echo 'restored state mismatch' >&2; exit 1; }
+  # On mismatch the previous cluster stays for inspection; the next operation removes it.
+  [[ $ACTUAL == "$(cat "$SNAP/step")" ]] || { echo 'restored state mismatch; previous cluster kept at /data/pgdata.previous' >&2; exit 1; }
+  # The restored cluster is running and verified; the old copy is no longer a fallback.
+  rm -rf -- "$PREVIOUS"
 fi
 echo "$ACTION $NAME complete" >&2

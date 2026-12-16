@@ -270,7 +270,7 @@ command -v jq >/dev/null || die "jq is required"
 (( DRY_RUN )) || [[ -n ${K6_RUNNER_HMAC_KEY:-} ]] || die "K6_RUNNER_HMAC_KEY is not set"
 
 CUR=$(current_step | tail -n1)
-CUR_IDX=$(index_of "$CUR") || die "ablation_state holds unknown step $CUR"
+index_of "$CUR" >/dev/null || die "ablation_state holds unknown step $CUR"
 PLAN=()
 # Every measured invocation starts from the immutable A0 snapshot.
 while IFS= read -r line; do PLAN+=("$line"); done < <(plan_migrations 0)
@@ -293,6 +293,11 @@ prepare_target
 PREPARED="prepared-$STEP-$$"
 trap 'snapshot_cluster discard "$PREPARED" || true' EXIT
 snapshot_cluster capture "$PREPARED"
+# Fail on a bad query or .args file now, not after the first ladder. Each repeat restores the
+# prepared snapshot first, so these rolled-back plans leave nothing in the measured state.
+log "EXPLAIN preflight"
+save_explains preflight
+rm -rf -- "$OUT/explain/preflight"
 
 FIRST=${LADDER%%,*}
 WARM=$(( FIRST / 4 > 0 ? FIRST / 4 : 1 ))

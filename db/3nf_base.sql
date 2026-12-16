@@ -31,4 +31,7 @@ CREATE TABLE player_ratings (
     PRIMARY KEY (server_id, user_id),
     FOREIGN KEY (server_id, user_id) REFERENCES server_members(server_id, user_id)
 );
+-- Callers run rating_server_lock at every step, whatever the request mode. Until A11 it is a
+-- no-op; A11 replaces it with the per-server lock its bucket guard requires (A11.down restores this).
+CREATE FUNCTION lock_rating_server(s BIGINT) RETURNS void LANGUAGE sql AS $$ SELECT $$;
 COMMIT;

@@ -5,7 +5,15 @@ CREATE TABLE rating_buckets (
     players BIGINT NOT NULL CHECK (players >= 0), PRIMARY KEY (server_id, bucket)
 );
 INSERT INTO rating_buckets SELECT server_id, mmr / 25, count(*) FROM player_ratings GROUP BY server_id, mmr / 25;
-CREATE FUNCTION lock_rating_server(s BIGINT) RETURNS void LANGUAGE sql AS $$ SELECT pg_advisory_xact_lock(s) $$;
+-- Takes the server's advisory lock and records it in a transaction-local setting, so the guard
+-- below checks a string instead of scanning pg_locks on every row write.
+CREATE OR REPLACE FUNCTION lock_rating_server(s BIGINT) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+    PERFORM pg_advisory_xact_lock(s);
+    PERFORM set_config('dbms.rating_locks',
+        coalesce(nullif(current_setting('dbms.rating_locks', true), ''), ',') || s || ',', true);
+END;
+$$;
 CREATE FUNCTION guard_rating_write() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE s BIGINT;
 BEGIN
@@ -13,9 +21,7 @@ BEGIN
         RAISE EXCEPTION 'rating identity is immutable; delete and insert under the server lock';
     END IF;
     s := CASE WHEN TG_OP = 'DELETE' THEN OLD.server_id ELSE NEW.server_id END;
-    IF NOT EXISTS (SELECT FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND granted
-        AND mode = 'ExclusiveLock' AND objsubid = 1
-        AND classid::bigint = (s >> 32) AND objid::bigint = (s & 4294967295)) THEN
+    IF position(',' || s || ',' IN coalesce(current_setting('dbms.rating_locks', true), '')) = 0 THEN
         RAISE EXCEPTION 'call lock_rating_server(%) before locking or changing ratings', s USING ERRCODE = '55000';
     END IF;
     IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;

@@ -7,7 +7,7 @@ last_updated: 2026-12-15
 
 # Local plan analysis for the report handoff
 
-Source: `explain.json` in this directory. This is a 25,200-message development fixture on native PostgreSQL 17.11, not a full-seed benchmark or a result under the pinned container limits. The schema/lock protocol still requires [ADR-0029](../../docs/adr/0029-sql-delivery-and-reproducible-ablation.md) review.
+Source: `explain.json`, generated locally by the SQL suite (not committed; see the README in this directory). This is a 25,200-message development fixture on native PostgreSQL 17.11, not a full-seed benchmark or a result under the pinned container limits. The schema/lock protocol still requires [ADR-0029](../../docs/adr/0029-sql-delivery-and-reproducible-ablation.md) review.
 
 ## Findings supported by the saved plans
 

@@ -83,14 +83,14 @@ Joshua's draft `channel_page`, `player_rank`, `server_leaderboard` suggestions m
 Use READ COMMITTED and one transaction for every statement below:
 
 1. `match_claim(key, request_json)`. If it returns no row, perform a subsequent `match_replay(key)` read, compare original request JSON and return the stored result. Do not combine the claim and replay into one statement snapshot. Proposed changed-request behavior is 409, pending Daniel's approval; never apply Elo again for that key.
-2. Validate ten distinct members/two teams and the summary channel. At A11 call `rating_server_lock(server_id)` before any rating-row locks. Only one server may be changed per match transaction.
+2. Validate ten distinct members/two teams and the summary channel. Call `rating_server_lock(server_id)` before any rating-row locks, at every step and in every request mode. Only one server may be changed per match transaction.
 3. `rating_lock` returns players in ascending user ID. Verify all ten exist, compute Elo through Daniel's shared function, call `match_insert`, `match_player_insert` and `rating_update` for the active representation.
 4. Insert the summary with `message_insert`; save the complete original API response via `match_complete`; commit before acknowledging. A deferred constraint rejects a claimed key without a result.
 5. On any error roll back all effects. A10 micro-batching applies to standalone chat writes; the match summary stays inside the match transaction.
 
 The ledger is shared across modes, while workload writes affect the selected representation. Benchmark resets restore both seed representations; this package does not introduce dual writes or claim that later writes automatically synchronize the two demo datasets. Cache invalidation, error mapping and HTTP wiring remain the endpoint owners' implementation.
 
-At A11, rating inserts/deletes/updates require the server lock, even from maintenance code. Before that step no bucket lock function exists. For a full seed into final A11, acquire server locks in ascending server order within each transaction. Bucket triggers reject key changes; replace a membership's rating via delete/insert under its lock. Zero-count buckets may remain; recount comparisons treat missing groups as zero.
+At A11, rating inserts/deletes/updates require the server lock, even from maintenance code. `lock_rating_server` exists from A0 as a no-op and becomes the per-server advisory lock at A11, so the call depends on the physical schema, not the request's `X-DB-Mode`: an A6–A10 request against an A11 database still takes the lock its bucket guard needs. The lock is recorded in the transaction-local setting `dbms.rating_locks`, so the guard does not scan `pg_locks` per row. For a full seed into final A11, acquire server locks in ascending server order within each transaction. Bucket triggers reject key changes; replace a membership's rating via delete/insert under its lock. Zero-count buckets may remain; recount comparisons treat missing groups as zero.
 
 ## Migration and benchmark handoff for Aidan
 
@@ -105,9 +105,22 @@ loadtest/run-step.sh A0 --preset smoke --ladder 10,20 --duration 30s
 loadtest/run-ablation.sh --to A11
 ```
 
-The host helper requires Aidan's noninteractive sudo access to preserve PostgreSQL file ownership. It accepts only `/data/pgdata`, uses owner-only `/data/dbms-snapshots`, checks image/checksum/free space, stops the app and PostgreSQL, and preserves `/data/pgdata.previous` on restore. It never stops or rebuilds the VM. Snapshot archives contain database data and remain on Host A. A failed capture is incomplete and must be inspected before retrying. A failed migration leaves dirty state; restore the baseline rather than advancing its marker. A1b reversal is a whole-cluster restore, not direct execution of its rejecting down file.
+The host helper requires Aidan's noninteractive sudo access to preserve PostgreSQL file ownership. It accepts only `/data/pgdata`, uses owner-only `/data/dbms-snapshots`, checks image/checksum/free space, stops the app and PostgreSQL, and keeps `/data/pgdata.previous` only until the restored cluster passes `pg_isready` and the state check. The free-space check counts every copy an operation adds: a capture needs twice the cluster (archive plus a later extraction), a restore needs the archive's size. Leftover staging or previous copies from an interrupted restore are removed by the next operation. Peak usage during a run is the live cluster, the baseline archive, one prepared archive and one extraction: about 4× the cluster size. It never stops or rebuilds the VM. Snapshot archives contain database data and remain on Host A. A failed capture is incomplete and must be inspected before retrying. A failed migration leaves dirty state; restore the baseline rather than advancing its marker. A1b reversal is a whole-cluster restore, not direct execution of its rejecting down file.
 
-Every measured invocation restores A0, migrates forward and prepares a cold target snapshot. Every repeat restores that snapshot and performs its own warm-up. A0/A1 only ANALYZE raw data; later steps vacuum/analyze. Container stop/start clears shared buffers; it does not claim to clear the host OS page cache. EXPLAIN JSON/metadata lives under `results/<label>/explain/<run-id>/`. Plan failures stop evidence collection; invalid generator runs retain exit code 2. Missing Prometheus credentials are explicitly reported as skipped, not a measured server-side gate.
+Every measured invocation restores A0, migrates forward and prepares a cold target snapshot. It then runs every applicable EXPLAIN once as a preflight, so a broken query or `.args` file fails before the ladder. Every repeat restores that snapshot and performs its own warm-up. A0/A1 only ANALYZE raw data; later steps vacuum/analyze. Container stop/start clears shared buffers; it does not claim to clear the host OS page cache. EXPLAIN JSON/metadata lives under `results/<label>/explain/<run-id>/`. Plan failures stop evidence collection; invalid generator runs retain exit code 2. Missing Prometheus credentials are explicitly reported as skipped, not a measured server-side gate.
+
+### Full-seed timing (pending #14)
+
+Each step replays all earlier migrations from A0, so A6 (GIN trigram), A7 (full-text) and A8 (16-partition rebuild) repeat for every later step. Once Ethan's full seed is loaded on Host A, record here:
+
+| Measurement | Time |
+| --- | --- |
+| One baseline restore (stop, extract, checksum, start) | pending |
+| A6 migration on the full seed | pending |
+| A8 migration on the full seed | pending |
+| Full `run-ablation.sh --to A11` estimate | pending |
+
+If the estimate does not fit one night, Aidan switches `run-ablation.sh` to chain forward: each step starts from the previous step's prepared snapshot and applies one migration.
 
 For the later live Mode 1/2 comparison, Aidan restores the paired A0 snapshot and applies only normalized migrations A6, A7, A8, A8b and A11, using the same dirty-before/clean-after state protocol. Skip A1b/A2/A5 in this separate demo preparation so raw tables retain their original bloat, disabled autovacuum and no indexes. A cumulative benchmark A11 database has cleaned/indexed raw tables and must not be presented as the live A0 baseline. The benchmark harness always restores its own A0 snapshot before measuring, so demo preparation is not a benchmark run. Historical step inspection still requires Aidan to prepare the corresponding physical step; selecting a query variant in the browser does not recreate historical index or cache state.
 

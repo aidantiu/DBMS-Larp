@@ -77,6 +77,10 @@ try {
     assert.equal(run("SELECT count(*) FROM pg_class WHERE relname LIKE '%_raw' AND reloptions @> ARRAY['autovacuum_enabled=false'];"),'3');
   });
   const originalChecksum = checksum();
+  check('rating_server_lock is a no-op before A11', () => {
+    assert.equal(run(`BEGIN; SELECT lock_rating_server(${server});
+      SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND pid=pg_backend_pid(); ROLLBACK;`),'0');
+  });
   for (const step of manifest.steps) {
     if (['A1b','A2','A5','A6','A7','A8','A8b','A11'].includes(step)) {
       apply(step);
@@ -129,6 +133,35 @@ try {
   });
   check('A7 full-text semantics intentionally differ from substring', () => {
     assert.notEqual(query('server_search','A5',`${server},'baron',25`),query('server_search','A11',`${server},'baron',25`));
+  });
+  check('substring search treats % _ and \\ as literal text', () => {
+    run(`INSERT INTO messages_raw(channel_id,id,server_id,author_id,channel_name,server_name,author_name,content,created_at)
+      SELECT channel_id,1889000000000000901,server_id,author_id,channel_name,server_name,author_name,'odds 50% a_b c\\d',now()
+      FROM messages_raw WHERE server_id=${server} LIMIT 1;`);
+    try {
+      // Unescaped, 'a%b' and 'odds_50' would match as wildcards.
+      for (const [needle,hits] of [["'50% a'",1],["'a_b'",1],["'c\\d'",1],["'a%b'",0],["'odds_50'",0]]) {
+        const rows = query('server_search','A0',`${server},${needle},25`);
+        assert.equal(rows ? rows.split('\n').length : 0, hits, `raw search for ${needle}`);
+      }
+    } finally {
+      run(`DELETE FROM messages_raw WHERE id=1889000000000000901;`);
+    }
+  });
+  check('A11 database accepts every request mode once the server lock is taken', () => {
+    const lockSql = readFileSync(resolve(queryDir,'rating_server_lock__shared.sql'),'utf8');
+    for (const step of ['A6','A10','A11']) {
+      for (const name of ['rating_lock','rating_update']) {
+        const q = queriesAt(step).find(q=>q.name===name);
+        const sql = readFileSync(resolve(queryDir,q.file),'utf8');
+        const types = q.parameters.map(p=>p.type).join(',');
+        const values = name==='rating_lock' ? `${server},ARRAY[${user}]::bigint[]` : `${server},${user},1600`;
+        const statement = `PREPARE q(${types}) AS ${sql}\nEXECUTE q(${values});`;
+        assert.match(run(`BEGIN; PREPARE l(bigint) AS ${lockSql}\nEXECUTE l(${server}); ${statement} ROLLBACK;`),new RegExp(`^${user}\\|`,'m'),`${step}/${name} with lock`);
+        // The guard fires on writes; a bare FOR UPDATE takes no trigger.
+        if (name==='rating_update') assert.throws(() => run(`BEGIN; ${statement} ROLLBACK;`),/lock_rating_server/,`${step}/${name} without lock`);
+      }
+    }
   });
   check('A8b server integrity and A11 lock guard', () => {
     const updateQuery=queriesAt('A11').find(q=>q.name==='rating_update');
