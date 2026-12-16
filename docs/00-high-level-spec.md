@@ -422,6 +422,8 @@ The remainder is generated: community players and matches drawn from the real di
 
 ## Ablation ladder
 
+> Drift: [ADR-0029](adr/0029-sql-delivery-and-reproducible-ablation.md) (staged schema, query registry, ID-based raw indexes, bucket locking and whole-cluster baseline resets; local fixture evidence is not a measured gate)
+
 Each step adds exactly one change to the step before it, and each step runs the same load ladder. Steps A0 to A5 keep the denormalized tables. A6 onward use the 3NF schema.
 
 | Step | Change added | What it isolates | Hypothesis |

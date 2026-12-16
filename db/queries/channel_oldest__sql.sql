@@ -1,0 +1,1 @@
+SELECT m.id, m.channel_id, c.server_id, m.author_id, u.name AS author_name, m.content, m.created_at FROM messages m JOIN channels c ON c.id = m.channel_id JOIN users u ON u.id = m.author_id WHERE m.channel_id = $1 ORDER BY m.id ASC LIMIT ($2::integer + 1);
