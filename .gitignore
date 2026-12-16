@@ -20,3 +20,4 @@ loadtest/runner/*
 
 # Seed data (development only)
 seed_*.sql
+progress_report.md
