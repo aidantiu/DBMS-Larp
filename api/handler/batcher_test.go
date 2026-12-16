@@ -22,7 +22,7 @@ func TestUsesMicroBatch(t *testing.T) {
 		{"A7", false},
 		{"A8", false},
 		{"A8b", false},
-		{"A10", true},  // micro-batch starts at A10
+		{"A10", true}, // micro-batch starts at A10
 		{"A11", true},
 		{"A12", true},
 		{"A13", true},

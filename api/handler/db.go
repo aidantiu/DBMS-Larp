@@ -71,7 +71,7 @@ func (db *DB) loadQueries(dir string) error {
 		return nil
 	}
 
-	raw, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
+	raw, err := os.ReadFile(filepath.Join(dir, "manifest.json")) // #nosec G304 -- operator-configured QUERY_DIR
 	if err != nil {
 		if _, ok := err.(*fs.PathError); ok {
 			return nil // No manifest, queries stay empty
@@ -90,7 +90,7 @@ func (db *DB) loadQueries(dir string) error {
 			entry.params = append(entry.params, p.Type)
 		}
 		for _, v := range q.Variants {
-			text, err := os.ReadFile(filepath.Join(dir, v.File))
+			text, err := os.ReadFile(filepath.Join(dir, v.File)) // #nosec G304 -- file from manifest.json
 			if err != nil {
 				return err
 			}
