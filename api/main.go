@@ -8,6 +8,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/aidantiu/DBMS-Larp/api/cache"
 	"github.com/aidantiu/DBMS-Larp/api/explain"
 	"github.com/aidantiu/DBMS-Larp/api/handler"
 	"github.com/aidantiu/DBMS-Larp/api/middleware"
@@ -96,10 +97,25 @@ func main() {
 		defer db.Close()
 	}
 
+	// Initialize Redis cache for Mode 3 (latest-page cache + singleflight)
+	var msgCache *cache.Cache
+	if cfg.redisAddr != "" {
+		msgCache = cache.New(cfg.redisAddr)
+		if msgCache != nil {
+			if err := msgCache.Ping(context.Background()); err != nil {
+				log.Printf("cache: Redis unavailable at %s: %v", cfg.redisAddr, err)
+				msgCache = nil
+			} else {
+				log.Printf("cache: connected to Redis at %s", cfg.redisAddr)
+			}
+		}
+	}
+
 	// Application routes register here; they all require a demo identity.
 	app := http.NewServeMux()
 	messaging := handler.NewMessaging(db, ids)
-	defer messaging.Close() // Stop batcher on shutdown
+	messaging.SetCache(msgCache) // Enable Mode 3 cache if Redis is available
+	defer messaging.Close()      // Stop batcher and close cache on shutdown
 	messaging.RegisterRoutes(app)
 	handler.NewLeaderboard(conns, ids).RegisterRoutes(app)
 	app.Handle("POST /explain", explain.NewHandler(registry, explainer))

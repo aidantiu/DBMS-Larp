@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/aidantiu/DBMS-Larp/api/cache"
 	"github.com/aidantiu/DBMS-Larp/api/middleware"
 	"github.com/aidantiu/DBMS-Larp/api/model"
 	"github.com/aidantiu/DBMS-Larp/api/rank"
@@ -23,7 +24,8 @@ var offsetModes = map[string]bool{"A0": true, "A1": true, "A1b": true, "A2": tru
 type Messaging struct {
 	db      *DB
 	ids     *snowflake.Node
-	batcher *Batcher // micro-batch writer for A10+ (nil if DB is nil)
+	batcher *Batcher     // micro-batch writer for A10+ (nil if DB is nil)
+	cache   *cache.Cache // latest-page cache for Mode 3 (nil if Redis unavailable)
 }
 
 // NewMessaging creates a new Messaging handler with database and snowflake ID generator.
@@ -39,10 +41,19 @@ func NewMessaging(db *DB, ids *snowflake.Node) *Messaging {
 	return m
 }
 
-// Close stops the background batcher. Call when shutting down.
+// SetCache configures the latest-page cache for Mode 3.
+// Call after NewMessaging if Redis is available.
+func (m *Messaging) SetCache(c *cache.Cache) {
+	m.cache = c
+}
+
+// Close stops the background batcher and closes the cache. Call when shutting down.
 func (m *Messaging) Close() {
 	if m.batcher != nil {
 		m.batcher.Stop()
+	}
+	if m.cache != nil {
+		m.cache.Close()
 	}
 }
 
@@ -187,6 +198,36 @@ func (m *Messaging) ListMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Mode 3 (A12/A13): Use cache + singleflight for latest page
+	if cache.UsesCache(step) && before == "" && m.cache != nil {
+		cacheKey := cache.PageKey(step, channelID, before, limit)
+		result, fromCache, err := m.cache.GetOrFetch(r.Context(), cacheKey, func() (any, error) {
+			return m.fetchMessagesPage(r.Context(), step, channelID, "", limit, false)
+		})
+		if err != nil {
+			log.Printf("cache fetch error: %v", err)
+			writeError(w, http.StatusInternalServerError, "database error")
+			return
+		}
+
+		// Record cache hit/miss in timing
+		if fromCache {
+			middleware.TimingFromContext(r.Context()).RedisMs = 0.1
+		}
+
+		// If result is already JSON bytes (from cache), write directly
+		if jsonBytes, ok := result.([]byte); ok {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			w.Write(jsonBytes)
+			return
+		}
+
+		// Otherwise it's a fresh MessagesPage
+		writeJSON(w, http.StatusOK, result)
+		return
+	}
+
 	channelIDInt, _ := strconv.ParseInt(channelID, 10, 64)
 
 	// Get channel context (server_id) for rank lookups
@@ -305,6 +346,98 @@ func (m *Messaging) ListMessages(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, resp)
+}
+
+// fetchMessagesPage fetches a page of messages from the database.
+// Used by both direct requests and the cache fetch callback.
+func (m *Messaging) fetchMessagesPage(ctx context.Context, step, channelID, before string, limit int, offsetPaging bool) (*model.MessagesPage, error) {
+	channelIDInt, _ := strconv.ParseInt(channelID, 10, 64)
+
+	// Get channel context (server_id) for rank lookups
+	serverID, err := m.getChannelServerID(ctx, step, channelIDInt)
+	if err != nil {
+		return nil, err
+	}
+
+	// Determine query based on pagination mode
+	var queryName string
+	var args []any
+
+	if before == "" {
+		queryName = "channel_page"
+		args = []any{channelIDInt, limit}
+	} else {
+		beforeInt, _ := strconv.ParseInt(before, 10, 64)
+		queryName = "channel_history"
+		args = []any{channelIDInt, beforeInt, limit}
+	}
+
+	rows, err := m.db.Query(ctx, queryName, step, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var messages []model.MessageResponse
+	var authorIDs []int64
+	authorIDSet := make(map[int64]bool)
+
+	for rows.Next() {
+		var id, chID, srvID, authorID int64
+		var authorName, content string
+		var createdAt time.Time
+
+		if err := rows.Scan(&id, &chID, &srvID, &authorID, &authorName, &content, &createdAt); err != nil {
+			return nil, err
+		}
+
+		messages = append(messages, model.MessageResponse{
+			ID:        strconv.FormatInt(id, 10),
+			ChannelID: strconv.FormatInt(chID, 10),
+			Content:   content,
+			CreatedAt: createdAt,
+			Author: model.Author{
+				ID:   strconv.FormatInt(authorID, 10),
+				Name: authorName,
+			},
+		})
+
+		if !authorIDSet[authorID] {
+			authorIDSet[authorID] = true
+			authorIDs = append(authorIDs, authorID)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	// Fetch ranks
+	ranks := m.fetchPageRanks(ctx, step, serverID, authorIDs)
+	for i := range messages {
+		authorID, _ := strconv.ParseInt(messages[i].Author.ID, 10, 64)
+		if rank, ok := ranks[authorID]; ok {
+			messages[i].Author.Rank = rank.Rank
+			messages[i].Author.MMR = rank.MMR
+		}
+	}
+
+	// Build response
+	hasMore := len(messages) > limit
+	if hasMore {
+		messages = messages[:limit]
+	}
+
+	resp := &model.MessagesPage{
+		Messages: messages,
+		HasMore:  hasMore,
+	}
+
+	if hasMore && len(messages) > 0 {
+		lastID := messages[len(messages)-1].ID
+		resp.NextBefore = &lastID
+	}
+
+	return resp, nil
 }
 
 // listMessagesMock returns mock data when DB is not available.
@@ -614,6 +747,11 @@ func (m *Messaging) SendMessage(w http.ResponseWriter, r *http.Request) {
 		resp.Author.MMR = rank.MMR
 	}
 
+	// Invalidate cache for this channel (Mode 3)
+	if m.cache != nil {
+		m.cache.InvalidateChannel(r.Context(), channelID)
+	}
+
 	writeJSON(w, http.StatusCreated, resp)
 }
 
@@ -649,6 +787,11 @@ func (m *Messaging) sendMessageResponse(w http.ResponseWriter, r *http.Request, 
 	if rank, ok := ranks[userID]; ok {
 		resp.Author.Rank = rank.Rank
 		resp.Author.MMR = rank.MMR
+	}
+
+	// Invalidate cache for this channel (Mode 3)
+	if m.cache != nil {
+		m.cache.InvalidateChannel(r.Context(), strconv.FormatInt(channelID, 10))
 	}
 
 	writeJSON(w, http.StatusCreated, resp)
