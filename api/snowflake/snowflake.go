@@ -1,157 +1,127 @@
+// Package snowflake generates 64-bit time-ordered IDs:
+// 41 bits of milliseconds since 2015-01-01 UTC, 10 bits of worker ID, 12 bits of sequence.
+// The API and the seeder share it; the seeder packs historical timestamps with Pack.
 package snowflake
 
 import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"sync"
 	"time"
 )
 
-// snowflake ID: 64 bits
-// 41 bits: milliseconds since 2015-01-01 UTC
-// 10 bits: worker ID
-// 12 bits: sequence
-
 const (
-	workerBits      = 10
-	sequenceBits    = 12
-	workerShift     = sequenceBits
-	sequenceMask    = -1 ^ (1 << sequenceBits) // 0xFFF
-	timeShift       = sequenceBits + workerBits
-	twepoch         = 1420070400000 // 2015-01-01 UTC in milliseconds
-	maxWorkerId     = -1 ^ (-1 << workerBits)  // 1023
-	maxSequence     = sequenceMask             // 4095
+	// Epoch is 2015-01-01T00:00:00Z in Unix milliseconds.
+	Epoch = int64(1420070400000)
+
+	workerBits   = 10
+	sequenceBits = 12
+	timeBits     = 41
+
+	MaxWorkerID = 1<<workerBits - 1   // 1023
+	maxSequence = 1<<sequenceBits - 1 // 4095
+	maxElapsed  = 1<<timeBits - 1
+
+	workerShift = sequenceBits
+	timeShift   = sequenceBits + workerBits
+
+	// maxBackstep is the largest clock regression absorbed by waiting.
+	maxBackstep = 5 * time.Millisecond
 )
 
 // ErrClockMovedBack is returned when the clock moves back more than 5 ms.
-var ErrClockMovedBack = errors.New("clock moved back more than 5 ms")
+var ErrClockMovedBack = errors.New("snowflake: clock moved back more than 5 ms")
 
-// Config holds configuration for a Snowflake node.
-type Config struct {
-	// WorkerId is the unique worker ID (0-1023). Defaults to 1 if not set.
-	WorkerId int
-}
-
-// Node is a Snowflake ID generator.
+// Node generates IDs for one worker. It is safe for concurrent use.
 type Node struct {
-	mu        sync.Mutex
-	lastTimestamp int64
-	sequence    int64
-	workerId    int64
+	worker int64
+	now    func() time.Time
+	sleep  func(time.Duration)
+
+	mu     sync.Mutex
+	lastMs int64
+	seq    int64
 }
 
-// New creates a new Snowflake node with the given worker ID.
-func New(workerId int) *Node {
-	if workerId > maxWorkerId || workerId < 0 {
-		workerId = 1 // default
+// New returns a Node for workerID, which must be in [0, 1023].
+func New(workerID int) (*Node, error) {
+	if workerID < 0 || workerID > MaxWorkerID {
+		return nil, fmt.Errorf("snowflake: worker ID %d outside 0-%d", workerID, MaxWorkerID)
 	}
-	return &Node{
-		workerId: int64(workerId),
-		lastTimestamp: -1,
+	return &Node{worker: int64(workerID), now: time.Now, sleep: time.Sleep, lastMs: -1}, nil
+}
+
+// FromEnv returns a Node for the WORKER_ID environment variable; unset means worker 0.
+func FromEnv() (*Node, error) {
+	raw := os.Getenv("WORKER_ID")
+	if raw == "" {
+		return New(0)
 	}
+	id, err := strconv.Atoi(raw)
+	if err != nil {
+		return nil, fmt.Errorf("snowflake: WORKER_ID %q is not an integer", raw)
+	}
+	return New(id)
 }
 
-// NewWithConfig creates a new Snowflake node with the given configuration.
-func NewWithConfig(cfg Config) *Node {
-	return New(cfg.WorkerId)
-}
-
-// Generate generates a new Snowflake ID.
+// Generate returns the next ID. A clock regression of up to 5 ms is absorbed by
+// waiting; a larger one returns ErrClockMovedBack without issuing an ID.
 func (n *Node) Generate() (int64, error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 
-	now := time.Now().UnixNano() / 1e6 // current time in milliseconds
-
-	if now < n.lastTimestamp {
-		delta := n.lastTimestamp - now
-		if delta < 5 {
-			// Wait for the next millisecond
-			time.Sleep(time.Duration(-delta) * time.Millisecond)
-		} else {
-			n.mu.Unlock()
+	ms := n.now().UnixMilli()
+	if ms < n.lastMs {
+		back := time.Duration(n.lastMs-ms) * time.Millisecond
+		if back > maxBackstep {
 			return 0, ErrClockMovedBack
 		}
+		n.sleep(back)
+		ms = n.waitPast(n.lastMs - 1)
 	}
 
-	if now == n.lastTimestamp {
-		n.sequence = (n.sequence + 1) & sequenceMask
-		if n.sequence == 0 {
-			// Sequence exhausted; wait for next millisecond
-			for now <= n.lastTimestamp {
-				time.Sleep(1 * time.Millisecond)
-				now = time.Now().UnixNano() / 1e6
-			}
-			n.sequence = 0
-			n.lastTimestamp = now
+	if ms == n.lastMs {
+		n.seq = (n.seq + 1) & maxSequence
+		if n.seq == 0 {
+			ms = n.waitPast(n.lastMs)
 		}
 	} else {
-		n.sequence = 0
-		n.lastTimestamp = now
+		n.seq = 0
 	}
+	n.lastMs = ms
 
-	id := int64((now-twepoch)<<timeShift | (n.workerId << workerShift) | n.sequence)
-	return id, nil
+	return Pack(ms, n.worker, n.seq)
 }
 
-// SeededGenerate generates a Snowflake ID from a historical timestamp and worker ID.
-// This is useful for the seeder that uses the same package with historical timestamps.
-func SeededGenerate(timestampMs int64, workerId int, sequence int64) (int64, error) {
-	if timestampMs < twepoch {
-		return 0, errors.New("timestamp before twepoch")
+// waitPast blocks until the clock reads a millisecond later than ms.
+func (n *Node) waitPast(ms int64) int64 {
+	for {
+		now := n.now().UnixMilli()
+		if now > ms {
+			return now
+		}
+		n.sleep(time.Millisecond)
 	}
-	if workerId > maxWorkerId || workerId < 0 {
-		workerId = 1
-	}
-	sequence = sequence & sequenceMask
-	id := int64((timestampMs-twepoch)<<(sequenceBits+workerShift) | (int64(workerId) << workerShift) | sequence)
-	return id, nil
 }
 
-// WorkerId returns the worker ID of the node.
-func (n *Node) WorkerId() int64 {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	return n.workerId
+// Pack builds an ID from a Unix-millisecond timestamp, worker ID and sequence.
+// The seeder uses it with historical timestamps.
+func Pack(unixMs, worker, seq int64) (int64, error) {
+	elapsed := unixMs - Epoch
+	switch {
+	case elapsed < 0 || elapsed > maxElapsed:
+		return 0, fmt.Errorf("snowflake: timestamp %d outside the 41-bit range from 2015-01-01", unixMs)
+	case worker < 0 || worker > MaxWorkerID:
+		return 0, fmt.Errorf("snowflake: worker ID %d outside 0-%d", worker, MaxWorkerID)
+	case seq < 0 || seq > maxSequence:
+		return 0, fmt.Errorf("snowflake: sequence %d outside 0-%d", seq, maxSequence)
+	}
+	return elapsed<<timeShift | worker<<workerShift | seq, nil
 }
 
-// Sequence returns the last sequence number used.
-func (n *Node) Sequence() int64 {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	return n.sequence
-}
-
-// WorkerIdFromEnv creates a Snowflake node with worker ID from environment variable.
-// The WORKER_ID environment variable should be set to a value between 0 and 1023.
-func WorkerIdFromEnv() *Node {
-	env := "1" // default
-	if v := os.Getenv("WORKER_ID"); v != "" {
-		env = v
-	}
-	var workerId int
-	_, err := fmt.Sscanf(env, "%d", &workerId)
-	if err != nil {
-		workerId = 1
-	}
-	return New(workerId)
-}
-
-// MustGenerate generates a Snowflake ID, panicking on error.
-func (n *Node) MustGenerate() int64 {
-	id, err := n.Generate()
-	if err != nil {
-		panic(err)
-	}
-	return id
-}
-
-// GenerateMany generates n Snowflake IDs.
-func (n *Node) GenerateMany(n int) []int64 {
-	ids := make([]int64, n)
-	for i := 0; i < n; i++ {
-		ids[i] = n.MustGenerate()
-	}
-	return ids
+// Time returns the creation time encoded in id.
+func Time(id int64) time.Time {
+	return time.UnixMilli(id>>timeShift + Epoch).UTC()
 }

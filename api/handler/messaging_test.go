@@ -10,12 +10,17 @@ import (
 	"github.com/aidantiu/DBMS-Larp/api/handler"
 	"github.com/aidantiu/DBMS-Larp/api/middleware"
 	"github.com/aidantiu/DBMS-Larp/api/model"
+	"github.com/aidantiu/DBMS-Larp/api/snowflake"
 )
 
 // newAPI mounts the messaging routes behind the same identity and mode middleware as main.go.
 func newAPI() http.Handler {
 	mux := http.NewServeMux()
-	handler.NewMessaging().RegisterRoutes(mux)
+	ids, err := snowflake.New(3)
+	if err != nil {
+		panic(err)
+	}
+	handler.NewMessaging(ids).RegisterRoutes(mux)
 	return middleware.Chain(mux, middleware.Identity, middleware.Mode("A0"))
 }
 

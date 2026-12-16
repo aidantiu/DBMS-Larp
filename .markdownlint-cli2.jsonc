@@ -12,5 +12,5 @@
     // Numbered steps continue across code blocks.
     "MD029": false
   },
-  "ignores": ["node_modules/**", "progress_report.md", ".claude/**"]
+  "ignores": ["node_modules/**"]
 }

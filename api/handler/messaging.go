@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/aidantiu/DBMS-Larp/api/middleware"
@@ -19,24 +18,17 @@ import (
 // offsetModes are the steps that still page with OFFSET; keyset history starts at A3.
 var offsetModes = map[string]bool{"A0": true, "A1": true, "A1b": true, "A2": true}
 
-// explainAllowlist maps query names to their SQL templates.
-// These are the only queries permissible through the /explain sandbox.
-var explainAllowlist = map[string]string{
-	"channel77-messages": `SELECT id, author_id FROM lab_messages WHERE channel_id = 77 ORDER BY id DESC LIMIT 25`,
-}
-
 // Messaging holds dependencies for messaging handlers.
+// TODO: Add db pool, rank service, snowflake generator when available.
 type Messaging struct {
 	// db *pgxpool.Pool           // TODO: from Xian's skeleton
 	// ranks RankService          // TODO: from Daniel
-	snowflake *snowflake.Node
+	ids *snowflake.Node
 }
 
-// NewMessaging creates a new Messaging handler.
-func NewMessaging() *Messaging {
-	return &Messaging{
-		snowflake: snowflake.WorkerIdFromEnv(),
-	}
+// NewMessaging creates a new Messaging handler that assigns message IDs from ids.
+func NewMessaging(ids *snowflake.Node) *Messaging {
+	return &Messaging{ids: ids}
 }
 
 // writeJSON writes a JSON response with the given status code.
@@ -67,6 +59,7 @@ func pathID(w http.ResponseWriter, r *http.Request, name string) (string, bool) 
 }
 
 // queryInt parses an optional integer query parameter within [lo, hi].
+// Absent returns def; malformed or out of range writes 400.
 func queryInt(w http.ResponseWriter, r *http.Request, name string, def, lo, hi int) (int, bool) {
 	raw := r.URL.Query().Get(name)
 	if raw == "" {
@@ -145,7 +138,7 @@ func (m *Messaging) ListMessages(w http.ResponseWriter, r *http.Request) {
 	// TODO: Call RankService.RanksFor(ctx, serverID, authorIDs) for rank badges
 
 	now := time.Now()
-	oldestID := "1000000000000000002"
+	oldestID := "1789234567890123452"
 	nextPage := page + 1
 	mockMessages := model.MessagesPage{
 		Messages: []model.MessageResponse{
@@ -258,18 +251,22 @@ func (m *Messaging) SendMessage(w http.ResponseWriter, r *http.Request) {
 	// Identity middleware has already validated X-User-Id.
 	userID := middleware.UserIDFromContext(r.Context())
 
-	// Generate Snowflake ID using Xian's generator
-	snowflakeID := m.snowflake.MustGenerate()
+	id, err := m.ids.Generate()
+	if err != nil {
+		log.Printf("snowflake: %v", err)
+		writeError(w, http.StatusServiceUnavailable, "id generation unavailable")
+		return
+	}
 
 	// TODO: Mode 1 (A0): autocommit INSERT
 	// TODO: Mode 2 (A10+): micro-batch writer
 
 	// Return the created message with mock data
 	mockMessage := model.MessageResponse{
-		ID:        fmt.Sprintf("%d", snowflakeID),
+		ID:        strconv.FormatInt(id, 10),
 		ChannelID: channelID,
 		Content:   req.Content,
-		CreatedAt: time.Now(),
+		CreatedAt: snowflake.Time(id),
 		Author: model.Author{
 			ID:   userID,
 			Name: "MockUser", // TODO: look up from DB
@@ -339,63 +336,4 @@ func (m *Messaging) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /channels/{channelId}/messages/oldest", m.OldestMessages)
 	mux.HandleFunc("POST /channels/{channelId}/messages", m.SendMessage)
 	mux.HandleFunc("GET /servers/{serverId}/search", m.SearchMessages)
-}
-
-// Explain handles POST /explain — runs an allowlisted query as EXPLAIN ANALYZE
-// inside a rolled-back transaction with a 30-second statement timeout.
-// Admin routes only, limited to 5 requests per minute.
-func (m *Messaging) Explain(w http.ResponseWriter, r *http.Request) {
-	// Parse the request body.
-	var req struct {
-		QueryName string        `json:"query_name"`
-		Params    interface{}   `json:"params,omitempty"`
-		ModeOrStep string       `json:"mode_or_step,omitempty"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
-		return
-	}
-
-	// Unknown query names get 404.
-	sql, ok := explainAllowlist[req.QueryName]
-	if !ok {
-		writeError(w, http.StatusNotFound, "unknown query")
-		return
-	}
-
-	// Only admin routes are permitted. We check for a special admin header.
-	// In a real deployment this would use proper admin auth; for now we accept
-	// any request with X-Admin-Id header set.
-	adminID := r.Header.Get("X-Admin-Id")
-	if adminID == "" {
-		writeError(w, http.StatusForbidden, "admin route: X-Admin-Id required")
-		return
-	}
-
-	// Build the EXPLAIN ANALYZE query.
-	// We use a dedicated connection in a rolled-back transaction with statement_timeout.
-	// The query template is fixed — no user-supplied values interpolated into SQL.
-	var buf strings.Builder
-	buf.WriteString("BEGIN; SET LOCAL statement_timeout = '30s'; EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ")
-	buf.WriteString(sql)
-	buf.WriteString("; ROLLBACK;")
-
-	// In a real implementation, this would use a dedicated db connection.
-	// For now, return a mock explanation response showing the query plan structure.
-	mockExplainResponse := map[string]any{
-		"query":       sql,
-		"query_name":  req.QueryName,
-		"mode_or_step": req.ModeOrStep,
-		"planned":     true,
-		"exported":    false,
-		"nodes": []map[string]any{
-			{
-				"Node Type": "Index Scan Backward",
-				"Buffers":   "shared hit=4",
-				"Index":     "(channel_id,id)",
-			},
-		},
-	}
-
-	writeJSON(w, http.StatusOK, mockExplainResponse)
 }

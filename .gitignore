@@ -13,11 +13,3 @@ run_logs/
 .env
 !.env.example
 .pgdata/
-
-# Load test configs (environment-specific, not for version control)
-loadtest/k6/*.js
-loadtest/runner/*
-
-# Seed data (development only)
-seed_*.sql
-progress_report.md

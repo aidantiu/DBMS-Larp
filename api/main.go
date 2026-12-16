@@ -1,14 +1,17 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"net/http"
 	"os"
 	"time"
 
+	"github.com/aidantiu/DBMS-Larp/api/explain"
 	"github.com/aidantiu/DBMS-Larp/api/handler"
 	"github.com/aidantiu/DBMS-Larp/api/middleware"
+	"github.com/aidantiu/DBMS-Larp/api/snowflake"
 )
 
 type config struct {
@@ -16,7 +19,7 @@ type config struct {
 	corsOrigin  string
 	databaseURL string
 	redisAddr   string
-	workerID    string
+	queryDir    string
 	globalMode  string
 }
 
@@ -26,7 +29,7 @@ func loadConfig() config {
 		corsOrigin:  os.Getenv("CORS_ORIGIN"),
 		databaseURL: os.Getenv("DATABASE_URL"),
 		redisAddr:   os.Getenv("REDIS_ADDR"),
-		workerID:    os.Getenv("WORKER_ID"),
+		queryDir:    os.Getenv("QUERY_DIR"),
 		globalMode:  os.Getenv("GLOBAL_DB_MODE"),
 	}
 	if cfg.addr == "" {
@@ -49,18 +52,34 @@ func healthHandler(w http.ResponseWriter, r *http.Request) {
 func main() {
 	cfg := loadConfig()
 
+	ids, err := snowflake.FromEnv()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	registry, err := explain.LoadRegistry(cfg.queryDir)
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("explain: %d allowlisted queries from QUERY_DIR=%q", registry.Len(), cfg.queryDir)
+	var explainer explain.Executor
+	if cfg.databaseURL != "" {
+		pg, err := explain.NewPgExecutor(context.Background(), cfg.databaseURL)
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer pg.Close()
+		explainer = pg
+	}
+
 	// Application routes register here; they all require a demo identity.
 	app := http.NewServeMux()
-	handler.NewMessaging().RegisterRoutes(app)
+	handler.NewMessaging(ids).RegisterRoutes(app)
+	app.Handle("POST /explain", explain.NewHandler(registry, explainer))
 
 	// /health skips identity so probes need no X-User-Id.
 	root := http.NewServeMux()
 	root.Handle("GET /health", middleware.Mode(cfg.globalMode)(http.HandlerFunc(healthHandler)))
-	// /explain is an admin-only endpoint that runs EXPLAIN ANALYZE BUFFERS
-	// against allowlisted queries. Protected by X-Admin-Id header and rate-limited.
-	root.Handle("POST /explain", middleware.ExplainHandler(cfg.DatabaseURL, cfg.RedisAddr, cfg.GlobalMode)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		writeJSONError(w, http.StatusNotFound, "unknown query")
-	})))
 	// Middleware in spec order: identity, mode resolution, Mode 1 semaphore, metrics/Server-Timing.
 	root.Handle("/", middleware.Chain(app,
 		middleware.Identity,

@@ -76,6 +76,8 @@ The browser reads SSE with `fetch` so it can send the CSRF header and cookies. A
 
 ## Proposed upstream signing cutover
 
+**Runner side implemented in PR #46** (verifier, `loadtest/run-step.sh`, README, OpenAPI runner security section, tests), ahead of formal approval. Xian's security review (#42) is still pending, and the gateway signer does not exist yet. This does not approve the gateway or the protocol.
+
 Timestamp-only signature deduplication would reject legitimate identical GETs made within the same second. Refine ADR-0026 with a per-request nonce, rather than weakening replay protection or delaying requests:
 
 - Headers: `X-Timestamp: <unix seconds>`, `X-Nonce: <32 lowercase hexadecimal characters from 16 random bytes>`, `X-Signature: sha256=<hex HMAC-SHA256>`.
@@ -83,9 +85,9 @@ Timestamp-only signature deduplication would reject legitimate identical GETs ma
 - Keep the existing inclusive ±300-second clock window and constant-time HMAC comparison. Validate bounded inputs and HMAC before allocating replay-cache entries.
 - Atomically reserve each valid nonce before invoking its handler. Reuse returns 401 even if the first request returned an application error. Retain the nonce until **both** ten minutes since first acceptance have elapsed and its timestamp is outside the accepted skew window. Never evict a still-valid entry to admit another request; reject new work with 503 when the configured cache bound is exhausted.
 - A fresh nonce allows two otherwise identical GETs in the same second. A retry gets a new nonce; this does not make an ambiguous `POST /runs` idempotent, so the gateway and UI must not retry it automatically.
-- After approval, migrate the runner verifier, gateway signer, `loadtest/run-step.sh`, runner README, OpenAPI runner security section and affected tests in one clean cutover. Do not accept both old and new formats or claim an unmodified runner has replay protection.
+- Migrate the runner verifier, gateway signer, `loadtest/run-step.sh`, runner README, OpenAPI runner security section and affected tests in one clean cutover. The runner, `run-step.sh`, README, OpenAPI and tests are migrated in PR #46; the gateway signer follows with the gateway. The runner does not accept both old and new formats.
 
-The current runner section of `api/openapi.yaml` continues to describe the **existing** two-header protocol until that reviewed implementation cutover. The gateway's browser contract never exposes either upstream signing format.
+The runner section of `api/openapi.yaml` describes the implemented three-header protocol. The gateway's browser contract never exposes either upstream signing format.
 
 ## Approval and implementation acceptance
 
@@ -108,5 +110,5 @@ One additional local Go service must be designed, reviewed and implemented befor
 
 - [Earlier contract review PR](https://github.com/aidantiu/DBMS-Larp/pull/30) and [review task](https://github.com/aidantiu/DBMS-Larp/issues/11)
 - [Admin task](https://github.com/aidantiu/DBMS-Larp/issues/22) and [app task](https://github.com/aidantiu/DBMS-Larp/issues/23)
-- [Current runner authentication](../../loadtest/runner/auth.go), [HTTP handlers](../../loadtest/runner/main.go), [signing caller](../../loadtest/run-step.sh) and [tests](../../loadtest/runner/main_test.go)
+- [Runner authentication](../../loadtest/runner/auth.go), [HTTP handlers](../../loadtest/runner/main.go), [signing caller](../../loadtest/run-step.sh) and [tests](../../loadtest/runner/main_test.go)
 - [Accepted infrastructure architecture](../architecture.md), unchanged by this proposal

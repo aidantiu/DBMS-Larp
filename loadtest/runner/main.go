@@ -4,43 +4,39 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
-	"crypto/hmac"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"log"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"regexp"
-	"strings"
+	"strconv"
 	"sync"
 	"syscall"
 	"time"
 )
 
-const presetRe = regexp.MustCompile(`^[a-z0-9-]+$`)
-var modeRe = regexp.MustCompile(`^(mode[123]|A[0-9]+b?)$`)
+var (
+	presetRe = regexp.MustCompile(`^[a-z0-9-]+$`)
+	modeRe   = regexp.MustCompile(`^(mode[123]|A[0-9]+b?)$`)
+)
 
 type server struct {
-	cfg           config
-	ctx           context.Context
-	now           func() time.Time
-	mu            sync.Mutex
-	runs          map[string]*run
-	active        string
-	wg            sync.WaitGroup
+	cfg    config
+	ctx    context.Context
+	now    func() time.Time
+	mu     sync.Mutex
+	runs   map[string]*run
+	active string
+	wg     sync.WaitGroup
+	nonces *nonceCache
 }
 
 func newServer(ctx context.Context, cfg config) *server {
-	return &server{
-		cfg:         cfg,
-		ctx:         ctx,
-		now:         time.Now,
-		runs:        map[string]*run{},
-	}
+	return &server{cfg: cfg, ctx: ctx, now: time.Now, runs: map[string]*run{}, nonces: newNonceCache(defaultNonces)}
 }
 
 func (s *server) handler() http.Handler {
@@ -53,12 +49,17 @@ func (s *server) handler() http.Handler {
 
 func (s *server) auth(h func(http.ResponseWriter, *http.Request, []byte)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		body, ok := authenticate(s.cfg.key, s.now(), r)
-		if !ok {
-			writeJSON(w, 401, map[string]string{"error": "unauthorized"})
-			return
+		body, res := s.authenticate(r)
+		switch res {
+		case authOK:
+			h(w, r, body)
+		case authTooLarge:
+			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "request body too large"})
+		case authBusy:
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "nonce cache full"})
+		default:
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 		}
-		h(w, r, body)
 	}
 }
 
@@ -68,59 +69,6 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	if err := json.NewEncoder(w).Encode(v); err != nil {
 		log.Printf("write response: %v", err)
 	}
-}
-
-// authenticate verifies the request and returns its body. The body is
-// restored so it is not consumed twice. It also checks replay protection:
-// signatures seen within the last 10 minutes are rejected.
-func authenticate(key []byte, now time.Time, r *http.Request) ([]byte, bool) {
-	ts := r.Header.Get("X-Timestamp")
-	sec, err := strconv.ParseInt(ts, 10, 64)
-	if err != nil {
-		return nil, false
-	}
-	d := now.Sub(time.Unix(sec, 0))
-	if d < 0 {
-		d = -d
-	}
-	if d > maxSkew {
-		return nil, false
-	}
-
-	bodyBytes, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
-	if err != nil {
-		return nil, false
-	}
-	got := strings.TrimSpace(r.Header.Get("X-Signature"))
-
-	replayMu.Lock()
-	defer replayMu.Unlock()
-	// Check if we've seen this (timestamp, signature) pair within the retention window.
-	keyStr := ts + "|" + got
-	if expireAt, alreadySeen := replayEntries[keyStr]; alreadySeen && time.Now().Before(expireAt) {
-		return nil, false // replay attack detected
-	}
-
-	want := sign(key, ts, r.Method, r.URL.Path, bodyBytes)
-	if !hmac.Equal([]byte(got), []byte(want)) {
-		return nil, false
-	}
-
-	// Record this signature for replay protection (10-min retention).
-	replayMu.Lock()
-	replayEntries[keyStr] = time.Now().Add(replayRetent)
-	// Evict old entries to keep map bounded.
-	if len(replayEntries) > 5000 {
-		nowCheck := time.Now()
-		for k, v := range replayEntries {
-			if nowCheck.After(v) {
-				delete(replayEntries, k)
-			}
-		}
-	}
-	replayMu.Unlock()
-
-	return bodyBytes, true
 }
 
 func (s *server) validate(req *runRequest) error {
@@ -271,6 +219,13 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	s := newServer(ctx, cfg)
+	if v := env("RUNNER_NONCE_CACHE_MAX", ""); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 {
+			log.Fatal("RUNNER_NONCE_CACHE_MAX must be a positive integer")
+		}
+		s.nonces = newNonceCache(n)
+	}
 	srv := &http.Server{Addr: env("RUNNER_ADDR", ":7070"), Handler: s.handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()

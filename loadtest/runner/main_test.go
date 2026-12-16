@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,9 +12,24 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
+
+var baseTime = time.Unix(1_800_000_000, 0)
+
+// fakeClock is a settable clock safe for concurrent use.
+type fakeClock struct{ ns atomic.Int64 }
+
+func newFakeClock(t time.Time) *fakeClock {
+	c := &fakeClock{}
+	c.ns.Store(t.UnixNano())
+	return c
+}
+
+func (c *fakeClock) now() time.Time          { return time.Unix(0, c.ns.Load()) }
+func (c *fakeClock) advance(d time.Duration) { c.ns.Add(int64(d)) }
 
 var testKey = []byte("test-key")
 
@@ -41,7 +57,13 @@ type fixture struct {
 	srv     *httptest.Server
 	results string
 	args    string
+	s       *server
+	clock   *fakeClock
+	seq     atomic.Uint64
 }
+
+// nonce returns a fresh, well-formed nonce.
+func (e *fixture) nonce() string { return fmt.Sprintf("%032x", e.seq.Add(1)) }
 
 func setup(t *testing.T) *fixture {
 	t.Helper()
@@ -55,6 +77,8 @@ func setup(t *testing.T) *fixture {
 	t.Setenv("FAKE_ARGS", e.args)
 	ctx, cancel := context.WithCancel(context.Background())
 	s := newServer(ctx, config{key: testKey, k6Bin: bin, target: "http://t:1", scriptsDir: scripts, resultsDir: e.results})
+	e.s, e.clock = s, newFakeClock(baseTime)
+	s.now = e.clock.now
 	e.srv = httptest.NewServer(s.handler())
 	t.Cleanup(func() { cancel(); s.wg.Wait(); e.srv.Close() })
 	return e
@@ -62,17 +86,25 @@ func setup(t *testing.T) *fixture {
 
 func (e *fixture) do(t *testing.T, method, path, body string, mut func(ts *string, sig *string)) *http.Response {
 	t.Helper()
-	ts := strconv.FormatInt(time.Now().Unix(), 10)
+	ts := strconv.FormatInt(e.clock.now().Unix(), 10)
+	nonce := e.nonce()
 	sig := ""
 	if mut != nil {
 		mut(&ts, &sig)
 	}
 	if sig == "" {
-		sig = sign(testKey, ts, method, path, []byte(body))
+		sig = sign(testKey, ts, nonce, method, path, []byte(body))
 	}
+	return e.send(t, method, path, body, map[string]string{"X-Timestamp": ts, "X-Nonce": nonce, "X-Signature": sig})
+}
+
+// send issues a request with exactly the given headers.
+func (e *fixture) send(t *testing.T, method, path, body string, hdr map[string]string) *http.Response {
+	t.Helper()
 	req, _ := http.NewRequest(method, e.srv.URL+path, strings.NewReader(body))
-	req.Header.Set("X-Timestamp", ts)
-	req.Header.Set("X-Signature", sig)
+	for k, v := range hdr {
+		req.Header.Set(k, v)
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -136,8 +168,8 @@ func TestAuthRejected(t *testing.T) {
 	e := setup(t)
 	for name, mut := range map[string]func(*string, *string){
 		"bad signature":   func(_, sig *string) { *sig = "sha256=deadbeef" },
-		"stale timestamp": func(ts, _ *string) { *ts = strconv.FormatInt(time.Now().Unix()-301, 10) },
-		"future":          func(ts, _ *string) { *ts = strconv.FormatInt(time.Now().Unix()+301, 10) },
+		"stale timestamp": func(ts, _ *string) { *ts = strconv.FormatInt(e.clock.now().Unix()-301, 10) },
+		"future":          func(ts, _ *string) { *ts = strconv.FormatInt(e.clock.now().Unix()+301, 10) },
 		"garbage ts":      func(ts, _ *string) { *ts = "abc" },
 	} {
 		resp := e.do(t, "POST", "/runs", goodBody, mut)
@@ -147,11 +179,11 @@ func TestAuthRejected(t *testing.T) {
 		}
 	}
 	// signature bound to the body
-	req, _ := http.NewRequest("POST", e.srv.URL+"/runs", strings.NewReader(goodBody))
-	ts := strconv.FormatInt(time.Now().Unix(), 10)
-	req.Header.Set("X-Timestamp", ts)
-	req.Header.Set("X-Signature", sign(testKey, ts, "POST", "/runs", []byte("{}")))
-	resp, _ := http.DefaultClient.Do(req)
+	ts := strconv.FormatInt(e.clock.now().Unix(), 10)
+	n := e.nonce()
+	resp := e.send(t, "POST", "/runs", goodBody, map[string]string{
+		"X-Timestamp": ts, "X-Nonce": n, "X-Signature": sign(testKey, ts, n, "POST", "/runs", []byte("{}")),
+	})
 	closeBody(resp)
 	if resp.StatusCode != 401 {
 		t.Errorf("tampered body: got %d", resp.StatusCode)
@@ -295,7 +327,8 @@ func TestShutdownKillsK6(t *testing.T) {
 	s := newServer(ctx, config{key: testKey, k6Bin: bin + "bin", scriptsDir: scripts, resultsDir: filepath.Join(dir, "r")})
 	srv := httptest.NewServer(s.handler())
 	defer srv.Close()
-	e := &fixture{srv: srv}
+	e := &fixture{srv: srv, s: s, clock: newFakeClock(baseTime)}
+	s.now = e.clock.now
 	id := e.start(t, goodBody)
 	cancel()
 	done := make(chan struct{})
