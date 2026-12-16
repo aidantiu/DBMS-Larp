@@ -14,13 +14,14 @@ import (
 )
 
 // newAPI mounts the messaging routes behind the same identity and mode middleware as main.go.
+// Uses nil DB for mock mode testing.
 func newAPI() http.Handler {
 	mux := http.NewServeMux()
 	ids, err := snowflake.New(3)
 	if err != nil {
 		panic(err)
 	}
-	handler.NewMessaging(ids).RegisterRoutes(mux)
+	handler.NewMessaging(nil, ids).RegisterRoutes(mux) // nil DB uses mock data
 	return middleware.Chain(mux, middleware.Identity, middleware.Mode("A0"))
 }
 

@@ -72,9 +72,21 @@ func main() {
 		explainer = pg
 	}
 
+	// Initialize database for messaging handlers
+	db, err := handler.NewDB(context.Background(), cfg.databaseURL, cfg.queryDir)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if db != nil {
+		defer db.Close()
+		log.Printf("messaging: connected to database")
+	} else {
+		log.Printf("messaging: running without database (mock mode)")
+	}
+
 	// Application routes register here; they all require a demo identity.
 	app := http.NewServeMux()
-	handler.NewMessaging(ids).RegisterRoutes(app)
+	handler.NewMessaging(db, ids).RegisterRoutes(app)
 	app.Handle("POST /explain", explain.NewHandler(registry, explainer))
 
 	// /health skips identity so probes need no X-User-Id.

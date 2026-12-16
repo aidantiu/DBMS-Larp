@@ -1,8 +1,8 @@
 // Package handler implements HTTP handlers for the messaging API.
-// These are stubs returning mock data until the database schema lands.
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -19,16 +19,15 @@ import (
 var offsetModes = map[string]bool{"A0": true, "A1": true, "A1b": true, "A2": true}
 
 // Messaging holds dependencies for messaging handlers.
-// TODO: Add db pool, rank service, snowflake generator when available.
 type Messaging struct {
-	// db *pgxpool.Pool           // TODO: from Xian's skeleton
-	// ranks RankService          // TODO: from Daniel
+	db  *DB
 	ids *snowflake.Node
 }
 
-// NewMessaging creates a new Messaging handler that assigns message IDs from ids.
-func NewMessaging(ids *snowflake.Node) *Messaging {
-	return &Messaging{ids: ids}
+// NewMessaging creates a new Messaging handler with database and snowflake ID generator.
+// db may be nil for testing without a database.
+func NewMessaging(db *DB, ids *snowflake.Node) *Messaging {
+	return &Messaging{db: db, ids: ids}
 }
 
 // writeJSON writes a JSON response with the given status code.
@@ -81,22 +80,55 @@ func (m *Messaging) ListChannels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// TODO: Replace with real query:
-	// SELECT id, name, category FROM channels WHERE server_id = $1 ORDER BY category, name
-
-	// Helper for nullable category
-	textChannels := "Text Channels"
-	community := "Community"
-
-	mockChannels := model.ChannelList{
-		Channels: []model.ChannelResponse{
-			{ID: "1001", ServerID: serverID, Name: "general", Category: &textChannels},
-			{ID: "1002", ServerID: serverID, Name: "match-results", Category: &textChannels},
-			{ID: "1003", ServerID: serverID, Name: "off-topic", Category: &community},
-		},
+	// If no DB, return mock data for testing
+	if m.db == nil {
+		textChannels := "Text Channels"
+		community := "Community"
+		writeJSON(w, http.StatusOK, model.ChannelList{
+			Channels: []model.ChannelResponse{
+				{ID: "1001", ServerID: serverID, Name: "general", Category: &textChannels},
+				{ID: "1002", ServerID: serverID, Name: "match-results", Category: &textChannels},
+				{ID: "1003", ServerID: serverID, Name: "off-topic", Category: &community},
+			},
+		})
+		return
 	}
 
-	writeJSON(w, http.StatusOK, mockChannels)
+	step := middleware.ModeFromContext(r.Context())
+	serverIDInt, _ := strconv.ParseInt(serverID, 10, 64)
+
+	rows, err := m.db.Query(r.Context(), "server_channels", step, serverIDInt)
+	if err != nil {
+		log.Printf("server_channels query error: %v", err)
+		writeError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+	defer rows.Close()
+
+	var channels []model.ChannelResponse
+	for rows.Next() {
+		var id, srvID int64
+		var name string
+		var category *string
+		if err := rows.Scan(&id, &srvID, &name, &category); err != nil {
+			log.Printf("server_channels scan error: %v", err)
+			writeError(w, http.StatusInternalServerError, "database error")
+			return
+		}
+		channels = append(channels, model.ChannelResponse{
+			ID:       strconv.FormatInt(id, 10),
+			ServerID: strconv.FormatInt(srvID, 10),
+			Name:     name,
+			Category: category,
+		})
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("server_channels rows error: %v", err)
+		writeError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, model.ChannelList{Channels: channels})
 }
 
 // ListMessages handles GET /channels/{channelId}/messages
@@ -120,8 +152,10 @@ func (m *Messaging) ListMessages(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// The resolved mode decides the pagination style; the other style's parameter is rejected.
-	offsetPaging := offsetModes[middleware.ModeFromContext(r.Context())]
+
+	step := middleware.ModeFromContext(r.Context())
+	offsetPaging := offsetModes[step]
+
 	if offsetPaging && before != "" {
 		writeError(w, http.StatusBadRequest, "before requires step A3 or later")
 		return
@@ -131,64 +165,201 @@ func (m *Messaging) ListMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// TODO: Replace with real query based on mode:
-	// Mode 1 (A0): SELECT ... FROM messages_raw WHERE channel_name = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3
-	// Mode 2/3 (A6+): SELECT ... FROM messages WHERE channel_id = $1 AND id < $2 ORDER BY id DESC LIMIT $3
+	// If no DB, return mock data for testing
+	if m.db == nil {
+		m.listMessagesMock(w, channelID, limit, page, offsetPaging)
+		return
+	}
 
-	// TODO: Call RankService.RanksFor(ctx, serverID, authorIDs) for rank badges
+	channelIDInt, _ := strconv.ParseInt(channelID, 10, 64)
 
+	// Get channel context (server_id) for rank lookups
+	serverID, err := m.getChannelServerID(r.Context(), step, channelIDInt)
+	if err != nil {
+		log.Printf("channel_context error: %v", err)
+		writeError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+
+	// Query messages based on pagination mode
+	var queryName string
+	var args []any
+
+	if offsetPaging {
+		// A0-A2: OFFSET pagination
+		if before == "" {
+			// First page: use channel_page query
+			queryName = "channel_page"
+			args = []any{channelIDInt, limit}
+		} else {
+			// Subsequent pages: use channel_history_offset
+			queryName = "channel_history_offset"
+			args = []any{channelIDInt, page, limit}
+		}
+	} else {
+		// A3+: keyset pagination
+		if before == "" {
+			// Latest page
+			queryName = "channel_page"
+			args = []any{channelIDInt, limit}
+		} else {
+			// History with cursor
+			beforeInt, _ := strconv.ParseInt(before, 10, 64)
+			queryName = "channel_history"
+			args = []any{channelIDInt, beforeInt, limit}
+		}
+	}
+
+	rows, err := m.db.Query(r.Context(), queryName, step, args...)
+	if err != nil {
+		log.Printf("%s query error: %v", queryName, err)
+		writeError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+	defer rows.Close()
+
+	// Collect messages and author IDs
+	var messages []model.MessageResponse
+	var authorIDs []int64
+	authorIDSet := make(map[int64]bool)
+
+	for rows.Next() {
+		var id, chID, srvID, authorID int64
+		var authorName, content string
+		var createdAt time.Time
+
+		if err := rows.Scan(&id, &chID, &srvID, &authorID, &authorName, &content, &createdAt); err != nil {
+			log.Printf("%s scan error: %v", queryName, err)
+			writeError(w, http.StatusInternalServerError, "database error")
+			return
+		}
+
+		messages = append(messages, model.MessageResponse{
+			ID:        strconv.FormatInt(id, 10),
+			ChannelID: strconv.FormatInt(chID, 10),
+			Content:   content,
+			CreatedAt: createdAt,
+			Author: model.Author{
+				ID:   strconv.FormatInt(authorID, 10),
+				Name: authorName,
+			},
+		})
+
+		if !authorIDSet[authorID] {
+			authorIDSet[authorID] = true
+			authorIDs = append(authorIDs, authorID)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("%s rows error: %v", queryName, err)
+		writeError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+
+	// Fetch ranks for all authors on this page
+	ranks := m.fetchPageRanks(r.Context(), step, serverID, authorIDs)
+	for i := range messages {
+		authorID, _ := strconv.ParseInt(messages[i].Author.ID, 10, 64)
+		if rank, ok := ranks[authorID]; ok {
+			messages[i].Author.Rank = rank.Rank
+			messages[i].Author.MMR = rank.MMR
+		}
+	}
+
+	// Build response with pagination
+	// Query fetches limit+1 to detect hasMore
+	hasMore := len(messages) > limit
+	if hasMore {
+		messages = messages[:limit]
+	}
+
+	resp := model.MessagesPage{
+		Messages: messages,
+		HasMore:  hasMore,
+	}
+
+	if hasMore && len(messages) > 0 {
+		if offsetPaging {
+			nextPage := page + 1
+			resp.NextPage = &nextPage
+		} else {
+			lastID := messages[len(messages)-1].ID
+			resp.NextBefore = &lastID
+		}
+	}
+
+	writeJSON(w, http.StatusOK, resp)
+}
+
+// listMessagesMock returns mock data when DB is not available.
+func (m *Messaging) listMessagesMock(w http.ResponseWriter, channelID string, limit, page int, offsetPaging bool) {
 	now := time.Now()
 	oldestID := "1789234567890123452"
 	nextPage := page + 1
 	mockMessages := model.MessagesPage{
 		Messages: []model.MessageResponse{
-			{
-				ID:        "1789234567890123456",
-				ChannelID: channelID,
-				Content:   "gg wp",
-				CreatedAt: now.Add(-1 * time.Minute),
-				Author:    model.Author{ID: "1789000000000000001", Name: "Faker", Rank: 1, MMR: 2150},
-			},
-			{
-				ID:        "1789234567890123455",
-				ChannelID: channelID,
-				Content:   "nice game everyone",
-				CreatedAt: now.Add(-2 * time.Minute),
-				Author:    model.Author{ID: "1789000000000000002", Name: "Chovy", Rank: 2, MMR: 2100},
-			},
-			{
-				ID:        "1789234567890123454",
-				ChannelID: channelID,
-				Content:   "that baron call was clean",
-				CreatedAt: now.Add(-3 * time.Minute),
-				Author:    model.Author{ID: "1789000000000000003", Name: "Zeus", Rank: 3, MMR: 2050},
-			},
-			{
-				ID:        "1789234567890123453",
-				ChannelID: channelID,
-				Content:   "jungle diff",
-				CreatedAt: now.Add(-4 * time.Minute),
-				Author:    model.Author{ID: "1789000000000000004", Name: "Canyon", Rank: 4, MMR: 2000},
-			},
-			{
-				ID:        "1789234567890123452",
-				ChannelID: channelID,
-				Content:   "lets go next",
-				CreatedAt: now.Add(-5 * time.Minute),
-				Author:    model.Author{ID: "1789000000000000005", Name: "Keria", Rank: 5, MMR: 1950},
-			},
+			{ID: "1789234567890123456", ChannelID: channelID, Content: "gg wp", CreatedAt: now.Add(-1 * time.Minute), Author: model.Author{ID: "1789000000000000001", Name: "Faker", Rank: 1, MMR: 2150}},
+			{ID: "1789234567890123455", ChannelID: channelID, Content: "nice game everyone", CreatedAt: now.Add(-2 * time.Minute), Author: model.Author{ID: "1789000000000000002", Name: "Chovy", Rank: 2, MMR: 2100}},
+			{ID: "1789234567890123454", ChannelID: channelID, Content: "that baron call was clean", CreatedAt: now.Add(-3 * time.Minute), Author: model.Author{ID: "1789000000000000003", Name: "Zeus", Rank: 3, MMR: 2050}},
+			{ID: "1789234567890123453", ChannelID: channelID, Content: "jungle diff", CreatedAt: now.Add(-4 * time.Minute), Author: model.Author{ID: "1789000000000000004", Name: "Canyon", Rank: 4, MMR: 2000}},
+			{ID: "1789234567890123452", ChannelID: channelID, Content: "lets go next", CreatedAt: now.Add(-5 * time.Minute), Author: model.Author{ID: "1789000000000000005", Name: "Keria", Rank: 5, MMR: 1950}},
 		},
 		HasMore: true,
 	}
 	mockMessages.Messages = mockMessages.Messages[:min(limit, len(mockMessages.Messages))]
-	// Exactly one cursor is set: OFFSET page before A3, keyset cursor from A3.
 	if offsetPaging {
 		mockMessages.NextPage = &nextPage
 	} else {
 		mockMessages.NextBefore = &oldestID
 	}
-
 	writeJSON(w, http.StatusOK, mockMessages)
+}
+
+// getChannelServerID returns the server_id for a channel.
+func (m *Messaging) getChannelServerID(ctx context.Context, step string, channelID int64) (int64, error) {
+	row, err := m.db.QueryRow(ctx, "channel_context", step, channelID)
+	if err != nil {
+		return 0, err
+	}
+	var id, serverID int64
+	var name string
+	if err := row.Scan(&id, &serverID, &name); err != nil {
+		return 0, err
+	}
+	return serverID, nil
+}
+
+// rankInfo holds rank and MMR for an author.
+type rankInfo struct {
+	Rank int
+	MMR  int
+}
+
+// fetchPageRanks batch-fetches ranks for a list of author IDs.
+func (m *Messaging) fetchPageRanks(ctx context.Context, step string, serverID int64, authorIDs []int64) map[int64]rankInfo {
+	ranks := make(map[int64]rankInfo)
+	if len(authorIDs) == 0 {
+		return ranks
+	}
+
+	rows, err := m.db.Query(ctx, "page_ranks", step, serverID, authorIDs)
+	if err != nil {
+		log.Printf("page_ranks query error: %v", err)
+		return ranks
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var userID int64
+		var mmr, rank int
+		if err := rows.Scan(&userID, &mmr, &rank); err != nil {
+			log.Printf("page_ranks scan error: %v", err)
+			continue
+		}
+		ranks[userID] = rankInfo{Rank: rank, MMR: mmr}
+	}
+
+	return ranks
 }
 
 // OldestMessages handles GET /channels/{channelId}/messages/oldest
@@ -199,34 +370,108 @@ func (m *Messaging) OldestMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// TODO: Replace with real query:
-	// SELECT ... FROM messages WHERE channel_id = $1 ORDER BY id ASC LIMIT 50
+	limit := 50 // Fixed at 50 for oldest endpoint
+	step := middleware.ModeFromContext(r.Context())
 
-	now := time.Now()
-	newestID := "1000000000000000002"
-	mockMessages := model.MessagesPage{
-		Messages: []model.MessageResponse{
-			{
-				ID:        "1000000000000000001",
-				ChannelID: channelID,
-				Content:   "Welcome to the server!",
-				CreatedAt: now.Add(-720 * time.Hour), // 30 days ago
-				Author:    model.Author{ID: "1789000000000000001", Name: "Faker", Rank: 1, MMR: 2150},
+	// If no DB, return mock data
+	if m.db == nil {
+		now := time.Now()
+		newestID := "1000000000000000002"
+		writeJSON(w, http.StatusOK, model.MessagesPage{
+			Messages: []model.MessageResponse{
+				{ID: "1000000000000000001", ChannelID: channelID, Content: "Welcome to the server!", CreatedAt: now.Add(-720 * time.Hour), Author: model.Author{ID: "1789000000000000001", Name: "Faker", Rank: 1, MMR: 2150}},
+				{ID: "1000000000000000002", ChannelID: channelID, Content: "First match tonight at 8pm", CreatedAt: now.Add(-719 * time.Hour), Author: model.Author{ID: "1789000000000000002", Name: "Chovy", Rank: 2, MMR: 2100}},
 			},
-			{
-				ID:        "1000000000000000002",
-				ChannelID: channelID,
-				Content:   "First match tonight at 8pm",
-				CreatedAt: now.Add(-719 * time.Hour),
-				Author:    model.Author{ID: "1789000000000000002", Name: "Chovy", Rank: 2, MMR: 2100},
-			},
-		},
-		HasMore:    true,
-		NextBefore: &newestID, // cursor to load newer messages
-		NextPage:   nil,       // oldest doesn't use OFFSET
+			HasMore:    true,
+			NextBefore: &newestID,
+		})
+		return
 	}
 
-	writeJSON(w, http.StatusOK, mockMessages)
+	channelIDInt, _ := strconv.ParseInt(channelID, 10, 64)
+
+	// Get channel context for rank lookups
+	serverID, err := m.getChannelServerID(r.Context(), step, channelIDInt)
+	if err != nil {
+		log.Printf("channel_context error: %v", err)
+		writeError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+
+	rows, err := m.db.Query(r.Context(), "channel_oldest", step, channelIDInt, limit)
+	if err != nil {
+		log.Printf("channel_oldest query error: %v", err)
+		writeError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+	defer rows.Close()
+
+	var messages []model.MessageResponse
+	var authorIDs []int64
+	authorIDSet := make(map[int64]bool)
+
+	for rows.Next() {
+		var id, chID, srvID, authorID int64
+		var authorName, content string
+		var createdAt time.Time
+
+		if err := rows.Scan(&id, &chID, &srvID, &authorID, &authorName, &content, &createdAt); err != nil {
+			log.Printf("channel_oldest scan error: %v", err)
+			writeError(w, http.StatusInternalServerError, "database error")
+			return
+		}
+
+		messages = append(messages, model.MessageResponse{
+			ID:        strconv.FormatInt(id, 10),
+			ChannelID: strconv.FormatInt(chID, 10),
+			Content:   content,
+			CreatedAt: createdAt,
+			Author: model.Author{
+				ID:   strconv.FormatInt(authorID, 10),
+				Name: authorName,
+			},
+		})
+
+		if !authorIDSet[authorID] {
+			authorIDSet[authorID] = true
+			authorIDs = append(authorIDs, authorID)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("channel_oldest rows error: %v", err)
+		writeError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+
+	// Fetch ranks
+	ranks := m.fetchPageRanks(r.Context(), step, serverID, authorIDs)
+	for i := range messages {
+		authorID, _ := strconv.ParseInt(messages[i].Author.ID, 10, 64)
+		if rank, ok := ranks[authorID]; ok {
+			messages[i].Author.Rank = rank.Rank
+			messages[i].Author.MMR = rank.MMR
+		}
+	}
+
+	// Query fetches limit+1 to detect hasMore
+	hasMore := len(messages) > limit
+	if hasMore {
+		messages = messages[:limit]
+	}
+
+	resp := model.MessagesPage{
+		Messages: messages,
+		HasMore:  hasMore,
+	}
+
+	// For oldest, the cursor points to the newest message on this page
+	// so user can load messages after it
+	if hasMore && len(messages) > 0 {
+		lastID := messages[len(messages)-1].ID
+		resp.NextBefore = &lastID
+	}
+
+	writeJSON(w, http.StatusOK, resp)
 }
 
 // SendMessage handles POST /channels/{channelId}/messages
@@ -258,30 +503,83 @@ func (m *Messaging) SendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// TODO: Mode 1 (A0): autocommit INSERT
-	// TODO: Mode 2 (A10+): micro-batch writer
+	step := middleware.ModeFromContext(r.Context())
+	createdAt := snowflake.Time(id)
 
-	// Return the created message with mock data
-	mockMessage := model.MessageResponse{
-		ID:        strconv.FormatInt(id, 10),
-		ChannelID: channelID,
-		Content:   req.Content,
-		CreatedAt: snowflake.Time(id),
+	// If no DB, return mock data
+	if m.db == nil {
+		writeJSON(w, http.StatusCreated, model.MessageResponse{
+			ID:        strconv.FormatInt(id, 10),
+			ChannelID: channelID,
+			Content:   req.Content,
+			CreatedAt: createdAt,
+			Author:    model.Author{ID: userID, Name: "MockUser", Rank: 42, MMR: 1500},
+		})
+		return
+	}
+
+	channelIDInt, _ := strconv.ParseInt(channelID, 10, 64)
+	userIDInt, _ := strconv.ParseInt(userID, 10, 64)
+
+	// Insert message using mode-appropriate query
+	// A0-A5: message_insert__raw (into messages_raw table)
+	// A6+: message_insert__sql (into normalized messages table)
+	row, err := m.db.QueryRow(r.Context(), "message_insert", step, channelIDInt, id, userIDInt, req.Content, createdAt)
+	if err != nil {
+		log.Printf("message_insert query error: %v", err)
+		writeError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+
+	var insertedID, insertedChannelID, insertedAuthorID int64
+	var insertedContent string
+	var insertedCreatedAt time.Time
+
+	if err := row.Scan(&insertedID, &insertedChannelID, &insertedAuthorID, &insertedContent, &insertedCreatedAt); err != nil {
+		log.Printf("message_insert scan error: %v", err)
+		writeError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+
+	// Get user info and rank
+	serverID, _ := m.getChannelServerID(r.Context(), step, channelIDInt)
+	ranks := m.fetchPageRanks(r.Context(), step, serverID, []int64{userIDInt})
+
+	// Fetch user name from current_user query
+	userName := "User"
+	userRow, err := m.db.QueryRow(r.Context(), "current_user", step, userIDInt)
+	if err == nil {
+		var uid int64
+		var uname string
+		if userRow.Scan(&uid, &uname) == nil {
+			userName = uname
+		}
+	}
+
+	resp := model.MessageResponse{
+		ID:        strconv.FormatInt(insertedID, 10),
+		ChannelID: strconv.FormatInt(insertedChannelID, 10),
+		Content:   insertedContent,
+		CreatedAt: insertedCreatedAt,
 		Author: model.Author{
-			ID:   userID,
-			Name: "MockUser", // TODO: look up from DB
-			Rank: 42,
-			MMR:  1500,
+			ID:   strconv.FormatInt(insertedAuthorID, 10),
+			Name: userName,
 		},
 	}
 
-	writeJSON(w, http.StatusCreated, mockMessage)
+	if rank, ok := ranks[userIDInt]; ok {
+		resp.Author.Rank = rank.Rank
+		resp.Author.MMR = rank.MMR
+	}
+
+	writeJSON(w, http.StatusCreated, resp)
 }
 
 // SearchMessages handles GET /servers/{serverId}/search
 // Query params: q (search text), limit (1-25, default 25)
 func (m *Messaging) SearchMessages(w http.ResponseWriter, r *http.Request) {
-	if _, ok := pathID(w, r, "serverId"); !ok {
+	serverID, ok := pathID(w, r, "serverId")
+	if !ok {
 		return
 	}
 
@@ -296,36 +594,85 @@ func (m *Messaging) SearchMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// TODO: Replace with real query based on mode:
-	// Mode 1 (A0-A4): SELECT ... FROM messages_raw WHERE server_name = $1 AND content LIKE '%' || $2 || '%'
-	// Mode 1 (A5): SELECT ... FROM messages_raw WHERE server_name = $1 AND content ILIKE '%' || $2 || '%' (pg_trgm GIN)
-	// Mode 2/3 (A7+): SELECT ... FROM messages m JOIN channels c ON m.channel_id = c.id
-	//                  WHERE c.server_id = $1 AND m.content_tsv @@ plainto_tsquery('simple', $2)
+	step := middleware.ModeFromContext(r.Context())
 
-	now := time.Now()
-	// Mock channel ID for search results (would come from DB join in real query)
-	mockChannelID := "1001"
-	mockResults := model.SearchResult{
-		Messages: []model.MessageResponse{
-			{
-				ID:        "1789234567890100001",
-				ChannelID: mockChannelID,
-				Content:   "that baron call was clean",
-				CreatedAt: now.Add(-3 * time.Minute),
-				Author:    model.Author{ID: "1789000000000000003", Name: "Zeus", Rank: 3, MMR: 2050},
-			},
-			{
-				ID:        "1789234567890100002",
-				ChannelID: mockChannelID,
-				Content:   "baron spawns in 2 mins",
-				CreatedAt: now.Add(-10 * time.Minute),
-				Author:    model.Author{ID: "1789000000000000004", Name: "Canyon", Rank: 4, MMR: 2000},
-			},
-		},
+	// If no DB, return mock data
+	if m.db == nil {
+		now := time.Now()
+		mockChannelID := "1001"
+		mockMessages := []model.MessageResponse{
+			{ID: "1789234567890100001", ChannelID: mockChannelID, Content: "that baron call was clean", CreatedAt: now.Add(-3 * time.Minute), Author: model.Author{ID: "1789000000000000003", Name: "Zeus", Rank: 3, MMR: 2050}},
+			{ID: "1789234567890100002", ChannelID: mockChannelID, Content: "baron spawns in 2 mins", CreatedAt: now.Add(-10 * time.Minute), Author: model.Author{ID: "1789000000000000004", Name: "Canyon", Rank: 4, MMR: 2000}},
+		}
+		writeJSON(w, http.StatusOK, model.SearchResult{
+			Messages: mockMessages[:min(limit, len(mockMessages))],
+		})
+		return
 	}
 
-	mockResults.Messages = mockResults.Messages[:min(limit, len(mockResults.Messages))]
-	writeJSON(w, http.StatusOK, mockResults)
+	serverIDInt, _ := strconv.ParseInt(serverID, 10, 64)
+
+	// server_search query uses different variants:
+	// A0-A5: server_search__raw (LIKE substring)
+	// A6: server_search__substring (LIKE with 3NF)
+	// A7-A8: server_search__fts (tsvector full-text)
+	// A8b+: server_search__guild (tsvector with server_id denormalized)
+	rows, err := m.db.Query(r.Context(), "server_search", step, serverIDInt, query, limit)
+	if err != nil {
+		log.Printf("server_search query error: %v", err)
+		writeError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+	defer rows.Close()
+
+	var messages []model.MessageResponse
+	var authorIDs []int64
+	authorIDSet := make(map[int64]bool)
+
+	for rows.Next() {
+		var id, chID, srvID, authorID int64
+		var authorName, content string
+		var createdAt time.Time
+
+		if err := rows.Scan(&id, &chID, &srvID, &authorID, &authorName, &content, &createdAt); err != nil {
+			log.Printf("server_search scan error: %v", err)
+			writeError(w, http.StatusInternalServerError, "database error")
+			return
+		}
+
+		messages = append(messages, model.MessageResponse{
+			ID:        strconv.FormatInt(id, 10),
+			ChannelID: strconv.FormatInt(chID, 10),
+			Content:   content,
+			CreatedAt: createdAt,
+			Author: model.Author{
+				ID:   strconv.FormatInt(authorID, 10),
+				Name: authorName,
+			},
+		})
+
+		if !authorIDSet[authorID] {
+			authorIDSet[authorID] = true
+			authorIDs = append(authorIDs, authorID)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("server_search rows error: %v", err)
+		writeError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+
+	// Fetch ranks
+	ranks := m.fetchPageRanks(r.Context(), step, serverIDInt, authorIDs)
+	for i := range messages {
+		authorID, _ := strconv.ParseInt(messages[i].Author.ID, 10, 64)
+		if rank, ok := ranks[authorID]; ok {
+			messages[i].Author.Rank = rank.Rank
+			messages[i].Author.MMR = rank.MMR
+		}
+	}
+
+	writeJSON(w, http.StatusOK, model.SearchResult{Messages: messages})
 }
 
 // RegisterRoutes registers all messaging routes on the given mux.
