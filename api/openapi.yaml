@@ -522,15 +522,20 @@ paths:
       tags: [Runner]
       summary: Start one signed k6 run
       description: |
-        Documents existing loadtest/runner behavior, not the older role-file
-        signing format. Both headers are mandatory; the exact timestamp,
-        uppercase method, path without query string and raw request bytes are
-        signed. Only one run may be active. Preset script must exist locally.
+        Documents loadtest/runner behavior as implemented in PR #46, not the
+        older role-file signing format. All three headers are mandatory; the
+        exact timestamp, nonce, uppercase method, path without query string and
+        raw request bytes are signed. A nonce is single-use: reuse returns 401
+        even if the first request failed, 503 means the runner's nonce cache is
+        full, and bodies over 1 MiB get 413. The old two-header format is
+        rejected. Xian's security review (#42) is still pending. Only one run
+        may be active. Preset script must exist locally.
         The generic runner accepts rates up to 5000, but the project's measured
         ladder tops out at 1500. Its syntax permits steps not in our ladder;
         the admin UI must restrict selection to approved active steps.
       security:
         - RunnerTimestamp: []
+          RunnerNonce: []
           RunnerSignature: []
       requestBody:
         required: true
@@ -558,6 +563,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: Request body exceeds 1 MiB.
         '409':
           description: Another run is active; id identifies that run.
           content:
@@ -583,12 +590,13 @@ paths:
       tags: [Runner]
       summary: Read a running or completed run record
       description: |
-        Sign a GET with an empty body. passed means k6 exit 0, failed means
+        Sign a GET with an empty body and a fresh nonce. passed means k6 exit 0, failed means
         threshold exit 99, and error means another execution failure.
         Records live in runner memory; a runner restart loses lookup history,
         although summaries already written under results/ remain on disk.
       security:
         - RunnerTimestamp: []
+          RunnerNonce: []
           RunnerSignature: []
       responses:
         '200':
@@ -614,7 +622,7 @@ paths:
       tags: [Runner]
       summary: Read live client-side k6 metrics followed by the final summary
       description: |
-        Signed GET, empty body. Ordinary SSE data frames carry live metric JSON
+        Signed GET, empty body, fresh nonce per request. Ordinary SSE data frames carry live metric JSON
         once per second. p95_ms is CLIENT-side k6 latency, not the server-side
         benchmark gate. The event named done carries the raw summary or null,
         not a RunRecord. Late subscribers see future metrics only; an already
@@ -623,6 +631,7 @@ paths:
         transport/signing boundary requires Xian/Aidan approval before UI work.
       security:
         - RunnerTimestamp: []
+          RunnerNonce: []
           RunnerSignature: []
       responses:
         '200':
@@ -673,14 +682,24 @@ components:
       type: apiKey
       in: header
       name: X-Timestamp
-      description: Unix seconds within 300 seconds of runner time; signed verbatim.
+      description: Unix seconds, digits only, within 300 seconds (inclusive) of runner time; signed verbatim.
+    RunnerNonce:
+      type: apiKey
+      in: header
+      name: X-Nonce
+      description: |
+        32 lowercase hex characters (16 random bytes), unique per request.
+        The runner reserves each nonce before the handler runs and rejects
+        reuse with 401 until 10 minutes after acceptance and until its
+        timestamp is outside the skew window. Implemented in PR #46; Xian's
+        security review (#42) is pending.
     RunnerSignature:
       type: apiKey
       in: header
       name: X-Signature
       description: |
         sha256=<lowercase hex HMAC-SHA256> using K6_RUNNER_HMAC_KEY over
-        timestamp + "\n" + METHOD + "\n" + path + "\n" + raw body.
+        timestamp + "\n" + nonce + "\n" + METHOD + "\n" + path + "\n" + raw body.
         The path excludes the query string; GET body is empty. Keep this key
         out of git, URLs, logs and bundled frontend configuration.
   parameters:
