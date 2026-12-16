@@ -1,0 +1,91 @@
+{
+  "tested_at": "2026-12-16T12:56:07.710Z",
+  "postgres": "PostgreSQL 17.11 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit",
+  "fixture": true,
+  "burst_matches": 10000,
+  "checks": [
+    "registry files, sample arguments and unique step mappings",
+    "paired seed, unique raw identities and memberships",
+    "baseline raw tables have no indexes and autovacuum is disabled",
+    "rating_server_lock is a no-op before A11",
+    "A0: applicable SQL prepares and EXPLAIN executes with rollback",
+    "A0: stable ordered rows and exact tied ranks",
+    "A1: applicable SQL prepares and EXPLAIN executes with rollback",
+    "A1: stable ordered rows and exact tied ranks",
+    "A1b: applicable SQL prepares and EXPLAIN executes with rollback",
+    "A1b: stable ordered rows and exact tied ranks",
+    "A2: applicable SQL prepares and EXPLAIN executes with rollback",
+    "A2: stable ordered rows and exact tied ranks",
+    "A3: applicable SQL prepares and EXPLAIN executes with rollback",
+    "A3: stable ordered rows and exact tied ranks",
+    "A4: applicable SQL prepares and EXPLAIN executes with rollback",
+    "A4: stable ordered rows and exact tied ranks",
+    "A5: applicable SQL prepares and EXPLAIN executes with rollback",
+    "A5: stable ordered rows and exact tied ranks",
+    "A6: applicable SQL prepares and EXPLAIN executes with rollback",
+    "A6: stable ordered rows and exact tied ranks",
+    "A7: applicable SQL prepares and EXPLAIN executes with rollback",
+    "A7: stable ordered rows and exact tied ranks",
+    "A8: applicable SQL prepares and EXPLAIN executes with rollback",
+    "A8: stable ordered rows and exact tied ranks",
+    "A8b: applicable SQL prepares and EXPLAIN executes with rollback",
+    "A8b: stable ordered rows and exact tied ranks",
+    "A10: applicable SQL prepares and EXPLAIN executes with rollback",
+    "A10: stable ordered rows and exact tied ranks",
+    "A11: applicable SQL prepares and EXPLAIN executes with rollback",
+    "A11: stable ordered rows and exact tied ranks",
+    "exclusive cursor and deep OFFSET boundary",
+    "A7 full-text semantics intentionally differ from substring",
+    "substring search treats % _ and \\ as literal text",
+    "A11 database accepts every request mode once the server lock is taken",
+    "A8b server integrity and A11 lock guard",
+    "match ledger rejects incomplete commits",
+    "concurrent cross-representation retry claim applies once",
+    "10000-match burst: exact buckets, preserved sum, committed summaries, zero deadlocks",
+    "reverse ladder preserves all messages and removes later objects",
+    "final initializer matches migrated A11 column catalog"
+  ],
+  "benchmark": false,
+  "full_seed": false,
+  "host_a": false,
+  "sql_source_commit": "2266d8b0c9740a4ff4930a6224f1187cff4b9654",
+  "go_toolchain": "go1.27.5 windows/amd64",
+  "explain": {
+    "status": "passed",
+    "database": "native PostgreSQL 17.11",
+    "real_database_tests": [
+      "TestPostgres",
+      "TestRatingWritePlansRespectPhysicalA11"
+    ],
+    "vet": "passed",
+    "reproduced_unguarded_sqlstate": "55000",
+    "ratings_and_buckets_unchanged_after_rollback": true
+  },
+  "messaging_review": {
+    "pull_request": 48,
+    "commit": "b12c2c6aa88169adc331dddd7b4cc8b8b4c82c81",
+    "database": "native PostgreSQL 17.11",
+    "acceptance": "blocked by reproduced defects",
+    "offset_page_1_equals_page_2": true,
+    "nonmember_insert": {
+      "A6": { "http_status": 500, "persisted_rows": 0 },
+      "A10": { "http_status": 201, "persisted_rows": 1 }
+    },
+    "A0_A4_first_author_rank_mmr": [187, 1425],
+    "A0_pooling_concern": "source review; expected fresh connection per request"
+  },
+  "consumer_review": {
+    "pull_request": 47,
+    "commit": "a5c147da132c75337d4322ecdb6448ce04c5b443",
+    "database": "native PostgreSQL 17.11",
+    "packages": [
+      "api/itest",
+      "api/match",
+      "api/rank",
+      "api/elo"
+    ],
+    "tests": "passed",
+    "vet": "passed",
+    "database_tests_skipped": false
+  }
+}

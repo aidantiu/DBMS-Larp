@@ -2,7 +2,7 @@
 owner: JC
 status: Accepted
 spec_version: 2
-last_updated: 2026-12-15
+last_updated: 2026-12-16
 ---
 
 # 03 SQL architecture: JC
@@ -25,7 +25,7 @@ Own every table, index and query plan, so each ablation step changes exactly one
 | `db/migrations/ablation/A1b.sql` | 3 | `VACUUM FULL` on the `*_raw` tables and autovacuum back on; `down` restores the bloat snapshot |
 | `db/3nf_fast.sql` | 2 | All 3NF tables, keys, foreign keys, partitions and Mode 2 indexes |
 | `db/migrations/ablation/A2.sql` to `A11.sql` | 3 | Each file adds or drops only its step's objects and has a matching `<STEP>.down.sql`; files manage their own transactions (`loadtest/run-step.sh` runs them as-is) |
-| `db/queries/` named query set | 3 | Every API query exists as a named, parameterized file (`<name>.sql`); these are also the `/explain` allowlist. A `<name>.args` file with one line of sample SQL literals for `$1, $2, ...` lets `loadtest/run-step.sh` save its EXPLAIN plan |
+| `db/queries/` named query set | 3 | The manifest resolves each logical query/step to a parameterized `<name>__<variant>.sql` and matching `.args` sample; API consumers and `/explain` use the same allowlist |
 | Rank bucket trigger | 3 | Bucket counts match a full recount after a 10,000-match burst |
 | EXPLAIN evidence | 4 | `EXPLAIN (ANALYZE, BUFFERS)` for every query at every step saved in `results/` |
 
@@ -78,7 +78,7 @@ This is the final shape. Benchmark bootstrap is unpartitioned without `content_t
 
 `rating_buckets(server_id, bucket, players)`, with PostgreSQL integer `bucket = mmr / 25`. A11 backfills counts and creates INSERT/UPDATE/DELETE triggers. Exact rank sums higher buckets and counts the lexicographically greater `(mmr,user_id)` tuples in the current bucket using bounded index predicates. Negative ratings and integer extremes remain exact.
 
-At A11 every writer acquires `lock_rating_server(server_id)` before locking player rows in ascending ID order. A guard trigger rejects missing server locks and rating-key changes; the AFTER trigger updates bucket counts in the same transaction. This server-level serialization is part of A11's measured write cost, not a claim that bucket writes scale without contention.
+Every writer calls `lock_rating_server(server_id)` before locking player rows in ascending ID order. The shared entrypoint is a no-op before physical A11; A11 replaces it with the advisory lock and a transaction-local guard marker. Earlier-mode requests on a physically A11 database therefore obey the guard too. The AFTER trigger updates bucket counts in the same transaction. This server-level serialization is part of A11's measured write cost, not a claim that bucket writes scale without contention.
 
 ### Query and rollback contracts
 
@@ -88,10 +88,12 @@ Only A1b/A2/A5/A6/A7/A8/A8b/A11 have SQL migrations. Ordinary down files reverse
 
 ### Delivery status
 
-- Implemented locally: schema entrypoints, staged migration pairs, 21 logical queries, query registry, deterministic fixture, exact buckets, SQL integration suite and harness corrections/tests.
-- Local validation and fixture plans are in [results/local-jc](../../results/local-jc/README.md); these are not full-seed or benchmark evidence.
-- Pending handoffs: Ethan's approved full seed and representative arguments; Aidan's design/harness review and cold-restore acceptance; James/Daniel/Xian's SQL-consumer reviews and API integration.
-- Keep issues #13/#20 and the daily acceptance checkboxes open until their required seed, review and measured evidence exist.
+- [PR #45](https://github.com/aidantiu/DBMS-Larp/pull/45) merged on 16 December with Aidan's approval and Accepted ADR-0029. It includes the schemas, migration pairs, 21 logical queries, buckets and harness corrections. Its final pinned PostgreSQL 17.12 CI passed 40 SQL checks including the 10,000-match burst.
+- [Onboarding deep-history handoff](../../results/jc-deep-history/README.md) records matching 50-row OFFSET/keyset results after skipping 20,000 messages. Peer acceptance remains pending.
+- [Consumer review](../reviews/2026-12-16-jc-sql-integration.md) covers Daniel's PR #47, reproduced OFFSET/COPY integration findings in James's PR #48 and the EXPLAIN rating-lock regression. PR #47 proposes two additional named queries; they are not yet part of merged main.
+- [Local validation](../../results/local-jc/README.md) remains fixture evidence. Full-seed sizes/bloat/arguments, restore and A6/A8 timings, real cold-restore acceptance and benchmark plans remain pending Ethan/Aidan.
+- [16 December validation](../../results/jc-validation-2026-12-16/README.md) records the updated 40-check SQL run, EXPLAIN endpoint regression and independent native tests of Daniel's integration.
+- Keep issues #13/#20 open until their remaining full-seed and measured-evidence criteria are met.
 
 ### Maintenance settings
 
@@ -101,11 +103,13 @@ Only A1b/A2/A5/A6/A7/A8/A8b/A11 have SQL migrations. Ordinary down files reverse
 
 ## Tasks by phase
 
-- [ ] Mon 14 Dec: `0nf_slow.sql` and `3nf_fast.sql`, loaded empty and reviewed with Aidan
-- [ ] Tue 15 Dec: load Ethan's seed, `VACUUM (ANALYZE)`, record sizes; named query set
-- [ ] Wed 16 Dec: ablation migrations A2 to A11 with `down` files; bucket trigger; review James Russel's and Daniel's queries
-- [ ] Thu 17 Dec: EXPLAIN evidence for every step; flag heap fetches on index-only scans
-- [ ] Fri 18 Dec: EXPLAIN analysis for the report
+- [x] Mon 14 Dec milestone, accepted 16 Dec: both schema entrypoints load empty and Aidan reviewed/merged #45
+- [x] Tue 15 Dec query handoff, merged 16 Dec: named messaging/rank queries, typed registry and sample arguments
+- [ ] Tue 15 Dec remaining acceptance: load Ethan's approved seed, vacuum normalized data/ANALYZE bloated raw data, record sizes and real/synthetic split
+- [x] Wed 16 Dec: SQL migration pairs through A11, bucket trigger and 10,000-match fixture correctness
+- [x] Wed 16 Dec: review current messaging and leaderboard SQL integration; findings and remaining API-owner work recorded in the consumer review
+- [ ] Thu 17 Dec: full-seed EXPLAIN evidence for every step, heap fetches and partition/bucket write-cost measurements with Aidan
+- [ ] Fri 18 Dec: final EXPLAIN analysis for Jerico from measured benchmark results; preliminary local analysis is available
 
 ## Risks and open questions
 

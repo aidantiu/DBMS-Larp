@@ -73,7 +73,7 @@ An Architecture Decision Record is required when the build differs from the spec
 - Performance claims link to a file in `results/` or a saved `EXPLAIN (ANALYZE, BUFFERS)` plan.
 - Compare plans on **buffers and plan shape**, not only milliseconds. Laptop timings are noisy.
 - A faster query must return the **same rows in the same order** as the one it replaces.
-- Every named API query is one file in `db/queries/<name>.sql`. A `<name>.args` file holds one line of sample SQL literals so `run-step.sh` can save its plan.
+- Every named API query resolves through `db/queries/manifest.json` to its step's `<name>__<variant>.sql` and matching `.args` sample. The samples hold one line of trusted operator-authored SQL literals for evidence capture; API values are driver-bound ([ADR-0029](../adr/0029-sql-delivery-and-reproducible-ablation.md)).
 
 ## Secrets
 

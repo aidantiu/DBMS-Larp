@@ -2,10 +2,10 @@ name: database
 
 on:
   pull_request:
-    paths: ["db/**", "loadtest/**", ".github/workflows/database.yml"]
+    paths: ["db/**", "api/explain/**", "api/go.mod", "api/go.sum", "loadtest/**", ".github/workflows/database.yml"]
   push:
     branches: [main]
-    paths: ["db/**", "loadtest/**", ".github/workflows/database.yml"]
+    paths: ["db/**", "api/explain/**", "api/go.mod", "api/go.sum", "loadtest/**", ".github/workflows/database.yml"]
 
 permissions:
   contents: read
@@ -29,6 +29,7 @@ jobs:
       PGPORT: '5432'
       PGUSER: jc_test
       PGPASSWORD: local-test-only
+      EXPLAIN_TEST_DATABASE_URL: postgres://jc_test:local-test-only@127.0.0.1:5432/postgres?sslmode=disable
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,6 +41,13 @@ jobs:
         run: node db/tools/registry.mjs
       - name: SQL integration and 10000-match burst
         run: node db/tools/test.mjs
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          cache: false
+      - name: Named-query EXPLAIN integration with physical A11
+        working-directory: api
+        run: go test -race -count=1 -v ./explain
       - name: Harness orchestration and shell syntax
         run: |
           bash -n loadtest/run-step.sh loadtest/run-ablation.sh loadtest/pg-snapshot.sh

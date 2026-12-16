@@ -219,20 +219,16 @@ func TestDatabaseErrorsAreClassified(t *testing.T) {
 // TestPostgres runs against a real database when EXPLAIN_TEST_DATABASE_URL is set.
 // It proves bound parameters reach EXPLAIN ANALYZE and that writes are rolled back.
 func TestPostgres(t *testing.T) {
-	url := os.Getenv("EXPLAIN_TEST_DATABASE_URL")
-	if url == "" {
-		t.Skip("EXPLAIN_TEST_DATABASE_URL not set")
-	}
+	url := isolatedPostgresURL(t)
 	ctx := context.Background()
 	conn, err := pgx.Connect(ctx, url)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = conn.Close(ctx) }()
-	if _, err := conn.Exec(ctx, `DROP TABLE IF EXISTS t; CREATE TABLE t (id bigint PRIMARY KEY, channel_id bigint, body text)`); err != nil {
+	if _, err := conn.Exec(ctx, `CREATE TABLE t (id bigint PRIMARY KEY, channel_id bigint, body text)`); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = conn.Exec(ctx, `DROP TABLE IF EXISTS t`) })
 
 	exec, err := NewPgExecutor(ctx, url)
 	if err != nil {
