@@ -1,8 +1,8 @@
 ---
 owner: Joshua
-status: Proposed
+status: Accepted
 spec_version: 2
-last_updated: 2026-12-16
+last_updated: 2026-12-17
 id: ADR-0028
 title: "Frontend-only branch work against the draft contracts"
 date: 2026-12-15
@@ -25,9 +25,9 @@ Joshua requested frontend-only branch development of `/admin` and `/app` against
 
 Frontend interactions were developed for browser review while endpoint owners reviewed the contracts. That work preceded completion of the architecture-first gate and requires an explicit decision rather than implied approval from a code review or passing checks.
 
-## Proposed decision
+## Decision
 
-Aidan may approve frontend-only development on the isolated branch under these conditions. This ADR remains Proposed until his explicit decision; it does not itself authorize further gated implementation or retroactively approve the existing work.
+Aidan approved frontend-only development on the isolated branch on 17 December 2026 ([PR #49](https://github.com/aidantiu/DBMS-Larp/pull/49)), under these conditions. The approval covers only this workflow exception. It does not authorize other gated implementation, and it does not approve the endpoint or security contracts.
 
 - Use the versioned OpenAPI drafts for types and mock response shapes.
 - Enable mocks only through an explicit development mode. Never silently replace a failed real API with mock data or present synthetic runs/plans as benchmark evidence.
@@ -38,7 +38,7 @@ Aidan may approve frontend-only development on the isolated branch under these c
 
 ## Consequences
 
-If approved, the team can review working browser interactions while endpoint owners review the contract. The branch remains an unmerged frontend implementation, not a production delivery or authorization to weaken the security boundary. Until that approval, ADR-0018 remains unchanged.
+The team can review working browser interactions while endpoint owners review the contract. The branch remains an unmerged frontend implementation, not a production delivery or authorization to weaken the security boundary. ADR-0018's merge and deployment gate is unchanged.
 
 ## Evidence
 
