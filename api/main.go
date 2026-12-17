@@ -6,6 +6,8 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/aidantiu/DBMS-Larp/api/cache"
@@ -52,70 +54,69 @@ func healthHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// run holds the server's lifetime so its deferred cleanups (batcher flush, pool
+// close) run on shutdown; log.Fatal would skip them.
+func run() error {
 	cfg := loadConfig()
 
 	ids, err := snowflake.FromEnv()
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	registry, err := explain.LoadRegistry(cfg.queryDir)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	log.Printf("explain: %d allowlisted queries from QUERY_DIR=%q", registry.Len(), cfg.queryDir)
 	var explainer explain.Executor
 	if cfg.databaseURL != "" {
 		pg, err := explain.NewPgExecutor(context.Background(), cfg.databaseURL)
 		if err != nil {
-			log.Fatal(err)
+			return err
 		}
 		defer pg.Close()
 		explainer = pg
 	}
 
-	// Initialize database connections
+	// Messaging and leaderboard routes answer 503 until DATABASE_URL is set.
 	var conns handler.Conns
+	var queries *handler.Queries
 	if cfg.databaseURL != "" {
 		st, err := store.Open(context.Background(), cfg.databaseURL)
 		if err != nil {
-			log.Fatal(err)
+			return err
 		}
 		defer st.Close()
 		conns = st
-		log.Printf("database: connected")
-	} else {
-		log.Printf("database: running without database (mock mode)")
+		if queries, err = handler.LoadQueries(cfg.queryDir); err != nil {
+			return err
+		}
 	}
 
-	// Initialize messaging DB wrapper with query manifest
-	db, err := handler.NewDB(context.Background(), cfg.databaseURL, cfg.queryDir)
-	if err != nil {
-		log.Fatal(err)
-	}
-	if db != nil {
-		defer db.Close()
-	}
-
-	// Initialize Redis cache for Mode 3 (latest-page cache + singleflight)
+	// Redis backs the Mode 3 latest-page cache; the API runs without it.
 	var msgCache *cache.Cache
 	if cfg.redisAddr != "" {
 		msgCache = cache.New(cfg.redisAddr)
-		if msgCache != nil {
-			if err := msgCache.Ping(context.Background()); err != nil {
-				log.Printf("cache: Redis unavailable at %s: %v", cfg.redisAddr, err)
-				msgCache = nil
-			} else {
-				log.Printf("cache: connected to Redis at %s", cfg.redisAddr)
-			}
+		if err := msgCache.Ping(context.Background()); err != nil {
+			log.Printf("cache: Redis unavailable at %s: %v", cfg.redisAddr, err)
+			_ = msgCache.Close()
+			msgCache = nil
+		} else {
+			log.Printf("cache: connected to Redis at %s", cfg.redisAddr)
 		}
 	}
 
 	// Application routes register here; they all require a demo identity.
 	app := http.NewServeMux()
-	messaging := handler.NewMessaging(db, ids)
-	messaging.SetCache(msgCache) // Enable Mode 3 cache if Redis is available
-	defer messaging.Close()      // Stop batcher and close cache on shutdown
+	messaging := handler.NewMessaging(conns, queries, ids)
+	messaging.SetCache(msgCache)
+	defer messaging.Close() // runs after the server drains: flushes queued batch writes
 	messaging.RegisterRoutes(app)
 	handler.NewLeaderboard(conns, ids).RegisterRoutes(app)
 	app.Handle("POST /explain", explain.NewHandler(registry, explainer))
@@ -145,8 +146,19 @@ func main() {
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
+	sig, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- srv.ListenAndServe() }()
 	log.Printf("API server listening on %s (global mode %s)", cfg.addr, cfg.globalMode)
-	if err := srv.ListenAndServe(); err != nil {
-		log.Fatal(err)
+
+	select {
+	case err := <-serveErr:
+		return err
+	case <-sig.Done():
 	}
+	log.Printf("shutting down: draining requests")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return srv.Shutdown(shutdownCtx)
 }

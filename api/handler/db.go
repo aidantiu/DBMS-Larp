@@ -1,37 +1,28 @@
-// Package handler provides HTTP handlers for the messaging API.
 package handler
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/aidantiu/DBMS-Larp/api/store"
 )
 
-// DB wraps a pgxpool.Pool with mode-aware query resolution.
-type DB struct {
-	pool    *pgxpool.Pool
-	queries map[string]query // name -> query definition
-}
-
-type query struct {
-	params []string          // parameter types
-	sqlFor map[string]string // step -> SQL
+// Queries resolves JC's named queries (db/queries/manifest.json) to the SQL
+// variant of a step. Connections come from the caller, so A0 keeps its
+// per-request connection and later steps borrow from the pool.
+type Queries struct {
+	sqlFor map[string]map[string]string // name -> step -> SQL
 }
 
 type manifest struct {
 	Queries []struct {
-		Name       string `json:"name"`
-		Parameters []struct {
-			Name string `json:"name"`
-			Type string `json:"type"`
-		} `json:"parameters"`
+		Name     string `json:"name"`
 		Variants []struct {
 			File  string   `json:"file"`
 			Steps []string `json:"steps"`
@@ -39,119 +30,74 @@ type manifest struct {
 	} `json:"queries"`
 }
 
-// NewDB connects to the database and loads query definitions from queryDir.
-func NewDB(ctx context.Context, databaseURL, queryDir string) (*DB, error) {
-	if databaseURL == "" {
-		return nil, nil // No database configured
-	}
-
-	cfg, err := pgxpool.ParseConfig(databaseURL)
-	if err != nil {
-		return nil, err
-	}
-	cfg.ConnConfig.RuntimeParams["application_name"] = "dbms-api"
-
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		return nil, err
-	}
-
-	db := &DB{pool: pool, queries: make(map[string]query)}
-	if err := db.loadQueries(queryDir); err != nil {
-		pool.Close()
-		return nil, err
-	}
-
-	return db, nil
-}
-
-// loadQueries reads manifest.json and SQL files from dir.
-func (db *DB) loadQueries(dir string) error {
+// LoadQueries reads manifest.json and the SQL files it names from dir.
+func LoadQueries(dir string) (*Queries, error) {
 	if dir == "" {
-		return nil
+		return nil, fmt.Errorf("messaging: QUERY_DIR is required when DATABASE_URL is set")
 	}
-
 	raw, err := os.ReadFile(filepath.Join(dir, "manifest.json")) // #nosec G304 -- operator-configured QUERY_DIR
 	if err != nil {
-		if _, ok := err.(*fs.PathError); ok {
-			return nil // No manifest, queries stay empty
-		}
-		return err
+		return nil, fmt.Errorf("messaging: %w", err)
 	}
-
 	var m manifest
 	if err := json.Unmarshal(raw, &m); err != nil {
-		return fmt.Errorf("manifest: %w", err)
+		return nil, fmt.Errorf("messaging: manifest: %w", err)
 	}
-
-	for _, q := range m.Queries {
-		entry := query{sqlFor: make(map[string]string)}
-		for _, p := range q.Parameters {
-			entry.params = append(entry.params, p.Type)
-		}
-		for _, v := range q.Variants {
-			text, err := os.ReadFile(filepath.Join(dir, v.File)) // #nosec G304 -- file from manifest.json
+	q := &Queries{sqlFor: make(map[string]map[string]string, len(m.Queries))}
+	for _, entry := range m.Queries {
+		steps := make(map[string]string)
+		for _, v := range entry.Variants {
+			text, err := os.ReadFile(filepath.Join(dir, v.File)) // #nosec G304 -- file named by manifest.json
 			if err != nil {
-				return err
+				return nil, fmt.Errorf("messaging: %w", err)
 			}
-			stmt := strings.TrimSpace(string(text))
-			stmt = strings.TrimSuffix(stmt, ";")
+			stmt := strings.TrimSuffix(strings.TrimSpace(string(text)), ";")
 			for _, step := range v.Steps {
-				entry.sqlFor[step] = stmt
+				steps[step] = stmt
 			}
 		}
-		db.queries[q.Name] = entry
+		q.sqlFor[entry.Name] = steps
 	}
-
-	return nil
+	return q, nil
 }
 
-// Close releases the connection pool.
-func (db *DB) Close() {
-	if db != nil && db.pool != nil {
-		db.pool.Close()
+// sqlStep picks the SQL variant for a step. The registry stops at A11 (Mode 2);
+// the Mode 3 steps A12 and A13 run Mode 2's SQL and add Redis on top.
+func sqlStep(step string) string {
+	if step == "A12" || step == "A13" {
+		return "A11"
 	}
+	return step
 }
 
-// Pool returns the underlying pgxpool for direct access when needed.
-func (db *DB) Pool() *pgxpool.Pool {
-	return db.pool
-}
-
-// QuerySQL returns the SQL for a named query at the given step.
-func (db *DB) QuerySQL(name, step string) (string, bool) {
-	q, ok := db.queries[name]
+// SQL returns the SQL of a named query at a step.
+func (q *Queries) SQL(name, step string) (string, error) {
+	sql, ok := q.sqlFor[name][sqlStep(step)]
 	if !ok {
-		return "", false
+		return "", fmt.Errorf("no query %q for step %s", name, step)
 	}
-	sql, ok := q.sqlFor[step]
-	return sql, ok
+	return sql, nil
 }
 
-// Query executes a named query with mode-aware SQL selection.
-func (db *DB) Query(ctx context.Context, name, step string, args ...any) (pgx.Rows, error) {
-	sql, ok := db.QuerySQL(name, step)
-	if !ok {
-		return nil, fmt.Errorf("no query %q for step %s", name, step)
+// Query runs a named query on db.
+func (q *Queries) Query(ctx context.Context, db store.DB, name, step string, args ...any) (pgx.Rows, error) {
+	sql, err := q.SQL(name, step)
+	if err != nil {
+		return nil, err
 	}
-	return db.pool.Query(ctx, sql, args...)
+	return db.Query(ctx, sql, args...)
 }
 
-// QueryRow executes a named query expecting exactly one row.
-func (db *DB) QueryRow(ctx context.Context, name, step string, args ...any) (pgx.Row, error) {
-	sql, ok := db.QuerySQL(name, step)
-	if !ok {
-		return nil, fmt.Errorf("no query %q for step %s", name, step)
+// QueryRow runs a named query on db and returns its first row.
+func (q *Queries) QueryRow(ctx context.Context, db store.DB, name, step string, args ...any) pgx.Row {
+	sql, err := q.SQL(name, step)
+	if err != nil {
+		return errRow{err}
 	}
-	return db.pool.QueryRow(ctx, sql, args...), nil
+	return db.QueryRow(ctx, sql, args...)
 }
 
-// Exec executes a named query that doesn't return rows.
-func (db *DB) Exec(ctx context.Context, name, step string, args ...any) error {
-	sql, ok := db.QuerySQL(name, step)
-	if !ok {
-		return fmt.Errorf("no query %q for step %s", name, step)
-	}
-	_, err := db.pool.Exec(ctx, sql, args...)
-	return err
-}
+// errRow reports a query-resolution failure through the usual Scan path.
+type errRow struct{ err error }
+
+func (r errRow) Scan(...any) error { return r.err }

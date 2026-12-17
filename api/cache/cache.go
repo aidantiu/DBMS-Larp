@@ -1,12 +1,18 @@
-// Package cache provides a latest-page cache with singleflight deduplication.
-// Used in Mode 3 (A13) to reduce database load under thundering herd conditions.
+// Package cache provides the Mode 3 (A13) latest-page cache with singleflight
+// deduplication, to reduce database load under thundering herd conditions.
+//
+// Each channel has a generation counter in Redis. A cached page lives under a
+// key that embeds the generation it was read at, and a committed write bumps
+// the counter, so every later read misses and an in-flight read of the old
+// generation can only store a page nobody asks for again.
 package cache
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
+	"strconv"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -18,6 +24,12 @@ const (
 	DefaultTTL = 250 * time.Millisecond
 	// KeyPrefix for all cache keys.
 	KeyPrefix = "msg:"
+	// fetchTimeout bounds a shared fetch, which runs independently of the
+	// request that happened to start it.
+	fetchTimeout = 5 * time.Second
+	// generationTTL lets idle channels' counters expire; the longest cached page
+	// lives DefaultTTL, so a counter that is gone can only mean "no live pages".
+	generationTTL = time.Minute
 )
 
 // Cache wraps Redis with singleflight to deduplicate concurrent identical requests.
@@ -62,115 +74,101 @@ func (c *Cache) Ping(ctx context.Context) error {
 	return c.rdb.Ping(ctx).Err()
 }
 
+// GenerationKey is the Redis key of a channel's generation counter.
+func GenerationKey(channelID string) string {
+	return fmt.Sprintf("%sgen:%s", KeyPrefix, channelID)
+}
+
 // PageKey builds the singleflight/cache key for a messages page request.
-// Format: msg:{mode}:{channelId}:{before}:{limit}
-func PageKey(mode, channelID, before string, limit int) string {
-	return fmt.Sprintf("%s%s:%s:%s:%d", KeyPrefix, mode, channelID, before, limit)
+// Format: msg:page:{mode}:{channelId}:{generation}:{before}:{limit}
+func PageKey(mode, channelID string, generation int64, before string, limit int) string {
+	return fmt.Sprintf("%spage:%s:%s:%d:%s:%d", KeyPrefix, mode, channelID, generation, before, limit)
 }
 
-// ChannelPattern returns a pattern to match all keys for a channel.
-// Used for cache invalidation on write.
-func ChannelPattern(channelID string) string {
-	return fmt.Sprintf("%s*:%s:*", KeyPrefix, channelID)
-}
-
-// GetOrFetch returns cached data or calls fetch() and caches the result.
-// Concurrent identical requests share one fetch via singleflight.
-// Returns (data, fromCache, error).
-func (c *Cache) GetOrFetch(ctx context.Context, key string, fetch func() (any, error)) (any, bool, error) {
+// Page returns the page for (mode, channel, before, limit). A hit is served from
+// Redis. On a miss the first caller runs fetch and the identical requests that
+// arrive meanwhile wait for its result (singleflight). Only the latest page
+// (before == "") is stored. fetch must return the page's final bytes.
+//
+// The shared fetch runs on a context detached from every caller, so the first
+// caller cancelling does not fail the callers merged behind it. Redis trouble
+// degrades to a plain fetch. Returns (page, fromCache, error).
+func (c *Cache) Page(ctx context.Context, mode, channelID, before string, limit int, fetch func(ctx context.Context) ([]byte, error)) ([]byte, bool, error) {
 	if c == nil || c.rdb == nil {
-		// Cache disabled, just fetch
-		result, err := fetch()
-		return result, false, err
+		page, err := fetch(ctx)
+		return page, false, err
 	}
 
-	// Try cache first
-	cached, err := c.rdb.Get(ctx, key).Bytes()
-	if err == nil {
-		return cached, true, nil
+	gen, err := c.generation(ctx, channelID)
+	if err != nil {
+		log.Printf("cache: generation read: %v", err)
+		page, err := fetch(ctx)
+		return page, false, err
 	}
-	if err != redis.Nil {
-		log.Printf("cache get error: %v", err)
-	}
+	key := PageKey(mode, channelID, gen, before, limit)
+	cacheable := before == ""
 
-	// Use singleflight to deduplicate concurrent fetches
-	result, err, _ := c.flight.Do(key, func() (any, error) {
-		// Double-check cache (another goroutine may have populated it)
-		cached, err := c.rdb.Get(ctx, key).Bytes()
-		if err == nil {
-			return cached, nil
+	if cacheable {
+		switch page, err := c.rdb.Get(ctx, key).Bytes(); {
+		case err == nil:
+			return page, true, nil
+		case !errors.Is(err, redis.Nil):
+			log.Printf("cache: get: %v", err)
 		}
+	}
 
-		// Fetch from database
-		data, err := fetch()
+	ch := c.flight.DoChan(key, func() (any, error) {
+		fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), fetchTimeout)
+		defer cancel()
+		page, err := fetch(fctx)
 		if err != nil {
 			return nil, err
 		}
-
-		// Cache the result
-		jsonData, err := json.Marshal(data)
-		if err != nil {
-			return data, nil // Return data even if caching fails
+		if cacheable {
+			if err := c.rdb.Set(fctx, key, page, c.ttl).Err(); err != nil {
+				log.Printf("cache: set: %v", err)
+			}
 		}
-
-		if setErr := c.rdb.Set(ctx, key, jsonData, c.ttl).Err(); setErr != nil {
-			log.Printf("cache set error: %v", setErr)
-		}
-
-		return jsonData, nil
+		return page, nil
 	})
-
-	if err != nil {
-		return nil, false, err
+	select {
+	case res := <-ch:
+		if res.Err != nil {
+			return nil, false, res.Err
+		}
+		return res.Val.([]byte), false, nil
+	case <-ctx.Done():
+		return nil, false, ctx.Err()
 	}
-
-	return result, false, nil
 }
 
-// InvalidateChannel removes all cached pages for a channel.
-// Called after a message is sent to that channel.
+// generation reads a channel's counter; a missing counter is generation 0.
+func (c *Cache) generation(ctx context.Context, channelID string) (int64, error) {
+	s, err := c.rdb.Get(ctx, GenerationKey(channelID)).Result()
+	if errors.Is(err, redis.Nil) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return strconv.ParseInt(s, 10, 64)
+}
+
+// InvalidateChannel makes every cached page of a channel unreachable by bumping
+// its generation. Call it after the write has committed.
 func (c *Cache) InvalidateChannel(ctx context.Context, channelID string) error {
 	if c == nil || c.rdb == nil {
 		return nil
 	}
-
-	pattern := ChannelPattern(channelID)
-
-	// Use SCAN to find matching keys (safer than KEYS for production)
-	var cursor uint64
-	var keysDeleted int
-	for {
-		keys, nextCursor, err := c.rdb.Scan(ctx, cursor, pattern, 100).Result()
-		if err != nil {
-			return err
-		}
-
-		if len(keys) > 0 {
-			if err := c.rdb.Del(ctx, keys...).Err(); err != nil {
-				return err
-			}
-			keysDeleted += len(keys)
-		}
-
-		cursor = nextCursor
-		if cursor == 0 {
-			break
-		}
-	}
-
-	if keysDeleted > 0 {
-		log.Printf("cache: invalidated %d keys for channel %s", keysDeleted, channelID)
-	}
-	return nil
+	pipe := c.rdb.TxPipeline()
+	pipe.Incr(ctx, GenerationKey(channelID))
+	pipe.Expire(ctx, GenerationKey(channelID), generationTTL)
+	_, err := pipe.Exec(ctx)
+	return err
 }
 
-// mode3Steps are the ablation steps that use the cache (Mode 3).
-var mode3Steps = map[string]bool{
-	"A12": true,
-	"A13": true,
-}
-
-// UsesCache returns true if the given step should use the latest-page cache.
+// UsesCache reports whether a step serves the latest page from the cache.
+// A12 is Redis ranks only; the page cache starts at A13.
 func UsesCache(step string) bool {
-	return mode3Steps[step]
+	return step == "A13"
 }

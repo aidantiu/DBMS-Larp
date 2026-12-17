@@ -31,10 +31,12 @@ export const serverTotal = new Trend('server_total_ms', true);
 export const serverDB = new Trend('server_db_ms', true);
 export const replays = new Counter('match_replays');
 
+export const rungName = (rate, i) => `rung${i + 1}_${rate}rps`;
+
 export function scenarios(extra = {}) {
   const out = {};
   ladder.forEach((rate, i) => {
-    out[`rung${i + 1}_${rate}rps`] = {
+    out[rungName(rate, i)] = {
       executor: 'constant-arrival-rate',
       rate,
       timeUnit: '1s',
@@ -52,15 +54,30 @@ export function scenarios(extra = {}) {
 // (null: report only). Client-side p95 is in the summary but never fails a run: the
 // laptop-to-Host A round trip alone is ~38 ms (ADR-0025).
 export function thresholds(serverP95, errorRate = 0.01) {
+  const t = perRung();
   if (isMode1) {
     // Mode 1 runs the ladder until it breaks; the report reads the knee.
-    return {
-      http_req_failed: [{ threshold: 'rate<0.05', abortOnFail: true, delayAbortEval: '30s' }],
-      http_req_duration: [{ threshold: 'p(95)<10000', abortOnFail: true, delayAbortEval: '30s' }],
-    };
+    t.http_req_failed = [{ threshold: 'rate<0.05', abortOnFail: true, delayAbortEval: '30s' }];
+    t.http_req_duration = [{ threshold: 'p(95)<10000', abortOnFail: true, delayAbortEval: '30s' }];
+    return t;
   }
-  const t = { http_req_failed: [`rate<${errorRate}`] };
+  t.http_req_failed = [`rate<${errorRate}`];
   if (serverP95 !== null) t.server_total_ms = [`p(95)<${serverP95}`];
+  return t;
+}
+
+// perRung adds always-true thresholds on each rung's submetrics. k6 exports
+// submetrics to the summary only when they carry a threshold, and the gate
+// report (loadtest/gate-report.mjs) needs p95, errors and requests per rung.
+function perRung() {
+  const t = {};
+  ladder.forEach((rate, i) => {
+    const tag = `{scenario:${rungName(rate, i)}}`;
+    t[`http_reqs${tag}`] = ['count>=0'];
+    t[`http_req_failed${tag}`] = ['rate>=0'];
+    t[`http_req_duration${tag}`] = ['p(95)>=0'];
+    t[`server_total_ms${tag}`] = ['p(95)>=0'];
+  });
   return t;
 }
 

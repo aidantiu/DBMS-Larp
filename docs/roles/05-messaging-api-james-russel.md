@@ -61,14 +61,19 @@ Each message in a response carries string IDs and its author's live rank:
 ### Micro-batch writer (A10 onward)
 
 - One goroutine per API instance reads from a buffered channel of `{message, done chan error}`.
-- It flushes when 500 rows are queued or 15 ms have passed since the first, using `pgx.CopyFrom` into `messages`.
-- Every request in a batch waits on its `done` channel. A failed batch returns `503` to each.
+- It flushes when 500 rows are queued or 15 ms have passed since the first.
+- Each flush is one transaction. The `message_batch_members` query keeps the rows whose channel exists and whose author is a member of its server, the same rule `message_insert` applies at A6. `pgx.CopyFrom` loads those rows into `messages`, then the transaction commits.
+- Every request in a batch waits on its `done` channel. A rejected row (unknown channel or non-member author) gets `404` and nothing stored; the other rows commit. If the COPY itself fails, the writer retries the rows one by one, so one bad row cannot fail its neighbours. Only a database failure returns `503`.
+- A request holds no pooled connection while it waits for its batch, because the writer needs one.
 - Snowflake IDs are generated before queueing, so the response can return the ID right away after commit.
+- Shutdown stops the HTTP server first, then flushes the queued rows before the pool closes.
 
 ### Hot channels (A13)
 
-- `singleflight` key: `mode|channelId|before|limit`.
-- Latest-page cache: 250 ms TTL per channel, cleared after any write to that channel commits.
+- `singleflight` key: `mode|channelId|generation|before|limit`. The shared fetch does not run on the first caller's context.
+- Latest-page cache: 250 ms TTL per channel. Each channel has a generation counter in Redis that a committed write bumps, so every later read misses. Only A13 writes bump it.
+- The cache holds messages without rank badges. Ranks are read on every request.
+- Until Redis ranks exist (A12), Mode 3 messaging answers `503` like the leaderboard, rather than serving ranks from SQL.
 
 ## Tasks by phase
 

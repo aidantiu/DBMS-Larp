@@ -2,7 +2,7 @@
 owner: Daniel
 status: Accepted
 spec_version: 2
-last_updated: 2026-12-16
+last_updated: 2026-12-17
 ---
 
 # 06 Leaderboard API and QA: Daniel
@@ -89,12 +89,26 @@ The SQL is a byte-for-byte copy of JC's files; `TestQueriesMatchFiles` fails on 
 | Consistency | Redis rank equals SQL rank for 1,000 random players after a burst | Go test plus the runtime checker |
 | Load | Each preset with thresholds | k6 |
 
+### Gate report
+
+Run from Aidan's laptop with the runner up. Gate runs hold 5 minutes and repeat 3 times; the ladder finds Mode 2's knee for the 70% fallback.
+
+```sh
+loadtest/run-step.sh mode1 --preset mixed-traffic --ladder 25,50,100,200,400 --duration 2m --repeats 1
+loadtest/run-step.sh mode2 --preset mixed-traffic --ladder 1000 --duration 5m --repeats 3
+loadtest/run-step.sh mode2 --preset mixed-traffic --ladder 600,800,1000,1200,1500 --duration 2m --repeats 1
+loadtest/run-step.sh mode2 --preset match-burst --ladder 200 --duration 5m
+node loadtest/gate-report.mjs results mode1 mode2 > results/gate-report.md
+```
+
+`gate-report.mjs` gives pass or fail per label, preset, hold and rate. Server p95 comes from `Server-Timing` (`server_total_ms` per rung), and runs marked `.invalid` are excluded. Before sign-off with Aidan and Joshua, check the verdicts against each run's Prometheus snapshot and confirm `pg_stat_database.deadlocks` stayed at 0 during Match Burst.
+
 ## Tasks by phase
 
 - [x] Mon 14 Dec: test harness (`api/itest` against a Postgres service instead of `testcontainers-go`); shared Elo package `api/elo` for Ethan and the API
 - [x] Tue 15 Dec: leaderboard endpoints; SQL `RankService` implementations
 - [x] Wed 16 Dec: match ingestion; k6 scripts for all presets (`loadtest/k6/`); equivalence and concurrency tests in CI (`api-tests` workflow)
-- [ ] Thu 17 Dec: gate report with Aidan; Redis ranks, outbox, reconciler, checker (Mode 3)
+- [ ] Thu 17 Dec: gate report with Aidan (generator `loadtest/gate-report.mjs` ready; needs the Host A runs); Redis ranks, outbox, reconciler, checker (Mode 3, pending Joshua's keep-or-cut call)
 - [ ] Fri 18 Dec: consistency checks; fixes until the 12:00 freeze
 
 ## Risks and open questions
