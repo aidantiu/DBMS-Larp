@@ -35,6 +35,10 @@ type Executor interface {
 // Fixture setup SQL is deliberately not part of the browser-facing contract.
 type ratingLockServerKey struct{}
 
+// ratingWriteQueries take the A11 server lock before planning. A test walks the
+// manifest so a new player_ratings writer cannot be left out of this set.
+var ratingWriteQueries = map[string]bool{"rating_lock": true, "rating_update": true}
+
 // Handler serves POST /explain. Mount it behind the Identity and Mode middleware.
 type Handler struct {
 	reg    *Registry
@@ -90,7 +94,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	explainCtx := r.Context()
-	if req.QueryName == "rating_lock" || req.QueryName == "rating_update" {
+	if ratingWriteQueries[req.QueryName] {
 		if len(args) == 0 {
 			writeError(w, http.StatusInternalServerError, "invalid rating query lock configuration")
 			return

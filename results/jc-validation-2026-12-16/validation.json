@@ -52,6 +52,7 @@
   "go_toolchain": "go1.27.5 windows/amd64",
   "explain": {
     "status": "passed",
+    "tested_commit": "b3f9eeb3fe07b0648aadc62e59702fa3e1a34a42",
     "database": "native PostgreSQL 17.11",
     "real_database_tests": [
       "TestPostgres",

@@ -216,7 +216,7 @@ func TestDatabaseErrorsAreClassified(t *testing.T) {
 	}
 }
 
-// TestPostgres runs against a real database when EXPLAIN_TEST_DATABASE_URL is set.
+// TestPostgres runs against a real database when EXPLAIN_TEST_DATABASE_URL or TEST_DATABASE_URL is set.
 // It proves bound parameters reach EXPLAIN ANALYZE and that writes are rolled back.
 func TestPostgres(t *testing.T) {
 	url := isolatedPostgresURL(t)

@@ -2,10 +2,10 @@ name: database
 
 on:
   pull_request:
-    paths: ["db/**", "api/explain/**", "api/go.mod", "api/go.sum", "loadtest/**", ".github/workflows/database.yml"]
+    paths: ["db/**", "api/explain/**", "api/middleware/**", "api/go.mod", "api/go.sum", "loadtest/**", ".github/workflows/database.yml"]
   push:
     branches: [main]
-    paths: ["db/**", "api/explain/**", "api/go.mod", "api/go.sum", "loadtest/**", ".github/workflows/database.yml"]
+    paths: ["db/**", "api/explain/**", "api/middleware/**", "api/go.mod", "api/go.sum", "loadtest/**", ".github/workflows/database.yml"]
 
 permissions:
   contents: read

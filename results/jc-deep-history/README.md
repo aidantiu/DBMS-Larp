@@ -13,7 +13,7 @@ last_updated: 2026-12-16
 
 ## Exact commands
 
-Load an empty disposable database with [bootstrap](../../db/bootstrap.sql) and the [small fixture](../../db/fixtures/small.sql). The fixture has 25,100 messages in the selected channel. Set the session values, then run the same OFFSET query before and after adding only its message index:
+Load an empty disposable database with [bootstrap](../../db/bootstrap.sql) and the [small fixture](../../db/fixtures/small.sql). The fixture has 25,100 messages in the selected channel. Set the session values, then run the same OFFSET query before and after adding only its message index and running `ANALYZE`:
 
 ```sql
 SET random_page_cost=1.1; SET work_mem='4MB';
@@ -51,7 +51,7 @@ Scan output rows means the scan node's Actual Rows, not total disk rows visited.
 
 ## Reproduce and review
 
-Run node db/tools/history-exercise.mjs with PSQL pointing to PostgreSQL 17's client and PGHOST, PGPORT and PGUSER set for a local disposable server. It creates/drops only its own jc_history_PID database and regenerates this directory. For the existing isolated native cluster, use port 55432 and user jc_test. Credentials come from the process environment and are not written here.
+Run node db/tools/history-exercise.mjs with PSQL pointing to PostgreSQL 17's client and PGHOST, PGPORT and PGUSER set for a local disposable server. It creates/drops only its own jc_history_PID database and regenerates this directory. Credentials come from the process environment and are not written here.
 
 Evidence: [before plan](before-offset.json), [indexed OFFSET plan](after-index-offset.json), [keyset plan](after-keyset.json), [runtime and checks](validation.json).
 

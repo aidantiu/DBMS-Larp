@@ -26,6 +26,25 @@ func isolatedPostgresURL(t *testing.T) string {
 	if databaseURL == "" {
 		t.Skip("EXPLAIN_TEST_DATABASE_URL or TEST_DATABASE_URL not set")
 	}
+	var withSearchPath func(schema string) string
+	if strings.HasPrefix(databaseURL, "postgres://") || strings.HasPrefix(databaseURL, "postgresql://") {
+		parsed, err := url.Parse(databaseURL)
+		if err != nil {
+			t.Fatal("integration database URL is invalid")
+		}
+		withSearchPath = func(schema string) string {
+			params := parsed.Query()
+			params.Set("search_path", schema+",public")
+			u := *parsed
+			u.RawQuery = params.Encode()
+			return u.String()
+		}
+	} else {
+		// keyword/value DSN
+		withSearchPath = func(schema string) string {
+			return databaseURL + " search_path=" + schema + ",public"
+		}
+	}
 	ctx := context.Background()
 	admin, err := pgx.Connect(ctx, databaseURL)
 	if err != nil {
@@ -41,14 +60,7 @@ func isolatedPostgresURL(t *testing.T) string {
 		_, _ = admin.Exec(ctx, "DROP SCHEMA "+quoted+" CASCADE")
 		_ = admin.Close(ctx)
 	})
-	parsed, err := url.Parse(databaseURL)
-	if err != nil || (parsed.Scheme != "postgres" && parsed.Scheme != "postgresql") {
-		t.Fatal("integration database must be a PostgreSQL URL")
-	}
-	params := parsed.Query()
-	params.Set("search_path", schema+",public")
-	parsed.RawQuery = params.Encode()
-	return parsed.String()
+	return withSearchPath(schema)
 }
 
 func loadSchemaFile(t *testing.T, conn *pgx.Conn, name string) {
