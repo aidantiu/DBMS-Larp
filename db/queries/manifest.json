@@ -1013,6 +1013,38 @@
       ]
     },
     {
+      "name": "server_exists",
+      "parameters": [
+        {
+          "name": "server_id",
+          "type": "bigint"
+        }
+      ],
+      "columns": [
+        "found"
+      ],
+      "variants": [
+        {
+          "file": "server_exists__shared.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5",
+            "A6",
+            "A7",
+            "A8",
+            "A8b",
+            "A10",
+            "A11"
+          ]
+        }
+      ]
+    },
+    {
       "name": "message_batch_members",
       "parameters": [
         {

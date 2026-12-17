@@ -7,7 +7,7 @@
 //
 //   loadtest/run-step.sh mode2 --preset match-burst --ladder 200 --duration 5m
 import { check } from 'k6';
-import { base, data, scenarios, thresholds, zipf, pick, ok, replays, http_post, matchBody } from './lib/common.js';
+import { base, matchServers, scenarios, thresholds, zipf, ok, replays, http_post, matchBody } from './lib/common.js';
 
 export const options = {
   scenarios: scenarios(),
@@ -25,7 +25,7 @@ export default function () {
     replays.add(1);
     return;
   }
-  const server = zipf(data.servers);
+  const server = zipf(matchServers);
   const [body, key] = matchBody(server);
   const user = body.teams[0][0];
   const res = http_post(`${base}/matches`, body, user, 'match', { 'Idempotency-Key': key });

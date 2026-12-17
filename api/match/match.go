@@ -248,7 +248,7 @@ func Ingest(ctx context.Context, db Beginner, ids IDs, step, key string, req Req
 		return res, false, err
 	}
 	var name string
-	if err := tx.QueryRow(ctx, qUserName, author).Scan(&name); err != nil {
+	if err := tx.QueryRow(ctx, QUserName, author).Scan(&name); err != nil {
 		return res, false, err
 	}
 	msg.Author = model.Author{ID: strconv.FormatInt(author, 10), Name: name, Rank: int(r.Rank), MMR: r.MMR}

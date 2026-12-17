@@ -115,7 +115,7 @@ func (l *Leaderboard) PlayerRank(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var name string
-	if err := db.QueryRow(r.Context(), `SELECT name FROM users WHERE id = $1;`, user).Scan(&name); err != nil {
+	if err := db.QueryRow(r.Context(), match.QUserName, user).Scan(&name); err != nil {
 		l.fail(w, err)
 		return
 	}
@@ -211,7 +211,7 @@ func (l *Leaderboard) fail(w http.ResponseWriter, err error) {
 
 func serverExists(ctx context.Context, db store.DB, server int64) bool {
 	var one int
-	return db.QueryRow(ctx, `SELECT 1 FROM servers WHERE id = $1;`, server).Scan(&one) == nil
+	return db.QueryRow(ctx, match.QServerExists, server).Scan(&one) == nil
 }
 
 func pathInt64(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {
