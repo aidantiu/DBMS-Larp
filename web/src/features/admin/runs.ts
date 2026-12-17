@@ -17,7 +17,7 @@ export interface Preset {
 
 // ADR-0025 "Actual" column. These are defaults for the form, not measured results.
 export const PRESETS: readonly Preset[] = [
-  { id: 'mixed-traffic', label: 'Mixed traffic', unit: 'RPS', defaultLadder: '100, 200, 400, 800, 1000', adrConstant: 'MixedTraffic1000', adrRate: 1000, target: 'Gate: server p95 < 100 ms, errors < 1%. Client p95 is reported with a soft target of 150 ms.' },
+  { id: 'mixed-traffic', label: 'Mixed traffic', unit: 'RPS', defaultLadder: '100, 200, 400, 800, 1000, 1500', adrConstant: 'MixedTraffic1000', adrRate: 1000, target: 'Gate: server p95 < 100 ms, errors < 1%. Client p95 is reported with a soft target of 150 ms.' },
   { id: 'chat-flood', label: 'Chat flood', unit: 'RPS', defaultLadder: '100, 250, 500, 750, 1000', adrConstant: 'ChatFlood1000', adrRate: 1000, target: 'Target: p95 < 100 ms, every acknowledged write committed.' },
   { id: 'thundering-herd', label: 'Thundering herd', unit: 'RPS', defaultLadder: '300, 600, 900, 1200, 1500', adrConstant: 'Herd1500', adrRate: 1500, target: 'Target: p95 < 100 ms in Mode 3; Mode 2 is reported.' },
   { id: 'match-burst', label: 'Match burst', unit: 'matches/s', defaultLadder: '25, 50, 100, 150, 200', adrConstant: 'MatchBurst200', adrRate: 200, target: 'Target: p95 < 250 ms, zero deadlocks. Each rung is matches started per second.' },

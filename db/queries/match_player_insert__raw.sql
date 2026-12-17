@@ -1,0 +1,1 @@
+UPDATE matches_raw SET raw = jsonb_set(raw, '{players}', COALESCE(raw->'players', '[]'::jsonb) || jsonb_build_array(jsonb_build_object('user_id', $2::bigint::text, 'team', $3::smallint, 'mmr_before', $4::integer, 'mmr_after', $5::integer))) WHERE id = $1 RETURNING $2::bigint AS user_id;

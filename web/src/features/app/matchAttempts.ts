@@ -79,9 +79,9 @@ export function startAttempt(userId: Id, mode: Mode, body: MatchRequest): MatchA
   return attempt;
 }
 
-const DEFINITIVE_STATUSES = new Set([400, 401, 403, 404, 413, 422]);
+const DEFINITIVE_STATUSES = new Set([400, 401, 403, 404, 409, 413, 422]);
 
-/** A definitive rejection means nothing committed; anything else may have, so the key is retained. */
+/** A definitive rejection (409 = key reused for a different payload, nothing applied) means nothing committed; anything else may have, so the key is retained. */
 export function isDefinitiveFailure(error: unknown): boolean {
   return error instanceof ApiError && DEFINITIVE_STATUSES.has(error.status);
 }

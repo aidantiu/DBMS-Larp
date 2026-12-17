@@ -68,7 +68,7 @@ One dashboard, **DBMS / Host A** (uid `dbms-host-a`), in `components/kube-promet
 
 Code and signing details: `loadtest/runner/` (Go, stdlib only) and its README. Start it with `cd loadtest/runner && go run .` after setting `K6_RUNNER_HMAC_KEY`.
 
-- Every request carries `X-Timestamp` (Unix seconds, at most 300 s off) and `X-Signature: sha256=<hex>`, the HMAC-SHA256 of `timestamp\nMETHOD\npath\nbody`. Xian reviews the scheme.
+- Every request carries `X-Timestamp` (Unix seconds, at most 300 s off), a single-use `X-Nonce` (32 lowercase hex characters) and `X-Signature: sha256=<hex>`, the HMAC-SHA256 of `timestamp\nnonce\nMETHOD\npath\nbody`. Xian reviews the scheme.
 - `POST /runs` with body `{preset, mode_or_step, rate_ladder, duration}`, where `duration` is the hold per rung. Returns a run ID.
 - `GET /runs/{id}/stream`: server-sent events with RPS, p95 and error rate every second.
 - `GET /runs/{id}`: final summary. The runner also writes it to `results/<step>/<run-id>.json`.

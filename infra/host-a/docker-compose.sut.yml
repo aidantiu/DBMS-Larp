@@ -58,6 +58,11 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-dbms}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-dbms}?sslmode=disable
       REDIS_ADDR: redis:6379
+      WORKER_ID: "0"
+      QUERY_DIR: /queries
+    volumes:
+      # JC's named-query allowlist for POST /explain (db/queries/manifest.json).
+      - ../../db/queries:/queries:ro
     ports:
       - "8080:8080"
     depends_on:

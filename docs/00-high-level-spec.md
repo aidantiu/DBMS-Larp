@@ -2,7 +2,7 @@
 owner: Aidan
 status: Accepted
 spec_version: 2
-last_updated: 2026-12-14
+last_updated: 2026-12-17
 ---
 
 # Discord-Lite and Leaderboard DBMS Project: Spec v2
@@ -93,6 +93,8 @@ Before any application code (`api/`, `seeder/`, `web/`, `loadtest/runner/`, SQL 
 4. **Approval:** the approver for that change area signs off (see [Who approves what](#who-approves-what)). Aidan approves the architecture itself.
 
 Reviewers check the gate on every pull request that adds application code: it must link the architecture, interface and design documents it builds on. Spikes and throwaway experiments stay on branches and are never merged. Mocks used by the frontend are built from the approved API contract only. See [ADR-0018](adr/0018-architecture-first-gate.md).
+
+> Drift: [ADR-0028](adr/0028-frontend-draft-branch-exception.md) (frontend-only work may proceed on an unmerged branch against labelled draft-contract mocks; merge and deployment still need the full gate)
 
 ## Key decisions
 
@@ -421,6 +423,8 @@ The remainder is generated: community players and matches drawn from the real di
 | Messages | 4,000,000 | Synthetic. Words drawn Zipf from a 50,000-word vocabulary that includes real champion and team names. Snowflake timestamps follow the real match dates. |
 
 ## Ablation ladder
+
+> Drift: [ADR-0029](adr/0029-sql-delivery-and-reproducible-ablation.md) (staged schema, query registry, ID-based raw indexes, bucket locking and whole-cluster baseline resets; local fixture evidence is not a measured gate)
 
 Each step adds exactly one change to the step before it, and each step runs the same load ladder. Steps A0 to A5 keep the denormalized tables. A6 onward use the 3NF schema.
 

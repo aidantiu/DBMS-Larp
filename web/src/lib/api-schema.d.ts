@@ -248,8 +248,9 @@ export interface paths {
          *     across modes; retrying with another mode is not a new match.
          *     In Mode 3, write the outbox in that transaction, update Redis after
          *     commit and before responding; pending outbox ranks fall back to SQL.
-         *     Cross-team duplicate players and nonmembers are invalid. Conflicting
-         *     payloads for an existing key require Daniel's explicit policy review.
+         *     Cross-team duplicate players are 400; nonmembers are 404. Reusing a key
+         *     with a different payload is 409 and applies nothing (Daniel's policy).
+         *     The summary message is posted by the first listed winning player.
          */
         post: operations["ingestMatch"];
         delete?: never;
@@ -298,10 +299,14 @@ export interface paths {
         put?: never;
         /**
          * Start one signed k6 run
-         * @description Documents existing loadtest/runner behavior, not the older role-file
-         *     signing format. Both headers are mandatory; the exact timestamp,
-         *     uppercase method, path without query string and raw request bytes are
-         *     signed. Only one run may be active. Preset script must exist locally.
+         * @description Documents loadtest/runner behavior as implemented in PR #46, not the
+         *     older role-file signing format. All three headers are mandatory; the
+         *     exact timestamp, nonce, uppercase method, path without query string and
+         *     raw request bytes are signed. A nonce is single-use: reuse returns 401
+         *     even if the first request failed, 503 means the runner's nonce cache is
+         *     full, and bodies over 1 MiB get 413. The old two-header format is
+         *     rejected. Xian's security review (#42) is still pending. Only one run
+         *     may be active. Preset script must exist locally.
          *     The generic runner accepts rates up to 5000, but the project's measured
          *     ladder tops out at 1500. Its syntax permits steps not in our ladder;
          *     the admin UI must restrict selection to approved active steps.
@@ -325,7 +330,7 @@ export interface paths {
         };
         /**
          * Read a running or completed run record
-         * @description Sign a GET with an empty body. passed means k6 exit 0, failed means
+         * @description Sign a GET with an empty body and a fresh nonce. passed means k6 exit 0, failed means
          *     threshold exit 99, and error means another execution failure.
          *     Records live in runner memory; a runner restart loses lookup history,
          *     although summaries already written under results/ remain on disk.
@@ -351,7 +356,7 @@ export interface paths {
         };
         /**
          * Read live client-side k6 metrics followed by the final summary
-         * @description Signed GET, empty body. Ordinary SSE data frames carry live metric JSON
+         * @description Signed GET, empty body, fresh nonce per request. Ordinary SSE data frames carry live metric JSON
          *     once per second. p95_ms is CLIENT-side k6 latency, not the server-side
          *     benchmark gate. The event named done carries the raw summary or null,
          *     not a RunRecord. Late subscribers see future metrics only; an already
@@ -442,7 +447,7 @@ export interface components {
             /** @description Exactly two five-player teams; all ten IDs must be distinct server members. */
             teams: components["schemas"]["Id"][][];
             /**
-             * @description One-based index into teams; encoding is proposed for Daniel's review.
+             * @description One-based index into teams (accepted by Daniel).
              * @enum {integer}
              */
             winner: 1 | 2;
@@ -935,6 +940,15 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            /** @description The Idempotency-Key was already used for a different match payload; nothing was applied. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             503: components["responses"]["Unavailable"];
             default: components["responses"]["Failure"];
         };
@@ -1042,6 +1056,13 @@ export interface operations {
                         id: components["schemas"]["RunId"];
                     };
                 };
+            };
+            /** @description Request body exceeds 1 MiB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Failure"];
         };

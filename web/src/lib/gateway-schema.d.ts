@@ -438,7 +438,7 @@ export interface components {
             /** @description Exactly two five-player teams; all ten IDs must be distinct server members. */
             teams: components["schemas"]["Id"][][];
             /**
-             * @description One-based index into teams; encoding is proposed for Daniel's review.
+             * @description One-based index into teams (accepted by Daniel).
              * @enum {integer}
              */
             winner: 1 | 2;

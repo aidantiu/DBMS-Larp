@@ -1,0 +1,54 @@
+name: api-tests
+
+# Role 06 test suite: unit, integration, mode equivalence and the 200-match
+# concurrency burst. No path filter on pull_request, so it reports on every PR.
+# The database tests in api/itest skip until JC's schema (db/3nf_base.sql)
+# is on the branch, then run against the pinned Postgres image.
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - "api/**"
+      - "db/**"
+      - ".github/workflows/api-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  go-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.12-alpine
+        env:
+          POSTGRES_USER: api_test
+          POSTGRES_PASSWORD: local-test-only
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U api_test -d postgres"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://api_test:local-test-only@127.0.0.1:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          check-latest: true
+          cache: false
+
+      - name: go vet
+        working-directory: api
+        run: go vet ./...
+
+      - name: go test (race detector)
+        working-directory: api
+        run: go test -race -count=1 -v ./... 2>&1 | tee test.log; exit "${PIPESTATUS[0]}"
+
+      - name: Report skipped database tests
+        if: always()
+        working-directory: api
+        run: grep -- '--- SKIP' test.log || echo "No skipped tests"

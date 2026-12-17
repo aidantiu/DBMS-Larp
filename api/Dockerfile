@@ -1,10 +1,8 @@
 FROM golang:1.27-alpine AS build
 WORKDIR /src
-COPY go.mod ./
-COPY *.go ./
-COPY middleware/ ./middleware/
-COPY handler/ ./handler/
-COPY model/ ./model/
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
 RUN CGO_ENABLED=0 go build -o /api .
 
 FROM gcr.io/distroless/static-debian12:nonroot

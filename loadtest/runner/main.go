@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"sync"
 	"syscall"
 	"time"
@@ -31,10 +32,11 @@ type server struct {
 	runs   map[string]*run
 	active string
 	wg     sync.WaitGroup
+	nonces *nonceCache
 }
 
 func newServer(ctx context.Context, cfg config) *server {
-	return &server{cfg: cfg, ctx: ctx, now: time.Now, runs: map[string]*run{}}
+	return &server{cfg: cfg, ctx: ctx, now: time.Now, runs: map[string]*run{}, nonces: newNonceCache(defaultNonces)}
 }
 
 func (s *server) handler() http.Handler {
@@ -47,12 +49,17 @@ func (s *server) handler() http.Handler {
 
 func (s *server) auth(h func(http.ResponseWriter, *http.Request, []byte)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		body, ok := authenticate(s.cfg.key, s.now(), r)
-		if !ok {
-			writeJSON(w, 401, map[string]string{"error": "unauthorized"})
-			return
+		body, res := s.authenticate(r)
+		switch res {
+		case authOK:
+			h(w, r, body)
+		case authTooLarge:
+			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "request body too large"})
+		case authBusy:
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "nonce cache full"})
+		default:
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 		}
-		h(w, r, body)
 	}
 }
 
@@ -212,6 +219,13 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	s := newServer(ctx, cfg)
+	if v := env("RUNNER_NONCE_CACHE_MAX", ""); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 {
+			log.Fatal("RUNNER_NONCE_CACHE_MAX must be a positive integer")
+		}
+		s.nonces = newNonceCache(n)
+	}
 	srv := &http.Server{Addr: env("RUNNER_ADDR", ":7070"), Handler: s.handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()

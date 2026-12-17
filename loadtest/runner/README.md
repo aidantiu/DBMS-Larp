@@ -9,6 +9,7 @@ against Host A. Stdlib-only Go module; start with `go run .` in this directory.
 |---|---|---|
 | `K6_RUNNER_HMAC_KEY` | required | Shared HMAC key; the runner refuses to start without it |
 | `RUNNER_ADDR` | `:7070` | Listen address |
+| `RUNNER_NONCE_CACHE_MAX` | `100000` | Maximum replay-cache entries; when full of unexpired nonces new requests get 503 |
 | `K6_BIN` | `k6` | k6 binary |
 | `TARGET_URL` | `http://host-a:8080` | Passed to k6 as `BASE_URL` |
 | `K6_SCRIPTS_DIR` | `../k6` | Directory holding `<preset>.js` |
@@ -18,21 +19,32 @@ k6 is killed on SIGINT/SIGTERM.
 
 ## Authentication
 
-Every request needs:
+Every request needs all three headers:
 
-- `X-Timestamp`: unix seconds (rejected if more than 300 s from the runner's clock)
-- `X-Signature`: `sha256=<hex>`, where hex = HMAC-SHA256(key, `timestamp + "\n" + METHOD + "\n" + path + "\n" + body`)
+- `X-Timestamp`: unix seconds, digits only (rejected if more than 300 s from the runner's clock; ±300 s is accepted)
+- `X-Nonce`: 32 lowercase hex characters (16 random bytes), unique per request
+- `X-Signature`: `sha256=<hex>`, where hex = HMAC-SHA256(key, `timestamp + "\n" + nonce + "\n" + METHOD + "\n" + path + "\n" + body`)
 
-`path` excludes any query string; `body` is empty for GET. Failures return 401.
+`path` excludes any query string; `body` is empty for GET. Sign and send the same bytes. Header formats and the
+1 MiB body limit are checked first, then the HMAC; only then is the nonce reserved. Failures return 401, a body
+over 1 MiB returns 413, and 503 means the nonce cache is full of unexpired entries.
+
+A nonce is reserved before the handler runs, so reuse returns 401 even if the first request failed. Each nonce is
+kept until both 10 minutes after first acceptance and the end of its timestamp's ±300 s window; entries are never
+evicted early. Retrying a request needs a new nonce (and a retried `POST /runs` is not idempotent). The cache is in
+memory, so a runner restart forgets it. The old two-header format (no `X-Nonce`) is rejected.
+
+Implemented in PR #46 per ADR-0027; Xian's security review (#42) is still pending.
 
 ```sh
 KEY=$K6_RUNNER_HMAC_KEY
 BODY='{"preset":"smoke","mode_or_step":"mode1","rate_ladder":[100,200],"duration":"60s"}'
 TS=$(date +%s)
-SIG=$(printf '%s\n%s\n%s\n%s' "$TS" POST /runs "$BODY" \
+NONCE=$(openssl rand -hex 16)
+SIG=$(printf '%s\n%s\n%s\n%s\n%s' "$TS" "$NONCE" POST /runs "$BODY" \
   | openssl dgst -sha256 -hmac "$KEY" -hex | sed 's/^.* //')
 curl -i -X POST http://localhost:7070/runs \
-  -H "X-Timestamp: $TS" -H "X-Signature: sha256=$SIG" \
+  -H "X-Timestamp: $TS" -H "X-Nonce: $NONCE" -H "X-Signature: sha256=$SIG" \
   -H 'Content-Type: application/json' -d "$BODY"
 ```
 

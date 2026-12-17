@@ -39,6 +39,7 @@ describe('match retry state', () => {
 
   it('only discards the key after a definite rejection', () => {
     expect(isDefinitiveFailure(new ApiError(400, 'bad'))).toBe(true);
+    expect(isDefinitiveFailure(new ApiError(409, 'key reused for a different payload'))).toBe(true);
     expect(isDefinitiveFailure(new ApiError(503, 'down'))).toBe(false);
     expect(isDefinitiveFailure(new TypeError('Failed to fetch'))).toBe(false);
     expect(newIdempotencyKey()).not.toBe(newIdempotencyKey());

@@ -12,6 +12,7 @@ import (
 
 	"github.com/aidantiu/DBMS-Larp/api/middleware"
 	"github.com/aidantiu/DBMS-Larp/api/model"
+	"github.com/aidantiu/DBMS-Larp/api/snowflake"
 )
 
 // offsetModes are the steps that still page with OFFSET; keyset history starts at A3.
@@ -22,12 +23,12 @@ var offsetModes = map[string]bool{"A0": true, "A1": true, "A1b": true, "A2": tru
 type Messaging struct {
 	// db *pgxpool.Pool           // TODO: from Xian's skeleton
 	// ranks RankService          // TODO: from Daniel
-	// snowflake *snowflake.Node  // TODO: from Xian
+	ids *snowflake.Node
 }
 
-// NewMessaging creates a new Messaging handler.
-func NewMessaging() *Messaging {
-	return &Messaging{}
+// NewMessaging creates a new Messaging handler that assigns message IDs from ids.
+func NewMessaging(ids *snowflake.Node) *Messaging {
+	return &Messaging{ids: ids}
 }
 
 // writeJSON writes a JSON response with the given status code.
@@ -250,16 +251,22 @@ func (m *Messaging) SendMessage(w http.ResponseWriter, r *http.Request) {
 	// Identity middleware has already validated X-User-Id.
 	userID := middleware.UserIDFromContext(r.Context())
 
-	// TODO: Generate Snowflake ID using Xian's generator
+	id, err := m.ids.Generate()
+	if err != nil {
+		log.Printf("snowflake: %v", err)
+		writeError(w, http.StatusServiceUnavailable, "id generation unavailable")
+		return
+	}
+
 	// TODO: Mode 1 (A0): autocommit INSERT
 	// TODO: Mode 2 (A10+): micro-batch writer
 
 	// Return the created message with mock data
 	mockMessage := model.MessageResponse{
-		ID:        "1789234567890999999", // TODO: real Snowflake ID
+		ID:        strconv.FormatInt(id, 10),
 		ChannelID: channelID,
 		Content:   req.Content,
-		CreatedAt: time.Now(),
+		CreatedAt: snowflake.Time(id),
 		Author: model.Author{
 			ID:   userID,
 			Name: "MockUser", // TODO: look up from DB

@@ -1,0 +1,46 @@
+name: database
+
+on:
+  pull_request:
+    paths: ["db/**", "loadtest/**", ".github/workflows/database.yml"]
+  push:
+    branches: [main]
+    paths: ["db/**", "loadtest/**", ".github/workflows/database.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  sql:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.12-alpine
+        env:
+          POSTGRES_USER: jc_test
+          POSTGRES_PASSWORD: local-test-only
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U jc_test -d postgres"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: jc_test
+      PGPASSWORD: local-test-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install SQL client and harness dependencies
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client jq
+      - name: Validate query registry
+        run: node db/tools/registry.mjs
+      - name: SQL integration and 10000-match burst
+        run: node db/tools/test.mjs
+      - name: Harness orchestration and shell syntax
+        run: |
+          bash -n loadtest/run-step.sh loadtest/run-ablation.sh loadtest/pg-snapshot.sh
+          node loadtest/test-harness.mjs
