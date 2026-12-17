@@ -305,7 +305,7 @@ export interface paths {
          *     raw request bytes are signed. A nonce is single-use: reuse returns 401
          *     even if the first request failed, 503 means the runner's nonce cache is
          *     full, and bodies over 1 MiB get 413. The old two-header format is
-         *     rejected. Xian's security review (#42) is still pending. Only one run
+         *     rejected. Xian's security review (#42) was waived by the owner. Only one run
          *     may be active. Preset script must exist locally.
          *     The generic runner accepts rates up to 5000, but the project's measured
          *     ladder tops out at 1500. Its syntax permits steps not in our ladder;

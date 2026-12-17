@@ -49,10 +49,22 @@ x-review:
   approvals:
     - reviewer: Aidan
       github: aidantiu
-      scope: Architecture, runner interoperability and operator gateway placement only; endpoint and security reviews remain pending.
+      scope: Architecture, runner interoperability and operator gateway placement.
       evidence:
         - https://github.com/aidantiu/DBMS-Larp/pull/30
         - https://github.com/aidantiu/DBMS-Larp/pull/32
+    - reviewer: James Russel
+      github: Jamspup
+      scope: Messaging envelopes, pagination, search and committed writes.
+      evidence:
+        - https://github.com/aidantiu/DBMS-Larp/issues/40#issuecomment-7732644729
+    - reviewer: Aidan (owner waiver)
+      github: aidantiu
+      scope: Waives Daniel's match/rank review (#41) and Xian's security review (#42) for the frontend merge; not a sign-off by either owner. See ADR-0028.
+      evidence:
+        - https://github.com/aidantiu/DBMS-Larp/pull/44
+        - https://github.com/aidantiu/DBMS-Larp/issues/41
+        - https://github.com/aidantiu/DBMS-Larp/issues/42
   open_points:
     - Confirm application envelopes, status codes, page bounds and match winner encoding.
     - Confirm duplicate match keys with conflicting payloads and deterministic retry responses.
@@ -542,7 +554,7 @@ paths:
         raw request bytes are signed. A nonce is single-use: reuse returns 401
         even if the first request failed, 503 means the runner's nonce cache is
         full, and bodies over 1 MiB get 413. The old two-header format is
-        rejected. Xian's security review (#42) is still pending. Only one run
+        rejected. Xian's security review (#42) was waived by the owner. Only one run
         may be active. Preset script must exist locally.
         The generic runner accepts rates up to 5000, but the project's measured
         ladder tops out at 1500. Its syntax permits steps not in our ladder;
@@ -706,7 +718,7 @@ components:
         The runner reserves each nonce before the handler runs and rejects
         reuse with 401 until 10 minutes after acceptance and until its
         timestamp is outside the skew window. Implemented in PR #46; Xian's
-        security review (#42) is pending.
+        security review (#42) was waived by the owner.
     RunnerSignature:
       type: apiKey
       in: header
