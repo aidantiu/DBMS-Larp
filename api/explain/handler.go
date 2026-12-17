@@ -31,6 +31,14 @@ type Executor interface {
 	Explain(ctx context.Context, sql string, args []any) ([]byte, error)
 }
 
+// Only the handler sets this after the allowlist has validated the server ID.
+// Fixture setup SQL is deliberately not part of the browser-facing contract.
+type ratingLockServerKey struct{}
+
+// ratingWriteQueries take the A11 server lock before planning. A test walks the
+// manifest so a new player_ratings writer cannot be left out of this set.
+var ratingWriteQueries = map[string]bool{"rating_lock": true, "rating_update": true}
+
 // Handler serves POST /explain. Mount it behind the Identity and Mode middleware.
 type Handler struct {
 	reg    *Registry
@@ -85,6 +93,19 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "database not configured")
 		return
 	}
+	explainCtx := r.Context()
+	if ratingWriteQueries[req.QueryName] {
+		if len(args) == 0 {
+			writeError(w, http.StatusInternalServerError, "invalid rating query lock configuration")
+			return
+		}
+		serverID, ok := args[0].(int64)
+		if !ok {
+			writeError(w, http.StatusInternalServerError, "invalid rating query lock configuration")
+			return
+		}
+		explainCtx = context.WithValue(explainCtx, ratingLockServerKey{}, serverID)
+	}
 	if !h.limit.allow() {
 		w.Header().Set("Retry-After", "60")
 		writeError(w, http.StatusTooManyRequests, "explain is limited to 5 requests per minute")
@@ -92,7 +113,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	start := time.Now()
-	plan, err := h.exec.Explain(r.Context(), stmt, args)
+	plan, err := h.exec.Explain(explainCtx, stmt, args)
 	middleware.TimingFromContext(r.Context()).DBMs = float64(time.Since(start).Microseconds()) / 1000
 	if err != nil {
 		status, msg := classify(err)
@@ -188,6 +209,14 @@ func (e *PgExecutor) Explain(ctx context.Context, sql string, args []any) ([]byt
 	}
 	if _, err := tx.Exec(ctx, "SET LOCAL lock_timeout = '"+lockTimeout+"'"); err != nil {
 		return nil, err
+	}
+	if serverID, ok := ctx.Value(ratingLockServerKey{}).(int64); ok {
+		// A no-op before physical A11, and required by A11's guard even when
+		// the request selects an earlier rating query variant. Take this before
+		// EXPLAIN ANALYZE can lock any player rows. Rollback releases it too.
+		if _, err := tx.Exec(ctx, "SELECT lock_rating_server($1)", serverID); err != nil {
+			return nil, err
+		}
 	}
 	var plan []byte
 	// sql comes only from the allowlisted manifest files; client values are bound args.

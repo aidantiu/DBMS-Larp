@@ -1,0 +1,64 @@
+{
+  "tested_at": "2026-12-16T13:02:41.246Z",
+  "runtime": {
+    "version": "PostgreSQL 17.11 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit",
+    "shared_buffers": "128MB",
+    "work_mem": "4MB",
+    "random_page_cost": "1.1"
+  },
+  "fixture": true,
+  "benchmark": false,
+  "seed": {
+    "users": 200,
+    "servers": 2,
+    "messages": 25200,
+    "channel_messages": 25100
+  },
+  "queries": {
+    "offset": "SELECT id, author_id FROM messages_raw WHERE channel_id = 1789000000000000030 ORDER BY id DESC LIMIT 50 OFFSET 20000;",
+    "keyset": "SELECT id, author_id FROM messages_raw WHERE channel_id = 1789000000000000030 AND id < 1789234567890095101 ORDER BY id DESC LIMIT 50;"
+  },
+  "index_sql": "CREATE INDEX jc_history_page_idx ON messages_raw (channel_id, id);\nANALYZE messages_raw;",
+  "output_check": {
+    "rows": 50,
+    "offset_index_same_order": true,
+    "keyset_same_order": true,
+    "cursor": "1789234567890095101"
+  },
+  "summaries": {
+    "before": {
+      "nodes": [
+        "Limit",
+        "Sort",
+        "Seq Scan"
+      ],
+      "scan_output_rows": 25100,
+      "scan_rows_removed": 100,
+      "hit_blocks": 418,
+      "read_blocks": 0,
+      "execution_ms": 14.565
+    },
+    "after_index": {
+      "nodes": [
+        "Limit",
+        "Index Scan"
+      ],
+      "scan_output_rows": 20050,
+      "scan_rows_removed": 0,
+      "hit_blocks": 412,
+      "read_blocks": 79,
+      "execution_ms": 7.984
+    },
+    "keyset": {
+      "nodes": [
+        "Limit",
+        "Index Scan"
+      ],
+      "scan_output_rows": 50,
+      "scan_rows_removed": 0,
+      "hit_blocks": 4,
+      "read_blocks": 0,
+      "execution_ms": 0.133
+    }
+  }
+}
