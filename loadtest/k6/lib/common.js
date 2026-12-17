@@ -26,6 +26,9 @@ const holdSecs = (hold.match(/(\d+)([hms])/g) || []).reduce(
 
 // Relative paths in open() resolve from this file, so give K6_DATA as an absolute path.
 export const data = JSON.parse(open(__ENV.K6_DATA || '../data/fixture.json'));
+// POST /matches needs the server's #match-results channel; only these servers get matches.
+export const matchServers = data.servers.filter((s) => s.match_results_channel);
+if (!matchServers.length) throw new Error('K6_DATA has no server with match_results_channel');
 
 export const serverTotal = new Trend('server_total_ms', true);
 export const serverDB = new Trend('server_db_ms', true);
@@ -85,12 +88,14 @@ export function headers(userId, more = {}) {
   return { 'X-User-Id': userId, 'X-DB-Mode': mode, ...more };
 }
 
-// record parses Server-Timing ("db;dur=1.2, ..., total;dur=3.4") into the trends.
+// record parses Server-Timing ("db;dur=1.2, ..., queue;dur=0.5, total;dur=3.4") into the trends.
+// The API's `total` starts after the Mode 1 semaphore, so the A0 queue wait is added back here.
 export function record(res, route) {
   const st = res.headers['Server-Timing'] || '';
   const total = /total;dur=([\d.]+)/.exec(st);
+  const queue = /queue;dur=([\d.]+)/.exec(st);
   const db = /db;dur=([\d.]+)/.exec(st);
-  if (total) serverTotal.add(parseFloat(total[1]), { route });
+  if (total) serverTotal.add(parseFloat(total[1]) + (queue ? parseFloat(queue[1]) : 0), { route });
   if (db) serverDB.add(parseFloat(db[1]), { route });
 }
 

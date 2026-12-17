@@ -42,7 +42,8 @@ export default function () {
   } else if (r < 0.97) {
     ok(http_get(`${base}/servers/${server.id}/search?q=${pick(data.search_terms)}&limit=20`, user, 'search'), 'search');
   } else {
-    const [body, key] = matchBody(server);
-    ok(http_post(`${base}/matches`, body, user, 'match', { 'Idempotency-Key': key }), 'match', [201]);
+    const ms = server.match_results_channel ? server : zipf(matchServers);
+    const [body, key] = matchBody(ms);
+    ok(http_post(`${base}/matches`, body, ms.users[0], 'match', { 'Idempotency-Key': key }), 'match', [201]);
   }
 }

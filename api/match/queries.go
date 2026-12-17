@@ -9,7 +9,8 @@ var queryFiles = map[string]string{
 	"match_complete__shared.sql":        qComplete,
 	"rating_server_lock__shared.sql":    qServerLock,
 	"match_results_channel__shared.sql": qResultsChannel,
-	"user_name__shared.sql":             qUserName,
+	"user_name__shared.sql":             QUserName,
+	"server_exists__shared.sql":         QServerExists,
 	"rating_lock__raw.sql":              qLockRaw,
 	"rating_lock__sql.sql":              qLockSQL,
 	"rating_lock__buckets.sql":          qLockSQL,
@@ -31,7 +32,9 @@ const (
 	qServerLock = `SELECT lock_rating_server($1);`
 
 	qResultsChannel = `SELECT id FROM channels WHERE server_id = $1 AND name = 'match-results' ORDER BY id LIMIT 1;`
-	qUserName       = `SELECT name FROM users WHERE id = $1;`
+	// Exported for the leaderboard handler so its reads stay under TestQueriesMatchFiles.
+	QUserName     = `SELECT name FROM users WHERE id = $1;`
+	QServerExists = `SELECT 1 AS found FROM servers WHERE id = $1;`
 
 	qLockRaw   = `SELECT user_id, mmr FROM player_stats_raw WHERE server_id = $1 AND user_id = ANY($2) ORDER BY user_id FOR UPDATE;`
 	qLockSQL   = `SELECT user_id, mmr FROM player_ratings WHERE server_id = $1 AND user_id = ANY($2) ORDER BY user_id FOR UPDATE;`

@@ -49,7 +49,7 @@ Build match ingestion and exact ranks in every mode, and prove through tests tha
 Implemented in `api/match` with JC's named queries (`db/queries/`), one READ COMMITTED transaction:
 
 1. `match_claim` the key in the shared `match_ingestions` ledger. If it is already claimed, `match_replay` it: the same payload returns the stored result with 200, a different payload returns 409 and applies nothing.
-2. At A11, `rating_server_lock(server_id)` before any rating row lock.
+2. `rating_server_lock(server_id)` at every step before any rating row lock. It is a no-op until the physical schema is at A11, where it takes the per-server advisory lock (ADR-0029).
 3. `rating_lock`: `SELECT … FOR UPDATE ORDER BY user_id` on the active representation (`player_stats_raw` in A0 to A5, `player_ratings` from A6). Fewer than ten rows means a nonmember: 404.
 4. Elo through the shared `api/elo` package (start 1,500, K = 32, team averages; losers move by exactly minus the winners' delta, so the rating sum is preserved). Then `match_insert`, `match_player_insert` and `rating_update` in ascending user ID.
 5. `message_insert` the `#match-results` summary, posted by the first listed winning player. Mode 3 adds an `outbox` row here.
@@ -76,7 +76,7 @@ type RankService interface {
 | `sqlBuckets` | A11 | `page_ranks` and `player_rank` bucket variants |
 | `redisZSet` | A12, A13 | Not built: returns 503 rather than silently falling back to SQL |
 
-The SQL is a byte-for-byte copy of JC's files; `TestQueriesMatchFiles` fails on drift once `db/queries/` is on `main`.
+The SQL is a byte-for-byte copy of JC's files, including `user_name` and `server_exists` used by the handler; `TestQueriesMatchFiles` fails on drift. The database tests run against Postgres in CI.
 
 ### Test strategy
 
@@ -113,8 +113,7 @@ node loadtest/gate-report.mjs results mode1 mode2 > results/gate-report.md
 
 ## Risks and open questions
 
-- The database tests skip until JC's `db/` lands on `main`; until then CI proves only the unit tests. They have not yet run against Postgres.
-- JC: please add `match_results_channel__shared` and `user_name__shared` to the registry. They are inline in `api/match/queries.go` for now.
+- `K6_DATA` servers need `match_results_channel` set on every server that has a `#match-results` channel; the presets send matches only to those (#51).
 - Ethan: a `K6_DATA` file of full-seed IDs in the shape of `loadtest/k6/data/fixture.json`; the k6 scripts default to the small fixture.
 - James Russel: `rank.New(conn, step).RanksFor(ctx, serverID, authorIDs)` is ready for page assembly. The connection comes from `api/store`.
 

@@ -308,6 +308,7 @@ paths:
           schema:
             type: string
             minLength: 1
+            maxLength: 255
       requestBody:
         $ref: 'openapi.yaml#/paths/~1matches/post/requestBody'
       responses:

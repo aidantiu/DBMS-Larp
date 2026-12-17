@@ -118,6 +118,7 @@ for (const [k, group] of groups) {
   const valid = group.filter((r) => !r.invalid && r.rec.status !== 'error');
   const rates = [...new Set(group.flatMap((r) => r.rungs.map((x) => x.rate)))].sort((a, b) => a - b);
   let knee = null;
+  let kneeDone = false;
   for (const rate of rates) {
     const cells = valid.flatMap((r) => r.rungs.filter((x) => x.rate === rate && x.reqs > 0));
     const v = verdict(step, preset, rate, cells);
@@ -126,7 +127,11 @@ for (const [k, group] of groups) {
     const p95s = cells.map((c) => c.serverP95).filter((x) => x !== null);
     const spread = p95s.length > 1 ? `${fmt(Math.min(...p95s))} to ${fmt(Math.max(...p95s))}` : '';
     out.push(`| ${label} | ${step} | ${preset} | ${hold} | ${rate} | ${cells.length} | ${fmt(v.p95)} | ${spread} | ${v.err === null ? 'n/a' : (v.err * 100).toFixed(2) + '%'} | ${v.result} |`);
-    if (v.result.startsWith('PASS') && step !== 'A0') knee = rate;
+    // The knee is the last passing rate before the first failure after a pass.
+    if (step !== 'A0' && !kneeDone) {
+      if (v.result.startsWith('PASS')) knee = rate;
+      else if (knee !== null) kneeDone = true;
+    }
   }
   if (preset === 'mixed-traffic' && (step === 'A11' || step === 'A13') && rates.length > 1) knees.push({ label, step, hold, knee });
 }
