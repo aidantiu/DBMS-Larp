@@ -124,10 +124,13 @@ func run() error {
 	// /health skips identity so probes need no X-User-Id.
 	root := http.NewServeMux()
 	root.Handle("GET /health", middleware.Mode(cfg.globalMode)(http.HandlerFunc(healthHandler)))
-	// Middleware in spec order: identity, mode resolution, Mode 1 semaphore, metrics/Server-Timing.
+	// /metrics skips identity: Host B's Prometheus scrapes it over Tailscale (job dbms-api).
+	root.Handle("GET /metrics", middleware.MetricsHandler())
+	// Middleware in spec order: identity, mode resolution, metrics, Mode 1 semaphore, Server-Timing.
 	root.Handle("/", middleware.Chain(app,
 		middleware.Identity,
 		middleware.Mode(cfg.globalMode),
+		middleware.Metrics,
 		middleware.Mode1Semaphore,
 		middleware.ServerTiming,
 	))
