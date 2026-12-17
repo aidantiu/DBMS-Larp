@@ -1,0 +1,1 @@
+SELECT u.ordinal::integer AS ordinal FROM unnest($1::bigint[], $2::bigint[]) WITH ORDINALITY AS u(channel_id, author_id, ordinal) JOIN channels c ON c.id = u.channel_id JOIN server_members sm ON sm.server_id = c.server_id AND sm.user_id = u.author_id ORDER BY u.ordinal;

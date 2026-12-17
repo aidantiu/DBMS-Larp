@@ -1011,6 +1011,31 @@
           ]
         }
       ]
+    },
+    {
+      "name": "message_batch_members",
+      "parameters": [
+        {
+          "name": "channel_ids",
+          "type": "bigint[]"
+        },
+        {
+          "name": "author_ids",
+          "type": "bigint[]"
+        }
+      ],
+      "columns": [
+        "ordinal"
+      ],
+      "variants": [
+        {
+          "file": "message_batch_members__sql.sql",
+          "steps": [
+            "A10",
+            "A11"
+          ]
+        }
+      ]
     }
   ]
 }
