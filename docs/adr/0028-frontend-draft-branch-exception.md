@@ -36,6 +36,10 @@ Aidan approved frontend-only development on the isolated branch on 17 December 2
 - Keep real API integration, security acceptance, benchmark gates, feature freeze and rehearsals incomplete until their actual evidence exists.
 - Contract changes during review may require frontend rework. Development progress is not reviewer sign-off.
 
+### Owner waiver (17 December 2026)
+
+Aidan, the sole reviewer for the frontend, merged [PR #44](https://github.com/aidantiu/DBMS-Larp/pull/44) and closed [#41](https://github.com/aidantiu/DBMS-Larp/issues/41) and [#42](https://github.com/aidantiu/DBMS-Larp/issues/42) as an owner waiver. That approval replaces the Daniel and Xian sign-off condition above for the merge and deployment of #44. It is not a record that Daniel or Xian signed off. Either owner can reopen their issue if the contract needs changes, and any change then follows the normal gate.
+
 ## Consequences
 
 The team can review working browser interactions while endpoint owners review the contract. The branch remains an unmerged frontend implementation, not a production delivery or authorization to weaken the security boundary. ADR-0018's merge and deployment gate is unchanged.

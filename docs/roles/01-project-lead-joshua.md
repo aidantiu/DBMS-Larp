@@ -2,7 +2,7 @@
 owner: Joshua
 status: Accepted
 spec_version: 2
-last_updated: 2026-12-15
+last_updated: 2026-12-17
 ---
 
 # 01 Project lead: Joshua
@@ -48,9 +48,9 @@ The [OpenAPI draft](../../api/openapi.yaml) covers messaging, matches, server ra
 
 | Reviewer | Area | Approval |
 | --- | --- | --- |
-| James Russel | Messaging envelopes, pagination, search and committed writes | Pending: [#40](https://github.com/aidantiu/DBMS-Larp/issues/40) |
-| Daniel | Match payloads, idempotency, exact ranks and leaderboards | Pending: [#41](https://github.com/aidantiu/DBMS-Larp/issues/41) |
-| Xian | Demo identity, timing, EXPLAIN, HMAC and replay protection | Pending: [#42](https://github.com/aidantiu/DBMS-Larp/issues/42) |
+| James Russel | Messaging envelopes, pagination, search and committed writes | Approved in [#40](https://github.com/aidantiu/DBMS-Larp/issues/40#issuecomment-7732644729) |
+| Daniel | Match payloads, idempotency, exact ranks and leaderboards | Waived by Aidan as owner ([#41](https://github.com/aidantiu/DBMS-Larp/issues/41), [ADR-0028](../adr/0028-frontend-draft-branch-exception.md#owner-waiver-17-december-2026)); not signed off |
+| Xian | Demo identity, timing, EXPLAIN, HMAC and replay protection | Waived by Aidan as owner ([#42](https://github.com/aidantiu/DBMS-Larp/issues/42), [ADR-0028](../adr/0028-frontend-draft-branch-exception.md#owner-waiver-17-december-2026)); not signed off |
 | Aidan | Architecture, runner interoperability and gateway placement | Approved in [PR #30](https://github.com/aidantiu/DBMS-Larp/pull/30) and [PR #32](https://github.com/aidantiu/DBMS-Larp/pull/32); this does not replace Xian's security review |
 
 Validate both drafts with `npx --yes @redocly/cli@2.91.0 lint api/openapi.yaml api/frontend-gateway.openapi.yaml --config .redocly.yaml`; the `openapi` workflow runs that same command. No application code or generated frontend mocks are authorized by a passing schema check. Application response details require review; the runner section documents existing code, not a new implementation.
@@ -83,7 +83,7 @@ Staged handoffs, not circular whole-issue completion dependencies:
 
 1. JC's reviewed schema draft and Daniel's shared Elo function unblock Ethan's seed work; JC and Ethan complete load/vacuum/size evidence together.
 2. Approved interfaces, Xian's platform and JC's named queries unblock API slices; Daniel's rank-service contract feeds James Russel's page assembly.
-3. Actual endpoint-owner approvals in #40, #41 and #42 unblock approved-contract frontend mocks and implementation. Aidan's architecture approvals are already recorded; no substitute approvals are inferred from merged PRs.
+3. Endpoint-owner approvals in #40, #41 and #42 unblock approved-contract frontend mocks and implementation. #40 is approved; #41 and #42 were waived by Aidan as owner on 17 December 2026 (ADR-0028), not signed off.
 4. Seeded API modes plus Daniel's scenarios unblock Aidan's integrated load runs and Thursday's gate. A script or handler stub alone is not integration evidence.
 5. Draft report chapters and approved frontend work run in parallel. Real API wiring and measured results feed the freeze, report, two rehearsals and delivery.
 
@@ -105,7 +105,7 @@ Joshua's issues:
 
 The [Aidan-owned delivery board](https://github.com/users/aidantiu/projects/5) is linked in the repository's Projects tab, and `JoshuaHM-p4` has project-admin access. On 15 December, Joshua copied and verified all twenty Must issues plus the completed access prerequisite [#31](https://github.com/aidantiu/DBMS-Larp/issues/31), preserving issue identities and recorded statuses. The [old Joshua-owned board](https://github.com/users/JoshuaHM-p4/projects/1) is closed with its history retained.
 
-[Planning issue #10](https://github.com/aidantiu/DBMS-Larp/issues/10) is complete after the board transfer and scope/dependency audit. The separate contract review remains open in [#11](https://github.com/aidantiu/DBMS-Larp/issues/11), with actual owner confirmations tracked in #40, #41 and #42. Planning completion does not complete the frontend, real API integration or rehearsals.
+[Planning issue #10](https://github.com/aidantiu/DBMS-Larp/issues/10) is complete after the board transfer and scope/dependency audit. The separate contract review remains open in [#11](https://github.com/aidantiu/DBMS-Larp/issues/11), with owner confirmations tracked in #40 (approved) and #41/#42 (owner waiver). Planning completion does not complete the frontend, real API integration or rehearsals.
 
 ### Team daily plan
 

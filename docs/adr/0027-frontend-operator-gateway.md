@@ -2,7 +2,7 @@
 owner: Aidan
 status: Proposed
 spec_version: 2
-last_updated: 2026-12-15
+last_updated: 2026-12-17
 id: ADR-0027
 title: "Frontend discovery and a loopback operator gateway"
 date: 2026-12-14
@@ -13,7 +13,7 @@ spec_section: docs/roles/01-project-lead-joshua.md#low-level-design-frontend
 
 # ADR-0027: Frontend discovery and a loopback operator gateway
 
-**Not fully approved.** Aidan approved the architecture in [PR #32](https://github.com/aidantiu/DBMS-Larp/pull/32). Xian's security/signing review ([#42](https://github.com/aidantiu/DBMS-Larp/issues/42)), James Russel's messaging/discovery review ([#40](https://github.com/aidantiu/DBMS-Larp/issues/40)) and Daniel's rank/match review ([#41](https://github.com/aidantiu/DBMS-Larp/issues/41)) remain pending. This scoped architecture approval does not authorize application code or generated mocks before the remaining gate approvals.
+**Status of reviews.** Aidan approved the architecture in [PR #32](https://github.com/aidantiu/DBMS-Larp/pull/32). James Russel approved messaging/discovery in [#40](https://github.com/aidantiu/DBMS-Larp/issues/40). Daniel's rank/match review ([#41](https://github.com/aidantiu/DBMS-Larp/issues/41)) and Xian's security/signing review ([#42](https://github.com/aidantiu/DBMS-Larp/issues/42)) were waived by Aidan as owner on 17 December 2026 ([ADR-0028](0028-frontend-draft-branch-exception.md#owner-waiver-17-december-2026)); they were not recorded as signed off. The ADR stays Proposed: the gateway signer is not implemented.
 
 ## Planned
 
@@ -76,7 +76,7 @@ The browser reads SSE with `fetch` so it can send the CSRF header and cookies. A
 
 ## Proposed upstream signing cutover
 
-**Runner side implemented in PR #46** (verifier, `loadtest/run-step.sh`, README, OpenAPI runner security section, tests), ahead of formal approval. Xian's security review (#42) is still pending, and the gateway signer does not exist yet. This does not approve the gateway or the protocol.
+**Runner side implemented in PR #46** (verifier, `loadtest/run-step.sh`, README, OpenAPI runner security section, tests), ahead of formal approval. Xian's security review (#42) was waived by Aidan as owner, not signed off, and the gateway signer does not exist yet. This does not approve the gateway or the protocol.
 
 Timestamp-only signature deduplication would reject legitimate identical GETs made within the same second. Refine ADR-0026 with a per-request nonce, rather than weakening replay protection or delaying requests:
 
