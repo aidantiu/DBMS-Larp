@@ -2,7 +2,7 @@
 owner: Aidan
 status: Accepted
 spec_version: 2
-last_updated: 2026-12-14
+last_updated: 2026-12-17
 ---
 
 # Discord-Lite and Leaderboard DBMS Project: Spec v2
@@ -93,6 +93,8 @@ Before any application code (`api/`, `seeder/`, `web/`, `loadtest/runner/`, SQL 
 4. **Approval:** the approver for that change area signs off (see [Who approves what](#who-approves-what)). Aidan approves the architecture itself.
 
 Reviewers check the gate on every pull request that adds application code: it must link the architecture, interface and design documents it builds on. Spikes and throwaway experiments stay on branches and are never merged. Mocks used by the frontend are built from the approved API contract only. See [ADR-0018](adr/0018-architecture-first-gate.md).
+
+> Drift: [ADR-0028](adr/0028-frontend-draft-branch-exception.md) (frontend-only work may proceed on an unmerged branch against labelled draft-contract mocks; merge and deployment still need the full gate)
 
 ## Key decisions
 

@@ -12,6 +12,7 @@ import (
 	"github.com/aidantiu/DBMS-Larp/api/handler"
 	"github.com/aidantiu/DBMS-Larp/api/middleware"
 	"github.com/aidantiu/DBMS-Larp/api/snowflake"
+	"github.com/aidantiu/DBMS-Larp/api/store"
 )
 
 type config struct {
@@ -72,9 +73,21 @@ func main() {
 		explainer = pg
 	}
 
+	// Leaderboard routes answer 503 until DATABASE_URL is set.
+	var conns handler.Conns
+	if cfg.databaseURL != "" {
+		st, err := store.Open(context.Background(), cfg.databaseURL)
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer st.Close()
+		conns = st
+	}
+
 	// Application routes register here; they all require a demo identity.
 	app := http.NewServeMux()
 	handler.NewMessaging(ids).RegisterRoutes(app)
+	handler.NewLeaderboard(conns, ids).RegisterRoutes(app)
 	app.Handle("POST /explain", explain.NewHandler(registry, explainer))
 
 	// /health skips identity so probes need no X-User-Id.
