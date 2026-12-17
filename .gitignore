@@ -12,7 +12,16 @@ run_logs/
 # Local env files
 .env
 !.env.example
+!web/.env.mock
+web/.env*.local
 .pgdata/
+
+# Frontend dependencies, build output and local verification artifacts
+web/node_modules/
+web/dist/
+web/.cache/
+web/test-results/
+web/playwright-report/
 .local/
 node_modules/
 
