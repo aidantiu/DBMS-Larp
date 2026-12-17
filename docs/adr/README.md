@@ -73,7 +73,7 @@ Links to results/, EXPLAIN plans, benchmark runs or issues.
 | [ADR-0027](0027-frontend-operator-gateway.md) | Proposed identity/server discovery and loopback operator gateway; browser session/CSRF boundary, per-request mode selection and nonce-bound runner signing | Proposed | 2026-12-14 | Aidan (Xian also reviews security) |
 | [ADR-0026](0026-runner-signing-contract.md) | Review the existing runner HMAC protocol, restore planned replay protection and approve a server-side admin signing boundary before frontend implementation | Proposed | 2026-12-14 | Xian |
 | [ADR-0025](0025-realistic-latency-targets.md) | Gate stays 1,000 RPS but server-side p95 < 100 ms and errors < 1%; preset targets relaxed; runs where the laptop was the limit are marked invalid | Accepted | 2026-12-14 | Aidan |
-| [ADR-0024](0024-host-a-nightly-shutdown.md) | Host A is deallocated nightly 02:00 to 09:00 Hong Kong time; the stop schedule is disabled Thursday night for the ablation run | Accepted | 2026-12-14 | Aidan |
+| [ADR-0024](0024-host-a-nightly-shutdown.md) | Host A is deallocated nightly 02:00 to 09:00 Hong Kong time (amended 2026-12-17: schedules removed, Host A off by default, started by hand only when needed) | Accepted | 2026-12-14 | Aidan |
 | [ADR-0023](0023-postgres-exporter-cpu.md) | `postgres_exporter` gets 0.2 vCPU (quotas total 4.1 on 4 vCPU) | Accepted | 2026-12-14 | Aidan |
 | [ADR-0022](0022-seeded-bloat-for-mode-1.md) | Mode 1 `*_raw` tables start bloated (autovacuum off, `seeder bloat`); new step A1b removes the bloat | Accepted | 2026-12-14 | Aidan |
 | [ADR-0021](0021-k6-runs-on-aidans-laptop.md) | k6 and the load runner run on Aidan's laptop, not the Pi | Accepted | 2026-12-14 | Aidan |

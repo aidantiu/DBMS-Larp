@@ -139,7 +139,7 @@ Deploying a change: `ssh azureuser@host-a 'cd /opt/dbms && git pull --ff-only &&
 - [x] Mon 14 Dec: `terraform apply` for Host A; Host A compose stack and `postgresql.conf`; homelab Prometheus and Grafana (ADR-0020); fio on `/data`
 - [ ] Tue 15 Dec: seed with Ethan unthrottled, run `seeder bloat`, record dead tuples and sizes (ADR-0022), then apply limits with `docker update`; k6 runner on the laptop
 - [ ] Wed 16 Dec: run script, Grafana dashboard, first Mixed Traffic run on Mode 2
-- [ ] Thu 17 Dec: gate runs with Daniel; disable the 02:00 shutdown (ADR-0024); start the overnight ablation run
+- [ ] Thu 17 Dec: gate runs with Daniel; start Host A with `vm-start.sh` (off by default, ADR-0024); start the overnight ablation run; `vm-stop.sh` when it finishes
 - [ ] Fri 18 Dec: results table for every mode and step; ADR sweep with Jerico
 - [ ] Sat 19 Dec: demo environment on standby; after delivery, `terraform destroy` in `infra/azure/` (account task 4)
 - [ ] Ongoing: approve or reject ADRs the same day

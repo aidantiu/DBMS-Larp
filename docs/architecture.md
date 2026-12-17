@@ -153,7 +153,7 @@ Branch rules are in [Branching](00-high-level-spec.md#branching).
 | Mon 14 Dec | Host A provisioned with Terraform; Tailscale up; `/data` mounted. Compose files and Pi setup |
 | Tue 15 Dec | Seeder runs against Host A; dashboards provisioned |
 | Wed 16 Dec | First Mixed Traffic run from Aidan's laptop; check laptop CPU and `dropped_iterations` |
-| Thu 17 Dec | `freeze` branch cut; nightly shutdown disabled; overnight ablation runs (16 steps) |
+| Thu 17 Dec | `freeze` branch cut; Host A started by hand (`vm-start.sh`, ADR-0024); overnight ablation runs (16 steps), then `vm-stop.sh` |
 | Fri 18 Dec | Results table for every mode and step |
 | Sat 19 Dec | Demo from Aidan's laptop; then `terraform destroy` |
 

@@ -37,6 +37,10 @@ Nobody uses Host A overnight; seven hours a night saves about $1.70 a day of tri
 
 About $8 saved over the week. Data on `/data` survives deallocation. Forgetting the Thursday exception kills the ablation run at 02:00.
 
+## Amendment 2026-12-17: off by default
+
+The schedules are removed (`schedule.tf` deleted; `start-host-a` runbook, both schedules and job links destroyed). Host A stays deallocated and is started by hand only when something needs it (deploys, benchmark runs, demo day): `infra/azure/vm-start.sh`, do the work, then `infra/azure/vm-stop.sh`. The budget-cap runbook `deallocate-host-a` stays. This also removes the Thursday stop-schedule exception. Month-to-date spend at the change: about $11.83 of the $40 budget, $10.51 of it compute.
+
 ## Evidence
 
 Applied 2026-12-14: schedules `host-a-stop-0200` (next 2026-12-15 02:00 +08:00) and `host-a-start-0900` (next 09:00) enabled.

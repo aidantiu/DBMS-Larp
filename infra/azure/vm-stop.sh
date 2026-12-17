@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Manual override of the schedule in schedule.tf. Needs `az login` with access to the subscription.
+# Host A is off by default (ADR-0024): run this after every use. Needs `az login` with access to the subscription.
 # Deallocates Host A so compute billing stops. Plain `shutdown` or `az vm stop` keeps billing.
 # Disks and public IP still cost a little; `terraform destroy` removes everything.
 set -euo pipefail

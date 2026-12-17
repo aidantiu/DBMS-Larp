@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Manual override of the schedule in schedule.tf. Needs `az login` with access to the subscription.
+# Host A is off by default (ADR-0024): start it only when needed, then run vm-stop.sh. Needs `az login`.
 # Starts (allocates) Host A. Billing resumes. Then deploy: ssh azureuser@host-a 'cd /opt/dbms && ./infra/host-a/start.sh'
 set -euo pipefail
 RG="${RG:-dbms-capstone}"

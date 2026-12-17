@@ -14,7 +14,7 @@ Several folders are still empty (`.gitkeep` only). They are waiting for the arch
 | Path | Contents | Owner | State |
 | --- | --- | --- | --- |
 | `infra/host-a/` | `docker-compose.sut.yml`, `postgres/postgresql.conf`, `start.sh` | Aidan | Built |
-| `infra/azure/` | Terraform for Host A, budget, nightly shutdown | Aidan | Built |
+| `infra/azure/` | Terraform for Host A and budget cap | Aidan | Built |
 | `infra/host-b/` | Pointer to the homelab monitoring stack | Aidan | Built |
 | `loadtest/runner/` | Go webhook runner that drives k6 | Aidan | Built |
 | `loadtest/run-step.sh` | Runs one ablation step end to end | Aidan | Built |
