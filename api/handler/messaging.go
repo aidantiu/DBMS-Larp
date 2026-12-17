@@ -552,7 +552,7 @@ func (m *Messaging) SendMessage(w http.ResponseWriter, r *http.Request) {
 	if cache.UsesCache(s.step) && m.cache != nil {
 		start := time.Now()
 		if err := m.cache.InvalidateChannel(r.Context(), channelID); err != nil {
-			log.Printf("cache: invalidate channel %s: %v", channelID, err) // stale for at most the TTL
+			log.Printf("cache: invalidate channel %d: %v", channel, err) // stale for at most the TTL
 		}
 		s.t.RedisMs += msSince(start)
 	}
