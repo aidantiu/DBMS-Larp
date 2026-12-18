@@ -1,7 +1,6 @@
-// Command seeder writes the deterministic synthetic seed (spec "Seed volumes") as
-// CSV files that load.sh COPYs into both schemas. The same --seed always gives
-// byte-identical files. Every row is synthetic: the real Oracle's Elixir import
-// is not part of this seed.
+// Command seeder imports cached professional results, composes labelled synthetic
+// communities, verifies CSV evidence and loads both database representations.
+// The gen subcommand retains the original entirely synthetic fallback.
 //
 //	seeder gen --seed 42 --out /data/seed
 package main
@@ -36,13 +35,13 @@ const (
 )
 
 type config struct {
-	seed                                    uint64
-	out                                     string
-	users, servers, matches, messages       int
-	largestServer, vocab                    int
-	minServer                               int
-	membershipSkew, channelSkew, vocabSkew  float64
-	start, end                              time.Time
+	seed                                   uint64
+	out                                    string
+	users, servers, matches, messages      int
+	largestServer, vocab                   int
+	minServer                              int
+	membershipSkew, channelSkew, vocabSkew float64
+	start, end                             time.Time
 }
 
 type server struct {
@@ -70,6 +69,13 @@ type seed struct {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] != "gen" {
+		if err := pipelineCommand(os.Args[1], os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "seeder:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) < 2 || os.Args[1] != "gen" {
 		fmt.Fprintln(os.Stderr, "usage: seeder gen --seed N --out DIR [--scale F]")
 		os.Exit(2)
@@ -168,7 +174,7 @@ func id(ms, worker, seq int64) int64 {
 }
 
 func i64(v int64) string { return strconv.FormatInt(v, 10) }
-func ts(ms int64) string  { return time.UnixMilli(ms).UTC().Format("2006-01-02 15:04:05.000+00") }
+func ts(ms int64) string { return time.UnixMilli(ms).UTC().Format("2006-01-02 15:04:05.000+00") }
 
 var syllables = []string{"ka", "ri", "zen", "vo", "lu", "mar", "thi", "sa", "dor", "qu", "el", "nyx", "ba", "ro", "fi", "ux", "tal", "mo", "gri", "shen"}
 
@@ -318,7 +324,7 @@ func (g *seed) genMatches() error {
 		}
 	}
 	for len(ms) < g.cfg.matches { // rounding remainder goes to the largest servers
-		ms = append(ms, match{ms: g.cfg.start.UnixMilli() + g.r.Int64N(span), server: int32(len(ms) % 10)})
+		ms = append(ms, match{ms: g.cfg.start.UnixMilli() + g.r.Int64N(span), server: int32(len(ms) % len(g.servers))})
 	}
 	slices.SortStableFunc(ms, func(a, b match) int { return cmp.Compare(a.ms, b.ms) })
 

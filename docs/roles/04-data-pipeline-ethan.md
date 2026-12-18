@@ -2,7 +2,7 @@
 owner: Ethan
 status: Accepted
 spec_version: 2
-last_updated: 2026-12-14
+last_updated: 2026-12-19
 ---
 
 # 04 Data pipeline: Ethan
@@ -58,15 +58,48 @@ Turn real League of Legends pro results into a reproducible 5M-row data set, so 
 
 ## Tasks by phase
 
-- [ ] Mon 14 Dec: fetch raw data, write the manifest, normalize to staging CSVs
+- [x] Mon 14 Dec deliverable, implemented by JC on 19 Dec: cache sources, write SHA-256 manifest and normalize a real-data candidate to paired staging CSVs
 - [ ] Tue 15 Dec: Elo replay, synthetic expansion, messages, load both schemas unthrottled with Aidan, then `seeder bloat`
 - [ ] Wed 16 Dec: fix seed issues; record real-data counts below
-- [ ] Thu 17 Dec: Redis bootstrap command
-- [ ] Fri 18 Dec: data chapter input for Jerico
+- [x] Thu 17 Dec deliverable, implemented by JC on 19 Dec: Redis bootstrap command with unit and PostgreSQL integration coverage; deployment/Mode 3 acceptance remains separate
+- [x] Fri 18 Dec deliverable, drafted by JC on 19 Dec: [data chapter input for Jerico](../report/data-pipeline.md), awaiting report/owner review
 
 ## Real-data counts
 
-To fill in during Phase 2: real games, players, teams, leagues, date range.
+JC's 19 December local candidate contains **8,619 real games, 2,837 players,
+455 source teams and 49 leagues**, spanning **2024-01-05T14:08:39Z** to
+**2024-12-08T09:03:13Z**. There are 4,425 player/league memberships and ratings.
+It excludes 1,596 source games: 1,388 incomplete, 207 missing stable player IDs,
+and one invalid team/winner case. The separate Elo reference agrees on every
+accepted game, including a seeded 1,000-game sample. Repeating the real import
+produced identical hashes for all eleven CSVs.
+
+These counts describe the new local candidate, not Aidan's deployed entirely
+synthetic fallback from [PR #61](https://github.com/aidantiu/DBMS-Larp/pull/61).
+The [source manifest](../../data/raw/MANIFEST.json),
+[attribution](../../data/ATTRIBUTION.md) and
+[report chapter](../report/data-pipeline.md) preserve the distinction.
+
+### Takeover implementation and acceptance
+
+The [seeder README](../../seeder/README.md) documents the implemented commands:
+`snapshot`, `import`, `verify`, `compose`, transactional `load --target both`,
+and `redis-sync --quiescent`. `gen` retains Aidan's synthetic fallback;
+`bloat.sql` remains the explicit bloat stage. The loader uses streaming PostgreSQL
+CSV COPY into the approved schema, whose existing keys/indexes remain in place.
+It does not implement the original proposed “indexes after loading” optimization.
+
+Full-volume composition gives 100,000 users, 1,000 servers, 500,000 matches and
+4 million generated messages before bloat; source matches account for 1.7238%.
+The accepted schema has no team table or synthetic flag on every physical table;
+dependent-row provenance is documented in the report. Empirical game-length,
+streak and rating-spread calibration remains unimplemented. The pipeline must not
+be marked fully accepted until this gap is implemented or explicitly scoped out.
+
+Source/licensing approval, an independent review of JC's PR #55, and any Host A
+deployment/new physical baseline remain owner actions. JC cannot independently
+approve his own PR. Issue #57's closed status is not evidence that Ethan supplied
+its missing review/report. This takeover is attributed to JC.
 
 ## Risks and open questions
 
