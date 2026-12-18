@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { BarChartIcon } from '@radix-ui/react-icons';
 import { useWorkspace } from '../../lib/workspace';
 import { SettingsButton, WorkspaceBackLink } from '../../components/SettingsDialog';
 import { PlanInspector } from './PlanInspector';
@@ -30,11 +32,14 @@ export function AdminPanel() {
   const { scope, isMock, configuredModes } = useWorkspace();
   // Keying by user remounts both tools, which cancels their client streams and requests and clears
   // results so nothing from one demo identity is shown under another.
-  return <main className={admin.page}>
-    <header className={admin.header}>
-      <div className={admin.headerMain}><WorkspaceBackLink /><div><h1 className={admin.pageTitle}>Benchmark console</h1>
-        <p className={admin.pageSubtitle}>Query plans and load runs.</p></div></div>
-      <SettingsButton />
+  return <main className="admin-page">
+    <header className="admin-header">
+      <div className="admin-header-main"><WorkspaceBackLink /><div><h1>Benchmark console</h1>
+        <p className="muted">Query plans and load runs.</p></div></div>
+      <div className="admin-header-actions">
+        <Link to="/admin/metrics" className="button secondary compact"><BarChartIcon />Monitoring dashboards</Link>
+        <SettingsButton />
+      </div>
     </header>
     <RunConsole key={`run:${scope.userId}`} scope={scope} isMock={isMock} />
     <PlanInspector key={`plan:${scope.userId}`} scope={scope} configuredModes={configuredModes} isMock={isMock} />

@@ -4,6 +4,7 @@ import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { ChatBubbleIcon } from '@radix-ui/react-icons';
 import { AppPanel } from './features/app/AppPanel';
 import { AdminPanel } from './features/admin/AdminPanel';
+import { MonitoringPage } from './features/monitoring/MonitoringPage';
 import { apiRequest, getOperatorSession, type RequestScope } from './lib/http';
 import { isId, type Mode, type User } from './lib/models';
 import { WorkspaceProvider } from './lib/workspace';
@@ -38,6 +39,14 @@ function ConnectIdentity({ isMock, onConnect }: { isMock: boolean; onConnect: (i
 }
 
 export function App({ isMock }: { isMock: boolean }) {
+  // Monitoring needs no operator session or demo identity, so it can be shared as a link.
+  return <Routes>
+    <Route path="/admin/metrics" element={<MonitoringPage isMock={isMock} />} />
+    <Route path="*" element={<Workspace isMock={isMock} />} />
+  </Routes>;
+}
+
+function Workspace({ isMock }: { isMock: boolean }) {
   const queryClient = useQueryClient();
   const { openSettings } = usePreferences();
   const [userId, setUserId] = useState('');
