@@ -6,6 +6,7 @@ import { AppPanel } from './features/app/AppPanel';
 import { AdminPanel } from './features/admin/AdminPanel';
 import { AdminNavProvider } from './features/admin/AdminLayout';
 import { MonitoringPage } from './features/monitoring/MonitoringPage';
+import { DemoPage } from './features/demo/DemoPage';
 import { apiRequest, getOperatorSession, type RequestScope } from './lib/http';
 import { isId, type Mode, type User } from './lib/models';
 import { WorkspaceProvider } from './lib/workspace';
@@ -71,16 +72,17 @@ function ConnectIdentity({ isMock, onConnect }: { isMock: boolean; onConnect: (i
   </section>;
 }
 
-export function App({ isMock }: { isMock: boolean }) {
-  // The player and mode live above the routes, so visiting the session-free monitoring page unmounts the
+export function App({ isMock, workspaceMock = isMock }: { isMock: boolean; workspaceMock?: boolean }) {
+  // The player and mode live above the routes, so visiting session-free monitoring or demo pages unmounts the
   // workspace without forgetting them. They are memory only: a full reload asks for a player again.
   const [userId, setUserId] = useState('');
   const [selectedMode, setSelectedMode] = useState<Mode | null>(null);
-  // Monitoring needs no operator session or demo identity, so it can be shared as a link.
+  // Monitoring and the demo runner need no workspace identity or operator session.
   return <AdminNavProvider>
     <Routes>
       <Route path="/admin/metrics" element={<MonitoringPage isMock={isMock} />} />
-      <Route path="*" element={<Workspace isMock={isMock} userId={userId} setUserId={setUserId} selectedMode={selectedMode} setSelectedMode={setSelectedMode} />} />
+      <Route path="/demo" element={<DemoPage isMock={isMock} />} />
+      <Route path="*" element={<Workspace isMock={workspaceMock} userId={userId} setUserId={setUserId} selectedMode={selectedMode} setSelectedMode={setSelectedMode} />} />
     </Routes>
   </AdminNavProvider>;
 }

@@ -14,7 +14,12 @@ const toolbarSelect = `${ui.control} h-8! min-h-8! w-auto! min-w-0 max-w-full cu
 const refreshButton = `${ui.secondaryButton} h-8! min-h-8! cursor-pointer rounded-lg! px-3! py-0! text-[13px]! [&_svg]:size-4!`;
 const variableSummary = `flex h-8 max-w-full cursor-pointer list-none items-center gap-2 rounded-lg border px-3 text-[13px] select-none ${colors.border} ${colors.composer} ${colors.hoverSurface} hover:border-[#adb0ba] light:hover:border-[#62646d] night:hover:border-[#a0a9bf] onyx:hover:border-[#a1a1ac] active:translate-y-px motion-reduce:active:translate-y-0 no-motion:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#a4adff] light:focus-visible:outline-[#4752c4] night:focus-visible:outline-[#abb4ff] onyx:focus-visible:outline-[#a9b1ff] ${transition} [&::-webkit-details-marker]:hidden`;
 
-interface Placed { key: string; panel: Panel; title: string; gridPos: GridPos; values: VariableValues; emptyRepeat: boolean }
+export interface Placed { key: string; panel: Panel; title: string; gridPos: GridPos; values: VariableValues; emptyRepeat: boolean }
+
+/** A panel as authored, unrepeated: its own title, grid position and the given variable values. */
+export function placePanel(panel: Panel, values: VariableValues = {}): Placed {
+  return { key: String(panel.id), panel, title: interpolateTitle(panel.title, values), gridPos: panel.gridPos, values, emptyRepeat: false };
+}
 
 /** Grafana's repeat layout: copies go left to right, `max(24 / n, 24 / maxPerRow)` wide, and push later panels down. */
 function layout(dashboard: Dashboard, values: VariableValues, repeatValues: Readonly<Record<string, readonly string[]>>): Placed[] {
@@ -26,7 +31,7 @@ function layout(dashboard: Dashboard, values: VariableValues, repeatValues: Read
     const base = { ...panel.gridPos, y: panel.gridPos.y + shift };
     const repeat = panel.type !== 'row' ? panel.repeat : undefined;
     if (!repeat) {
-      placed.push({ key: String(panel.id), panel, title: interpolateTitle(panel.title, values), gridPos: base, values, emptyRepeat: false });
+      placed.push({ ...placePanel(panel, values), gridPos: base });
       continue;
     }
     const copies = repeatValues[repeat] ?? [];
@@ -53,8 +58,10 @@ function selectedValues(params: URLSearchParams, variables: readonly Variable[])
   return Object.fromEntries(variables.map(variable => [variable.name, params.getAll(`var-${variable.name}`).filter(value => value !== ALL)]));
 }
 
-function QueryPanelView({ dashboard, placed, panel, rangeSeconds, refreshMs, live }: {
+export function QueryPanelView({ dashboard, placed, panel, rangeSeconds, refreshMs, live, stepSeconds }: {
   dashboard: Dashboard; placed: Placed; panel: QueryPanel; rangeSeconds: number; refreshMs: number; live: boolean;
+  /** Fixed resolution, overriding the Grafana-like step from range and width. */
+  stepSeconds?: number;
 }) {
   const queries = panel.targets.map(target => {
     try {
@@ -65,7 +72,7 @@ function QueryPanelView({ dashboard, placed, panel, rangeSeconds, refreshMs, liv
   });
   // Grafana's maxDataPoints is the panel width in pixels; this approximates it from the grid.
   // Real time drops the 15 s floor to the API's 2 s scrape interval.
-  const step = live ? LIVE.stepSeconds : queryStep(rangeSeconds, Math.round((placed.gridPos.w / 24) * 1280));
+  const step = stepSeconds ?? (live ? LIVE.stepSeconds : queryStep(rangeSeconds, Math.round((placed.gridPos.w / 24) * 1280)));
   const results = useQueries({
     queries: panel.targets.map(target => ({
       queryKey: ['monitoring', dashboard.uid, panel.id, target.refId, placed.values, rangeSeconds, step],

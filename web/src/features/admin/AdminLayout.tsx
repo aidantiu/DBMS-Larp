@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type JSX, type ReactNode } from 'react';
 import { Link, NavLink, matchPath, useLocation } from 'react-router-dom';
-import { ArrowLeftIcon, BarChartIcon, TimerIcon } from '@radix-ui/react-icons';
+import { ArrowLeftIcon, BarChartIcon, PlayIcon, TimerIcon } from '@radix-ui/react-icons';
 import { colors, transition, ui } from '../../lib/styles';
 
 const mutedBorderHover = 'not-disabled:hover:border-[#adb0ba] light:not-disabled:hover:border-[#62646d] night:not-disabled:hover:border-[#a0a9bf] onyx:not-disabled:hover:border-[#a1a1ac]';
@@ -18,6 +18,7 @@ export const adminUi = {
 const LINKS = [
   { to: '/admin', label: 'Benchmark console', icon: <TimerIcon aria-hidden="true" />, end: true },
   { to: '/admin/metrics', label: 'Monitoring', icon: <BarChartIcon aria-hidden="true" />, end: false },
+  { to: '/demo', label: 'Live load test', icon: <PlayIcon aria-hidden="true" />, end: true },
 ] as const;
 
 const AdminSearches = createContext<Map<string, string> | null>(null);
