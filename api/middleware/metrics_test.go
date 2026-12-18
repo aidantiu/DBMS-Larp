@@ -26,7 +26,7 @@ func TestMetricsLabelsByPatternAndMode(t *testing.T) {
 	rec := httptest.NewRecorder()
 	root.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
 	body := rec.Body.String()
-	want := `http_request_duration_seconds_count{route="GET /channels/{id}/messages",mode="A11",code="201"} 1`
+	want := `http_request_duration_seconds_count{route="GET /channels/{id}/messages",mode="2",step="A11",status="201"} 1`
 	if !strings.Contains(body, want) {
 		t.Fatalf("missing %q in:\n%s", want, body)
 	}
@@ -39,7 +39,7 @@ func TestMetricsLabelsByPatternAndMode(t *testing.T) {
 }
 
 // db_query_duration_seconds carries the request's database time (the X-Query-Time-Ms value),
-// labelled like the request histogram but without code; requests without DB work add nothing.
+// labelled like the request histogram but without status; requests without DB work add nothing.
 func TestMetricsRecordsDatabaseTime(t *testing.T) {
 	app := http.NewServeMux()
 	app.HandleFunc("GET /servers/{id}/leaderboard", func(w http.ResponseWriter, r *http.Request) {
@@ -60,13 +60,13 @@ func TestMetricsRecordsDatabaseTime(t *testing.T) {
 	rec := httptest.NewRecorder()
 	root.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
 	body := rec.Body.String()
-	lbl := `route="GET /servers/{id}/leaderboard",mode="A3"`
+	lbl := `route="GET /servers/{id}/leaderboard",mode="ablation",step="A3"`
 	for _, want := range []string{
 		`db_query_duration_seconds_bucket{` + lbl + `,le="0.025"} 0`,
 		`db_query_duration_seconds_bucket{` + lbl + `,le="0.05"} 1`,
 		`db_query_duration_seconds_sum{` + lbl + `} 0.042`,
 		`db_query_duration_seconds_count{` + lbl + `} 1`,
-		`http_request_duration_seconds_count{route="GET /servers/{id}/no-db",mode="A3",code="200"} 1`,
+		`http_request_duration_seconds_count{route="GET /servers/{id}/no-db",mode="ablation",step="A3",status="200"} 1`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("missing %q in:\n%s", want, body)

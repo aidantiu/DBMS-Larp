@@ -1173,7 +1173,7 @@ export interface operations {
     monitoringQuery: {
         parameters: {
             query: {
-                dashboard: "dbms-api" | "dbms-postgres" | "dbms-containers" | "dbms-ablation";
+                dashboard: "dbms-host-a";
                 panel: number;
                 /** @description Target refId within the panel. */
                 ref: string;
@@ -1203,7 +1203,7 @@ export interface operations {
     monitoringVariableValues: {
         parameters: {
             query: {
-                dashboard: "dbms-api" | "dbms-ablation";
+                dashboard: "dbms-host-a";
                 start: number;
                 end: number;
             };

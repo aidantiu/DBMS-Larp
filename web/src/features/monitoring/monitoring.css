@@ -7,10 +7,6 @@
 .monitor-controls .field { min-width: 160px; }
 .monitor-banner { margin: 0; padding: 10px 14px; border: 1px solid var(--warning); border-radius: var(--radius); background: var(--warning-soft); color: var(--warning); font-size: 13px; }
 
-.monitor-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); }
-.monitor-tabs a { padding: 8px 12px; color: var(--muted); font-size: 13px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
-.monitor-tabs a:hover { color: var(--ink); text-decoration: none; }
-.monitor-tabs a[aria-current='page'] { color: var(--ink); border-bottom-color: #f55f3e; }
 
 .monitor-variables { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .monitor-variable { position: relative; }

@@ -25,7 +25,7 @@ For an optional read-only Grafana link, put `VITE_GRAFANA_URL=https://your-dashb
 
 ## Monitoring dashboards (`/admin/metrics`)
 
-**Monitoring dashboards** on `/admin` opens `/admin/metrics`: the four Grafana dashboards (`DBMS / 1 API latency`, `2 Postgres`, `3 Containers`, `4 Ablation compare`) rebuilt with the same panels, layout, units, legends, variables and default time ranges, read from the Host B Prometheus. Viewers need no Grafana login, operator session or demo identity; every panel's **PromQL** button shows the exact query. The PromQL uses the labels the API exports: `code` for 5xx and `mode` for the resolved step, where the Grafana JSON still reads `status` and `step`.
+**Monitoring dashboards** on `/admin` opens `/admin/metrics`: the Grafana dashboard `DBMS / Host A` (API latency, Postgres, containers and the per-step ablation rows) rebuilt with the same panels, layout, units, legends, `mode`/`step`/`route` variables, PromQL and default time range, read from the Host B Prometheus. Viewers need no Grafana login, operator session or demo identity; every panel's **PromQL** button shows the exact query.
 
 The browser only names a panel query; the Vite dev/preview server builds the PromQL from `src/features/monitoring/dashboards.ts` and calls Prometheus with server-side settings in untracked `web/.env.local` (no `VITE_` prefix, never bundled). Set one of:
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL, DASHBOARDS, interpolate } from './dashboards';
 
-const api = DASHBOARDS.find(dashboard => dashboard.uid === 'dbms-api')!;
+const api = DASHBOARDS[0];
 
 describe('dashboard variables', () => {
   it('expands All to .* and several values to an escaped alternation, like Grafana', () => {

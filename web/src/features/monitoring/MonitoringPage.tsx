@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { keepPreviousData, useQueries, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeftIcon, ReloadIcon } from '@radix-ui/react-icons';
-import { ALL, DASHBOARDS, dashboardByUid, interpolate, interpolateTitle, type Dashboard, type GridPos, type Panel, type QueryPanel, type Variable, type VariableValues } from './dashboards';
+import { ALL, DASHBOARDS, interpolate, interpolateTitle, type Dashboard, type GridPos, type Panel, type QueryPanel, type Variable, type VariableValues } from './dashboards';
 import { queryStep, RANGES, REFRESH, seriesName } from './format';
 import { queryTarget, variableValues } from './api';
 import { InstantTable, NoData, PanelFrame, StatValues, TimeseriesChart, seriesColor, type NamedSeries, type TimeRange } from './Panels';
@@ -114,7 +114,7 @@ function VariablePicker({ dashboard, variable, options, selected, onChange }: {
 export function MonitoringPage({ isMock }: { isMock: boolean }) {
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
-  const dashboard = dashboardByUid(params.get('dashboard')) ?? DASHBOARDS[0];
+  const dashboard = DASHBOARDS[0];
   const from = RANGES.find(range => range.from === params.get('from')) ?? RANGES.find(range => range.from === dashboard.from)!;
   const refresh = REFRESH.find(option => option.value === params.get('refresh')) ?? REFRESH.find(option => option.value === dashboard.refresh)!;
   const values = selectedValues(params, dashboard.variables);
@@ -141,20 +141,12 @@ export function MonitoringPage({ isMock }: { isMock: boolean }) {
     }, { replace: true });
   }
 
-  function tabParams(uid: string): string {
-    // Dashboard links keep the time range and refresh (Grafana keepTime), not variables.
-    const next = new URLSearchParams({ dashboard: uid });
-    if (params.get('from')) next.set('from', from.from);
-    if (params.get('refresh')) next.set('refresh', refresh.value);
-    return `?${next}`;
-  }
-
   return <main className="monitor-page">
     <header className="monitor-header">
       <div className="monitor-title">
         <Link to="/admin" className="monitor-back"><ArrowLeftIcon />Benchmark console</Link>
         <h1>{dashboard.title}</h1>
-        <p className="muted">Prometheus on Host B, read through this server: the same panels and PromQL as the Grafana dashboards, no Grafana login.</p>
+        <p className="muted">Prometheus on Host B, read through this server: the same panels and PromQL as the Grafana dashboard, no Grafana login.</p>
       </div>
       <div className="monitor-controls">
         <label className="field">Time range
@@ -173,9 +165,6 @@ export function MonitoringPage({ isMock }: { isMock: boolean }) {
       </div>
     </header>
     {isMock && <p className="monitor-banner" role="note"><strong>SYNTHETIC — not benchmark evidence.</strong> Mock mode serves generated series; no Prometheus is read.</p>}
-    <nav className="monitor-tabs" aria-label="DBMS dashboards">
-      {DASHBOARDS.map(item => <Link key={item.uid} to={{ search: tabParams(item.uid) }} aria-current={item.uid === dashboard.uid ? 'page' : undefined}>{item.title}</Link>)}
-    </nav>
     {dashboard.variables.length > 0 && <div className="monitor-variables">
       {dashboard.variables.map((variable, index) => <VariablePicker key={variable.name} dashboard={dashboard} variable={variable}
         options={options[index].data} selected={values[variable.name]}

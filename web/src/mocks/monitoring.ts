@@ -6,7 +6,8 @@ import { dashboardByUid, resolveQuery } from '../features/monitoring/dashboards'
 
 const LABEL_SETS: Record<string, readonly string[]> = {
   route: ['GET /channels/{channelId}/messages', 'POST /channels/{channelId}/messages', 'GET /servers/{serverId}/leaderboard', 'GET /servers/{serverId}/players/{userId}/rank', 'POST /matches'],
-  mode: ['A0', 'A11'],
+  mode: ['1', '2', 'ablation'],
+  step: ['A0', 'A11'],
   name: ['dbms-sut-api-1', 'dbms-sut-postgres-1', 'dbms-sut-redis-1'],
   relname: ['messages', 'messages_raw', 'server_members', 'matches'],
   queryid: ['-4120193818329871421', '7766012259120981120', '1290384756019283746', '-883746501928374651'],
@@ -32,7 +33,7 @@ function base(expr: string): { level: number; wave: number } {
   if (expr.includes('memory_limit')) return { level: 4 * 1024 ** 3, wave: 0 };
   if (expr.includes('memory_working_set')) return { level: 1.2 * 1024 ** 3, wave: 0.1 };
   if (expr.includes('blks_hit') && expr.includes('blks_read')) return { level: 0.992, wave: 0.004 };
-  if (expr.includes('code=~"5..')) return { level: 0.002, wave: 0.8 };
+  if (expr.includes('status=~"5..')) return { level: 0.002, wave: 0.8 };
   if (expr.includes('cfs_throttled')) return { level: 0.04, wave: 0.6 };
   if (expr.includes('histogram_quantile')) return { level: expr.includes('0.99') ? 0.09 : expr.includes('0.5,') ? 0.018 : 0.045, wave: 0.3 };
   if (expr.includes('http_request_duration_seconds_count')) return { level: expr.includes('by (route)') ? 160 : 800, wave: 0.25 };

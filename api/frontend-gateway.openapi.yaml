@@ -45,8 +45,8 @@ tags:
     description: Fixed local-runner routes; signing stays entirely server-side.
   - name: Monitoring
     description: |
-      Read-only Prometheus reads for the /admin/metrics dashboards (the four
-      "DBMS / *" Grafana dashboards). The browser names a registry query
+      Read-only Prometheus reads for the /admin/metrics dashboard (the Grafana
+      "DBMS / Host A" dashboard). The browser names a registry query
       (web/src/features/monitoring/dashboards.ts); the server builds the PromQL,
       so this is not an open Prometheus proxy. No operator session or demo
       identity is required, so the page can be shared without Grafana access;
@@ -447,7 +447,7 @@ paths:
         limited to 7 days and 11,000 points.
       security: []
       parameters:
-        - { name: dashboard, in: query, required: true, schema: { type: string, enum: [dbms-api, dbms-postgres, dbms-containers, dbms-ablation] } }
+        - { name: dashboard, in: query, required: true, schema: { type: string, enum: [dbms-host-a] } }
         - { name: panel, in: query, required: true, schema: { type: integer } }
         - { name: ref, in: query, required: true, description: Target refId within the panel., schema: { type: string, pattern: '^[A-Z]$' } }
         - { name: start, in: query, required: true, description: Unix seconds., schema: { type: number } }
@@ -481,7 +481,7 @@ paths:
       security: []
       parameters:
         - { name: variable, in: path, required: true, schema: { type: string, enum: [mode, route, step] } }
-        - { name: dashboard, in: query, required: true, schema: { type: string, enum: [dbms-api, dbms-ablation] } }
+        - { name: dashboard, in: query, required: true, schema: { type: string, enum: [dbms-host-a] } }
         - { name: start, in: query, required: true, schema: { type: number } }
         - { name: end, in: query, required: true, schema: { type: number } }
       responses:
