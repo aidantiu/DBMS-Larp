@@ -1,8 +1,8 @@
 /** Literal Tailwind utilities, shared without CSS component classes or application theme variables. */
 export const colors = {
-  canvas: 'bg-[#27282d] light:bg-[#f3f3f4] night:bg-[#10131b] onyx:bg-[#000000]',
-  rail: 'bg-[#27282d] light:bg-[#f3f3f4] night:bg-[#10131b] onyx:bg-[#000000]',
-  sidebar: 'bg-[#27282d] light:bg-[#f3f3f4] night:bg-[#10131b] onyx:bg-[#000000]',
+  canvas: 'bg-[#27282d] light:bg-[#f3f3f4] night:bg-[#10131b] onyx:bg-[#050506]',
+  rail: 'bg-[#27282d] light:bg-[#f3f3f4] night:bg-[#10131b] onyx:bg-[#050506]',
+  sidebar: 'bg-[#27282d] light:bg-[#f3f3f4] night:bg-[#10131b] onyx:bg-[#050506]',
   surface: 'bg-[#313338] light:bg-[#fbfbfb] night:bg-[#171b25] onyx:bg-[#0c0c0f]',
   profile: 'bg-[#37393f] light:bg-[#fbfbfb] night:bg-[#1c202c] onyx:bg-[#141417]',
   composer: 'bg-[#3a3c43] light:bg-[#ffffff] night:bg-[#232836] onyx:bg-[#1b1b20]',

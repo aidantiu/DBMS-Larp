@@ -150,6 +150,13 @@ test('the runner can disconnect, reconnect and recover a completed run without a
   expect(id).toMatch(/^\d{8}T\d{6}Z-[a-f0-9]{6}$/);
   await expect(page.getByLabel('Run summary')).toContainText('"synthetic": true');
 
+  const adminNavigation = page.getByRole('navigation', { name: 'Admin', exact: true });
+  await adminNavigation.getByRole('link', { name: 'Monitoring', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'DBMS / Host A', level: 1 })).toBeVisible();
+  await adminNavigation.getByRole('link', { name: 'Benchmark console', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Final status: passed' })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('run')).toBe(id);
+
   await openWithSettingsLink(page, 'Workspace');
   await expect(channelHeading(page)).toBeVisible();
   await openWithSettingsLink(page, 'Benchmark console');
@@ -211,8 +218,15 @@ test('invalid deep links remain explicit errors instead of selecting a different
 
 test('/admin links to the Grafana-identical monitoring dashboards with each panel\'s PromQL', async ({ page }) => {
   await connect(page, '/admin');
-  await page.getByRole('link', { name: 'Monitoring dashboards', exact: true }).click();
+  const navigation = page.getByRole('navigation', { name: 'Admin', exact: true });
+  const consoleLink = navigation.getByRole('link', { name: 'Benchmark console', exact: true });
+  const monitoringLink = navigation.getByRole('link', { name: 'Monitoring', exact: true });
+  await expect(consoleLink).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByText(/No Grafana link configured|VITE_GRAFANA_URL|Real integration and approvals|Suggested names|ADR-0025 default/)).toHaveCount(0);
+  await monitoringLink.click();
   await expect(page).toHaveURL(/\/admin\/metrics$/);
+  await expect(monitoringLink).toHaveAttribute('aria-current', 'page');
+  await expect(consoleLink).not.toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('heading', { name: 'DBMS / Host A', level: 1 })).toBeVisible();
   await expect(page.getByRole('note')).toContainText('Synthetic, not benchmark evidence.');
 
@@ -241,6 +255,19 @@ test('/admin links to the Grafana-identical monitoring dashboards with each pane
   }
   await expect(page.getByRole('region', { name: 'Top statements by total time (5m)', exact: true }).getByRole('columnheader', { name: 'Total time (5m)' })).toBeVisible();
   expect(await hasNoHorizontalOverflow(page)).toBe(true);
+
+  await consoleLink.click();
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.getByRole('heading', { name: 'Benchmark console', exact: true })).toBeVisible();
+  await expect(consoleLink).toHaveAttribute('aria-current', 'page');
+
+  await monitoringLink.click();
+  await expect(page.getByRole('combobox', { name: /^Time range/ })).toHaveValue('now-1h');
+  expect(new URL(page.url()).searchParams.getAll('var-mode')).toEqual(['2']);
+  // Selecting the current destination must not reset its query parameters.
+  await monitoringLink.click();
+  await expect(page.getByRole('combobox', { name: /^Time range/ })).toHaveValue('now-1h');
+  expect(new URL(page.url()).searchParams.getAll('var-mode')).toEqual(['2']);
 });
 
 test('a production build serves the monitoring page without a session and reports a missing upstream', async ({ page }) => {

@@ -46,7 +46,7 @@ const PREVIEWS: Record<Theme, { surface: string; side: string; line: string }> =
   light: { surface: 'bg-[#fbfbfb]', side: 'bg-[#f3f3f4]', line: 'bg-[#c8c9ce]' },
   dark: { surface: 'bg-[#313338]', side: 'bg-[#27282d]', line: 'bg-[#787b84]' },
   night: { surface: 'bg-[#171b25]', side: 'bg-[#10131b]', line: 'bg-[#626e88]' },
-  onyx: { surface: 'bg-[#0c0c0f]', side: 'bg-[#000000]', line: 'bg-[#62626b]' },
+  onyx: { surface: 'bg-[#0c0c0f]', side: 'bg-[#050506]', line: 'bg-[#62626b]' },
 };
 const DOT_COLORS = { demo: colors.warning, loading: colors.warning, offline: colors.danger, online: colors.success } as const;
 
