@@ -109,8 +109,14 @@ and one counters; missing fields are not reported as zero.
 
 The disposable clone was removed; the original independent A0 candidate remains.
 These are warm local engineering observations, not deployed benchmark results.
-The remaining measured acceptance is Aidan's Host A repeats, restore/space trials
-and actual workload artifacts. Ethan is not a prerequisite for this local work.
+During publication Aidan supplied Host A exports in
+[PR #84](https://github.com/aidantiu/DBMS-Larp/pull/84). JC's
+[measured analysis and audit in PR #86](https://github.com/aidantiu/DBMS-Larp/pull/86)
+review all 318 saved plans, heap fetches, pruning, bucket-write and workload
+observations. The audit flags dirty early captures and mixed commits; official
+histogram signoff, migration/restore/space logs and deployed cursor equivalence
+remain operator acceptance. Ethan is not a prerequisite for the completed local
+work or the published measured chapter.
 
 ### Maintenance configuration
 
@@ -128,7 +134,7 @@ and actual workload artifacts. Ethan is not a prerequisite for this local work.
 - [x] Fri 18 Dec independent follow-up: synchronize merged integrations, validate against Docker, publish sanitized runtime/test evidence and reconcile the role/handoff/review status
 - [ ] Thu 17 Dec: full-seed EXPLAIN evidence for every step, heap fetches and partition/bucket write-cost measurements with Aidan
 - [x] Sat 19 Dec independent completion: full-size local plans through A11, heap-fetch/pruning/trigger evidence, migration costs, full-corpus and bucket verification; Host A acceptance remains separate
-- [ ] Fri 18 Dec: final EXPLAIN analysis for Jerico from measured benchmark results; preliminary local analysis is available
+- [x] Fri 18 Dec report deliverable, completed 19 Dec: measured Host A SQL analysis for Jerico in PR #86, including provenance/acceptance gaps; owner signoff remains separate
 
 ### Remaining acceptance and dependencies
 
@@ -137,11 +143,11 @@ and actual workload artifacts. Ethan is not a prerequisite for this local work.
 | Fallback paired seed, sizes and baseline bloat | 15 Dec | Completed per Aidan's #61/#13 audit; entirely synthetic, real import still pending |
 | Matched full-seed query arguments and valid write fixtures | Before full comparisons | Existing overrides available; Aidan regenerates the exclusive history cursor after the generator correction is reviewed |
 | Physical baseline restore, A6/A8 timings, free-space checks and overnight estimate | Before full ablation | Seed/baseline now available; Aidan supplies actual timing/space logs |
-| Full-seed plans, heap fetches, partitioning and A11 write-cost evidence | 17 Dec | Ready to proceed; JC needs Aidan's run-scoped EXPLAIN, validity and workload artifacts for #20 |
-| Final measured SQL analysis for Jerico | 18 Dec | Benchmark evidence above; fixture analysis remains preliminary |
+| Full-seed plans, heap fetches, partitioning and A11 write-cost evidence | 17 Dec | Local run complete; Host A export reviewed in #86, with provenance and missing operational evidence recorded for #20 |
+| Measured SQL analysis for Jerico | 18 Dec | Completed in #86; report integration and operator signoff remain |
 | Deep-history peer acceptance | Pending reviewer | Exercise and row/plan evidence are complete |
 
-Host A is off by default under amended ADR-0024. Coordinate its start/stop with Aidan for actual operations. Full-size local engineering evidence is complete; deployed seed selection, physical restore and benchmark acceptance still need Aidan's operation and exports.
+Host A is off by default under amended ADR-0024. Coordinate its start/stop with Aidan for actual operations. Full-size local engineering evidence and the saved Host A analysis are complete; deployed seed selection and unresolved physical/provenance/gate acceptance still need Aidan's review and missing exports.
 
 ## Risks and open questions
 

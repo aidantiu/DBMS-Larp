@@ -55,3 +55,9 @@ planning arithmetic, not an overnight Host A estimate.
 Raw plans, captured arguments, SQL/registry hashes, relation sizes, sample timing
 tables and full-corpus proofs are retained in the evidence bundle. The original
 A0 candidate remains available; the disposable clone/tablespace were removed.
+
+After this local run, Aidan published actual Host A exports in
+[PR #84](https://github.com/aidantiu/DBMS-Larp/pull/84). JC's separate
+[measured chapter and audit in PR #86](https://github.com/aidantiu/DBMS-Larp/pull/86)
+analyze those 318 plans and workload records, including provenance and missing
+operator evidence. They do not combine the two datasets into one experiment.
