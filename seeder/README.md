@@ -74,7 +74,9 @@ The hardened importer requires complete source rows, distinct roles/players,
 consistent timestamps/durations/teams and stable Oracle IDs. An optional cached
 Leaguepedia Players export permits unambiguous page fallback and reuses a known
 Oracle identity across missing-ID rows. Names alone never establish identity.
-Games use `league:year:gameid`; display-name shortening preserves UTF-8. The
+Games use `league:source-year:gameid`; season year may differ from the timestamp's
+calendar year. The timestamp controls the import window independently.
+Display-name shortening preserves UTF-8. The
 deterministic `SOURCES.json` records file hashes and exclusion reasons.
 
 With Oracle input, empirical expansion defaults to chronological league-block
@@ -100,6 +102,11 @@ model and CSV hashes differ from `gen --oracle` in PR #81. Do not assign those
 counts or IDs to another generation run. Its [source manifest](../results/jc-pipeline-2026-12-19/SOURCE_MANIFEST.json)
 pins the independent Oracle/Leaguepedia cache; Aidan's `oracle-manifest.sh` records
 the canonical generation's own inputs in `data/raw/MANIFEST.json`.
+
+The [hardened full-size candidate](../results/jc-calibration-2026-12-19/README.md)
+has its own eleven CSV hashes, all 500,000 independent Elo checks and all 491,381
+generated source-block checks. Its accepted source-game set matches the earlier
+8,619-game cohort; its new empirical CSVs have not been loaded/bloated on Host A.
 
 Run `go vet ./...` and `go test ./...` from `seeder/`. Set `TEST_DATABASE_URL` to
 a disposable PostgreSQL server with database-creation privileges. The integration

@@ -1,0 +1,6 @@
+{
+  "games": 8619,
+  "normalized_key": "source year plus source game ID; league namespace differs; input has no ambiguous normalized keys",
+  "same_source_cohort": true,
+  "sorted_keys_sha256": "82b36f5b9b46663e254fd5f0e5cda313136414a35df65ce73522ee9a44c6b15b"
+}

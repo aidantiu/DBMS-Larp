@@ -1,0 +1,89 @@
+{
+    "implementation_commit":  "8622446f024733b43a246d98e6bac63f13a32528",
+    "go_version":  "go version go1.27.5 windows/amd64",
+    "vet":  "passed",
+    "govulncheck":  "no vulnerabilities found",
+    "pass_events":  18,
+    "skipped_tests":  0,
+    "failures":  0,
+    "packages_without_test_files":  [
+                                        "github.com/aidantiu/DBMS-Larp/seeder/tools/verify-seed",
+                                        "github.com/aidantiu/DBMS-Larp/seeder/tools/check-redis",
+                                        "github.com/aidantiu/DBMS-Larp/seeder/internal/seedverify"
+                                    ],
+    "integration":  "native Go; real local PostgreSQL 17.12 and test Redis server; disposable database removed by test",
+    "tests":  [
+                  {
+                      "Test":  "TestEmpiricalBlockPreservesTrajectoryStreaksAndDurations",
+                      "Elapsed":  0
+                  },
+                  {
+                      "Test":  "TestCalibratedSeedDeterminismAndCompleteReplay",
+                      "Elapsed":  0.09
+                  },
+                  {
+                      "Test":  "TestSourceYearCanDifferFromCalendarYear",
+                      "Elapsed":  0
+                  },
+                  {
+                      "Test":  "TestOracleRejectsIncompleteAndUnstableIdentities/partial",
+                      "Elapsed":  0
+                  },
+                  {
+                      "Test":  "TestOracleRejectsIncompleteAndUnstableIdentities/missing_ID",
+                      "Elapsed":  0
+                  },
+                  {
+                      "Test":  "TestOracleRejectsIncompleteAndUnstableIdentities/duplicate_role",
+                      "Elapsed":  0
+                  },
+                  {
+                      "Test":  "TestOracleRejectsIncompleteAndUnstableIdentities/different_timestamp",
+                      "Elapsed":  0
+                  },
+                  {
+                      "Test":  "TestOracleRejectsIncompleteAndUnstableIdentities/different_duration",
+                      "Elapsed":  0
+                  },
+                  {
+                      "Test":  "TestOracleRejectsIncompleteAndUnstableIdentities",
+                      "Elapsed":  0.01
+                  },
+                  {
+                      "Test":  "TestOracleIdentityAcrossNamesYearsAndRowOrder",
+                      "Elapsed":  0
+                  },
+                  {
+                      "Test":  "TestLeaguepediaFallbackReusesKnownID",
+                      "Elapsed":  0
+                  },
+                  {
+                      "Test":  "TestAmbiguousPageCannotIdentifyMissingPlayer",
+                      "Elapsed":  0
+                  },
+                  {
+                      "Test":  "TestLoadOracleKeepsOnlyCompleteGames",
+                      "Elapsed":  0
+                  },
+                  {
+                      "Test":  "TestLoadOracleRejectsOtherFiles",
+                      "Elapsed":  0
+                  },
+                  {
+                      "Test":  "TestRunWithOracle",
+                      "Elapsed":  0.02
+                  },
+                  {
+                      "Test":  "TestRedisSQLBootstrapAndK6Export",
+                      "Elapsed":  3.88
+                  },
+                  {
+                      "Test":  "TestRankRebuildAtomicPublishAndNumericTies",
+                      "Elapsed":  0.01
+                  },
+                  {
+                      "Test":  "TestRankEmptySnapshotAndKeyBoundary",
+                      "Elapsed":  0
+                  }
+              ]
+}

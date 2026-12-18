@@ -16,7 +16,9 @@ change a deployed dataset or benchmark baseline.
 
 Require complete Oracle player rows, ten distinct stable players, one of each
 role per side, consistent game timestamp, duration, teams and winning side.
-Namespace games by league, year and source game ID. Reject malformed CSV widths
+Namespace games by league, source season year and source game ID. The timestamp
+controls the date window independently: a season can cross a calendar boundary.
+Use calendar year only when no source-year column exists. Reject malformed CSV widths
 and duplicate headers. Count excluded games by reason rather than repairing them.
 
 Oracle player IDs are authoritative. Optional cached Leaguepedia Players JSON
@@ -60,4 +62,7 @@ synthetic active/inactive rating summaries and block/reuse/fallback counts.
 Tests verify known source trajectories, streaks, duration copying, disjoint
 participants, replay consistency, determinism and unchanged synthetic fallback.
 Full-size generation supplies measured marginal comparisons; those are local
-generator validation, not a Host A load/performance gate.
+generator validation, not a Host A load/performance gate. The
+[full-size evidence](../../results/jc-calibration-2026-12-19/README.md) records
+all 500,000 independent Elo replays, 491,381 source-block checks and unchanged
+no-Oracle CSV output, plus the observed differences in marginal distributions.

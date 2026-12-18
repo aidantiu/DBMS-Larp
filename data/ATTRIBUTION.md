@@ -17,8 +17,10 @@ The cached siteinfo response identifies **CC BY-SA 3.0** and links
 Credit contributors and comply with the applicable attribution and share-alike
 terms when sharing adapted source content. Cached exports are excluded from Git;
 each query URL, hash and scope is recorded in the manifest.
-These Leaguepedia snapshots belong to JC's independent PR #79 source audit.
-The canonical Oracle importer in PR #81 does not consume Leaguepedia metadata.
+These Leaguepedia snapshots originated in JC's independent PR #79 source audit.
+The hardening follow-up to PR #81 can consume the cached Players JSON for
+unambiguous public-page identity fallback. No fallback was needed by the 8,619
+accepted games in the validated full-size candidate.
 
 Normalization maps public handles and stable source IDs to app entities, excludes
 invalid/incomplete games and derives project Elo ratings. All chat is generated.

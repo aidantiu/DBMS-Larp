@@ -1,0 +1,33 @@
+{
+  "accepted_games": 8619,
+  "fallback_rows": 0,
+  "game_namespace": "league:source-year:gameid",
+  "identity_policy": "complete 5v5 roles; Oracle ID, optionally unambiguous cached Leaguepedia page; no display-name identity",
+  "leagues": 49,
+  "outside_window": 0,
+  "players": 2837,
+  "players_with_multiple_handles": 0,
+  "rejected_games": {
+    "incomplete_source_game": 1391,
+    "invalid_teams_players_or_roles": 1,
+    "missing_stable_player_id": 204
+  },
+  "source_year_calendar_differences": 354,
+  "sources": [
+    {
+      "bytes": 79289854,
+      "file": "oracle-2024.csv",
+      "sha256": "3aa59cc69eeeed7dbcb36f39178f5fb99b79178afecaf37d4537bdaec3a434f6"
+    },
+    {
+      "bytes": 38803,
+      "file": "leaguepedia-players.json",
+      "sha256": "ddc80c316a592a1acfa4169942afafbbbed156655843e20a019ff7da46ad1824"
+    }
+  ],
+  "team_sides_without_metadata": 0,
+  "teams": 455,
+  "version": 1,
+  "window_end_exclusive": "2026-12-01T00:00:00Z",
+  "window_start": "2024-01-01T00:00:00Z"
+}

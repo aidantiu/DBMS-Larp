@@ -1,0 +1,57 @@
+{
+    "tables":  {
+                   "channels":  {
+                                    "rows":  9538,
+                                    "sha256":  "ab8b00d280d934ae972944d9fe64a623d2bbe0773b42b36b210b1ef295273cbe"
+                                },
+                   "match_players":  {
+                                         "rows":  5000000,
+                                         "sha256":  "bb8a70c40e41524359cc6d7b81ef40c1c8315d67e8e1461635e54bbfb0cd26d2"
+                                     },
+                   "matches":  {
+                                   "rows":  500000,
+                                   "sha256":  "c5918f79b8bd4b51b517b1e7ed791acee983bcf2c8b4ef311cca69ed684e6c6e"
+                               },
+                   "matches_raw":  {
+                                       "rows":  500000,
+                                       "sha256":  "2624a33f500c8807820fd74e8df632dc5b0d67469941ebf886ab5d44f996b8bc"
+                                   },
+                   "messages":  {
+                                    "rows":  4000000,
+                                    "sha256":  "b54b16b47cb55b4a0ea421ed9847bfd58657e8baab1511062fbea1f1194908a2"
+                                },
+                   "messages_raw":  {
+                                        "rows":  4000000,
+                                        "sha256":  "97a0232f88943d83d599ec29a3794960a3ecbdffa2eba6e20f33668442921f35"
+                                    },
+                   "player_ratings":  {
+                                          "rows":  804696,
+                                          "sha256":  "b1d2650496fcfab63b005f2774cbcfae41ecc16039914f4cb14df2095bb75983"
+                                      },
+                   "player_stats_raw":  {
+                                            "rows":  804696,
+                                            "sha256":  "f5c13feb845ae810966b6e393617dd42323a48b5ee857a14bdb47ae5f92da6d0"
+                                        },
+                   "server_members":  {
+                                          "rows":  804696,
+                                          "sha256":  "97cef0ae5e868f218a2bccc5cd33dd12034a0fd4ceecc131493abdb6e401d2b9"
+                                      },
+                   "servers":  {
+                                   "rows":  1000,
+                                   "sha256":  "d71d5b6187d3dca264a90911277f1d28a47bca29aa7daeed61cad1c0f90e2b6a"
+                               },
+                   "users":  {
+                                 "rows":  100000,
+                                 "sha256":  "8d5fbebb50dca6f813615c31df18b166d9b3d42ca02e0b9c5d65d3aeb00bebfe"
+                             }
+               },
+    "independent_elo_games":  500000,
+    "real_games":  8619,
+    "synthetic_games":  491381,
+    "ratings":  804696,
+    "messages":  4000000,
+    "calibrated_source_games_checked":  491381,
+    "verification_seconds":  35.859,
+    "generation_seconds":  90.018,
+    "commit":  "8622446f024733b43a246d98e6bac63f13a32528"
+}

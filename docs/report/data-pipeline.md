@@ -17,13 +17,14 @@ This follow-up builds on Aidan's importer in PR #81 and adds the report, Redis
 bootstrap/audit and k6 export. The independent PR #79 importer is preserved there
 for auditability and is not merged here. All source counts, exclusions, CSV hashes
 and local full-volume measurements below belong to that independently validated
-candidate. PR #81 uses different filtering, identity and generation rules and
-requires its own counts/manifest and post-load validation before deployment.
-Specifically, PR #81 does not filter on Oracle's `datacompleteness` field and
+candidate. The original PR #81 used different filtering, identity and generation
+rules. Specifically, that original importer did not filter on Oracle's `datacompleteness` field and
 falls back to `name:<handle>` without a Leaguepedia crosswalk when player IDs are
 missing. The independent candidate required complete source rows and stable IDs
 or an unambiguous cached page identity. These are distinct cohorts and identity
-policies, not interchangeable evidence.
+policies, not interchangeable evidence. The hardening follow-up now addresses
+these gaps and records its own verification below; earlier database/Redis and
+post-bloat measurements still belong to the independent candidate.
 
 ## Deployed benchmark dataset
 
@@ -114,9 +115,10 @@ These are local candidate measurements and do not replace Host A observations.
 
 During validation, Aidan opened [PR #81](https://github.com/aidantiu/DBMS-Larp/pull/81)
 with a separate importer. Its stated status is not yet loaded on Host A. Its
-filtering/identity rules differ, so the counts and CSV hashes in this chapter must
-not be assigned to its output. The independent candidate's implementation and
-source hashes remain pinned in PR #79 for auditability.
+original filtering/identity rules differed. The hardening follow-up has its own
+CSV hashes and full verification; the earlier load/bloat evidence must not be
+assigned to it. The independent implementation and source hashes remain pinned
+in PR #79 for auditability.
 
 Users, servers, matches and ratings have explicit synthetic flags. Generated
 matches additionally use `source='synthetic'` and a NULL source game ID; real
@@ -128,10 +130,49 @@ contains an `is_synthetic` column.
 
 Composition keeps real and generated communities in disjoint ID namespaces, so
 generated matches cannot alter professional ratings. The imported calendar sets
-the generated time range. **Game-length, streak and rating-spread calibration is
-not implemented**: generated communities retain PR #61's parametric model. This
-remains an ADR-0008 acceptance gap requiring implementation or an approved scope
-decision. No claim of empirical calibration or statistical representativeness is made.
+the generated time range. The independent candidate retained PR #61's parametric
+model. Its SQL/Redis/post-bloat evidence therefore does not establish empirical
+synthetic calibration. The following candidate supplies that implementation.
+
+## Hardened empirical candidate
+
+The [design](../design/data-calibration.md) and
+[full-size evidence](../../results/jc-calibration-2026-12-19/README.md) document
+the hardening follow-up to PR #81. Stable Oracle IDs are authoritative; optional
+cached Leaguepedia page identities must be unambiguous. Complete source games
+require ten distinct players, valid roles, teams, winner, timestamp and duration.
+The game namespace uses the source season year independently of the calendar
+window: 354 accepted games have different season and calendar years. Rejecting
+those legitimate boundary records would incorrectly reduce the real cohort.
+
+The corrected importer accepts the same 8,619 source games as the independent
+candidate, proven by complete source-key set comparison. Its exclusion precedence
+counts 1,391 incomplete, 204 missing stable IDs and one invalid role/team game;
+three multiply-invalid games changed reason category, not acceptance. It emits
+2,837 real players, 455 source teams and 49 leagues, with no page fallback needed.
+
+Synthetic expansion samples chronological real league histories, weighted by
+source game count among histories that fit a community. It maps source players
+injectively, copies observed rosters/outcomes/durations and replays shared Elo.
+Ratings are never injected or reset on member reuse. Every generated match is
+labelled synthetic with a NULL source-game ID; calibration references live in raw
+JSON. The no-Oracle seed remains byte-identical across all eleven CSVs in a
+controlled same-seed comparison.
+
+The new full-size CSVs contain 100,000 users, 1,000 servers, 500,000 matches,
+5,000,000 participants, 804,696 memberships/ratings and four million messages.
+The real/synthetic split remains 8,619 / 491,381. An independent streaming verifier
+checks every CSV reference, paired row, all 500,000 Elo updates and all 491,381
+generated calibration references/block mappings. All checks passed.
+
+Observed duration CDF distance is 0.00761; source/generated medians are 1,850 /
+1,854 seconds. Active-membership rating standard deviations are 85.93 / 89.02.
+There are 566,981 inactive generated memberships at 1,500, so the all-membership
+rating spread is narrower. Streak distributions and block counts are retained
+in `CALIBRATION.json`; truncated blocks and member reuse prevent claiming exact
+marginal fit. These are descriptive comparisons, not a representativeness test.
+The corrected empirical candidate has been generated and fully CSV-verified;
+it has not been loaded/bloated or deployed on Host A.
 
 ## Loading, bloat and split queries
 
@@ -189,7 +230,7 @@ Its [published evidence](../../results/jc-docker-2026-12-18/README.md) records
 fixture integration evidence, not evidence of a real source import.
 
 Before calling the original data-pipeline role fully accepted: review these source
-terms and implementation, resolve empirical synthetic calibration, obtain an
+terms and implementation, review the implemented empirical calibration, obtain an
 independent PR #55 review, and have Aidan explicitly choose whether to deploy this
 candidate and capture a new physical baseline. Until then, report local candidate
 validation separately from deployed benchmark measurements.

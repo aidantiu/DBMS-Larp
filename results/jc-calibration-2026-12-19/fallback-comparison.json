@@ -1,0 +1,64 @@
+{
+    "tables":  [
+                   {
+                       "sha256":  "6805234f4240cbffa2c73c1a53421d1b87c891c1bcff30c8835ef68a4ddebbe6",
+                       "file":  "channels.csv",
+                       "bytes":  224
+                   },
+                   {
+                       "sha256":  "ee1be09115154fdf4cea914d8dff6ffdfc15b3301fa486b3e3dafbc104f7e991",
+                       "file":  "match_players.csv",
+                       "bytes":  519916
+                   },
+                   {
+                       "sha256":  "a7a458221e89c5adefec765cb67d019460094b7f7930f834f78de360c1dbb346",
+                       "file":  "matches.csv",
+                       "bytes":  108000
+                   },
+                   {
+                       "sha256":  "fe0f95787688f378e81f7f415ada951ba39aa7b4c218349ed75c72f7c49c1a00",
+                       "file":  "matches_raw.csv",
+                       "bytes":  1035698
+                   },
+                   {
+                       "sha256":  "ef20e390b9b413e28046ce00873314d5ff585eacb488f69d98a0c16f053a4e4f",
+                       "file":  "messages.csv",
+                       "bytes":  1369777
+                   },
+                   {
+                       "sha256":  "b2b79b055ab71e29deb7eed4a8d3a8049ef7f155c8ebf8c2f618847d3406a10f",
+                       "file":  "messages_raw.csv",
+                       "bytes":  1855782
+                   },
+                   {
+                       "sha256":  "25b35a54ebdc195cc2aede4be2d7a402bf7b77e2f791e5f28ef97cdf99039bde",
+                       "file":  "player_ratings.csv",
+                       "bytes":  4100
+                   },
+                   {
+                       "sha256":  "26c89838e8b617f09745fe08604bfbb67442df2514fd420bb979ab999a8b0bd5",
+                       "file":  "player_stats_raw.csv",
+                       "bytes":  6621
+                   },
+                   {
+                       "sha256":  "fd16a30f9346a288ac15632e6b8e631057cfadb11d23cf8d7dc59bfd2b9bcc7d",
+                       "file":  "server_members.csv",
+                       "bytes":  5494
+                   },
+                   {
+                       "sha256":  "963e53afa3fedf552a172cd752c62adb249b9fbca8293fab9da816aa1ad6e216",
+                       "file":  "servers.csv",
+                       "bytes":  84
+                   },
+                   {
+                       "sha256":  "84ede81ab2a7e676a399b5e0303330009a8d9390372256c297133fa458669ccd",
+                       "file":  "users.csv",
+                       "bytes":  7829
+                   }
+               ],
+    "all_eleven_csvs_identical":  true,
+    "new_commit":  "8622446f024733b43a246d98e6bac63f13a32528",
+    "scale":  0.002,
+    "seed":  42,
+    "reference_commit":  "903413661dc71264b25fc6e467e45c84ace54dfc"
+}

@@ -60,7 +60,8 @@ Turn real League of Legends pro results into a reproducible 5M-row data set, so 
 
 - [x] Mon 14 Dec deliverable, implemented by JC on 19 Dec: cache sources, write SHA-256 manifest and normalize a real-data candidate to paired staging CSVs
 - [ ] Tue 15 Dec: Elo replay, synthetic expansion, messages, load both schemas unthrottled with Aidan, then `seeder bloat`
-- [ ] Wed 16 Dec: fix seed issues; record real-data counts below
+- [x] Wed 16 Dec deliverable, implemented by JC on 19 Dec: fix importer identity/completeness and record verified real-data counts below; Host A deployment remains separate
+- [x] Sat 19 Dec takeover: empirical block expansion and all 500,000 independent Elo replays, plus full source-block/reference verification; new CSVs await deployment selection
 - [x] Thu 17 Dec deliverable, implemented by JC on 19 Dec: Redis bootstrap command with unit and PostgreSQL integration coverage; deployment/Mode 3 acceptance remains separate
 - [x] Fri 18 Dec deliverable, drafted by JC on 19 Dec: [data chapter input for Jerico](../report/data-pipeline.md), awaiting report/owner review
 
@@ -96,9 +97,20 @@ live messages and 33.26% estimated raw-message dead tuples. Every one of 804,696
 Redis scores and SQL-ordered ranks matched, across 1,000 servers.
 
 The application schema has no team table or synthetic flag on every physical
-table; dependent-row provenance is documented in the report. Empirical game-length,
-streak and rating-spread calibration remains unimplemented in both paths. It
-requires implementation or an explicit scope decision before full acceptance.
+table; dependent-row provenance is documented in the report. The subsequent
+[hardening follow-up](../design/data-calibration.md) implements empirical
+game-length, streak and rating-trajectory block expansion. Its
+[separate full-size validation](../../results/jc-calibration-2026-12-19/README.md)
+proves the same 8,619 accepted real-game cohort and verifies all 500,000 new Elo
+replays plus 491,381 generated source-block references. This new candidate has
+not been loaded/bloated or selected for Host A. Its exclusion categories are
+1,391 incomplete, 204 missing IDs and one invalid game because three rejected
+games have overlapping defects. Source season year is preserved independently
+of calendar year, including 354 valid cross-year records.
+
+The empirical method and measured marginal differences await owner review.
+The original 15 December task remains unchecked for the joint Host A operation;
+the implementation and local verification no longer depend on Ethan's evidence.
 
 Source/licensing approval, an independent recorded review of JC-authored PR #55,
 and any Host A seed selection/new physical baseline remain owner actions. JC
