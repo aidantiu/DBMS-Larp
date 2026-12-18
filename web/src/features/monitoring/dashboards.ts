@@ -65,6 +65,8 @@ const PG = 'project="dbms",datname="dbms"';
 const PG_CONTAINER = 'project="dbms",name="dbms-sut-postgres-1"';
 const SUT = 'project="dbms",name=~"dbms-sut-.+"';
 const LIVE = 'Needs go-api on host-a (empty until then).';
+// histogram_quantile cannot report past the largest finite bucket, so saturated runs flatten there.
+const CAP = 'A value at the top bucket (30 s; 60 s once the API from #67 is deployed) means that long or longer.';
 const UP: QueryPanel['thresholds'] = [{ color: 'red', value: null }, { color: 'green', value: 1 }];
 const GREEN: QueryPanel['thresholds'] = [{ color: 'green', value: null }];
 const quantile = (q: number, by: string, selector: string, metric = 'http_request_duration_seconds') =>
@@ -90,19 +92,19 @@ export const DASHBOARDS: readonly Dashboard[] = [{
         // A sum over zero 5xx series is empty, and empty / x is empty: `or vector(0)` shows 0% instead of No data.
         expr: `(sum(rate(http_request_duration_seconds_count{${API_FILTER},status=~"5.."}[1m])) or vector(0)) / clamp_min(sum(rate(http_request_duration_seconds_count{${API_FILTER}}[1m])), 1e-9)` }] },
     { id: 5, type: 'timeseries', title: 'Latency p50 / p95 / p99 (server side)', gridPos: { x: 0, y: 5, w: 12, h: 9 }, unit: 's',
-      description: `Gate: server-side p95 under 100 ms (DBMS-Larp ADR-0025). ${LIVE}`,
+      description: `Gate: server-side p95 under 100 ms (DBMS-Larp ADR-0025). ${CAP} ${LIVE}`,
       targets: [
         { refId: 'A', expr: quantile(0.5, 'le', API_FILTER), legendFormat: 'p50' },
         { refId: 'B', expr: quantile(0.95, 'le', API_FILTER), legendFormat: 'p95' },
         { refId: 'C', expr: quantile(0.99, 'le', API_FILTER), legendFormat: 'p99' },
       ] },
-    { id: 6, type: 'timeseries', title: 'p95 by route', gridPos: { x: 12, y: 5, w: 12, h: 9 }, unit: 's', description: LIVE,
+    { id: 6, type: 'timeseries', title: 'p95 by route', gridPos: { x: 12, y: 5, w: 12, h: 9 }, unit: 's', description: `${CAP} ${LIVE}`,
       targets: [{ refId: 'A', expr: quantile(0.95, 'le, route', API_FILTER), legendFormat: '{{route}}' }] },
     { id: 7, type: 'timeseries', title: 'RPS by route', gridPos: { x: 0, y: 14, w: 12, h: 8 }, unit: 'reqps', description: LIVE,
       targets: [{ refId: 'A', expr: `sum by (route) (rate(http_request_duration_seconds_count{${API_FILTER}}[1m]))`, legendFormat: '{{route}}' }] },
-    { id: 8, type: 'timeseries', title: 'p95 by mode and step', gridPos: { x: 12, y: 14, w: 12, h: 8 }, unit: 's', description: LIVE,
+    { id: 8, type: 'timeseries', title: 'p95 by mode and step', gridPos: { x: 12, y: 14, w: 12, h: 8 }, unit: 's', description: `${CAP} ${LIVE}`,
       targets: [{ refId: 'A', expr: quantile(0.95, 'le, mode, step', API_FILTER), legendFormat: '{{mode}} {{step}}' }] },
-    { id: 9, type: 'timeseries', title: 'DB query p95 (db_query_duration_seconds)', gridPos: { x: 0, y: 22, w: 24, h: 7 }, unit: 's', description: LIVE,
+    { id: 9, type: 'timeseries', title: 'DB query p95 (db_query_duration_seconds)', gridPos: { x: 0, y: 22, w: 24, h: 7 }, unit: 's', description: `${CAP} ${LIVE}`,
       targets: [{ refId: 'A', expr: quantile(0.95, 'le', API, 'db_query_duration_seconds'), legendFormat: 'db p95' }] },
 
     { id: 10, type: 'row', title: 'Postgres', gridPos: { x: 0, y: 29, w: 24, h: 1 } },
@@ -155,7 +157,7 @@ export const DASHBOARDS: readonly Dashboard[] = [{
 
     { id: 25, type: 'row', title: 'Ablation compare: p95 per step', gridPos: { x: 0, y: 78, w: 24, h: 1 } },
     { id: 26, type: 'timeseries', title: 'p95: $step', gridPos: { x: 0, y: 79, w: 6, h: 7 }, unit: 's', min: 0, max: 1,
-      description: 'Same axes on every panel (0 to 1 s) for side-by-side reading.', repeat: 'step', maxPerRow: 4,
+      description: `Same axes on every panel (0 to 1 s) for side-by-side reading. ${CAP}`, repeat: 'step', maxPerRow: 4,
       targets: [
         { refId: 'A', expr: quantile(0.95, 'le', `${API},step="$step"`), legendFormat: 'p95' },
         { refId: 'B', expr: '0.1', legendFormat: 'gate 100 ms' },
