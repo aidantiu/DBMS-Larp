@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeftIcon, CheckIcon, ChatBubbleIcon, Cross2Icon, DashboardIcon, EyeOpenIcon, GearIcon, InfoCircledIcon, Link2Icon, MixerHorizontalIcon, PersonIcon, ReloadIcon } from '@radix-ui/react-icons';
+import { CheckIcon, ChatBubbleIcon, Cross2Icon, DashboardIcon, EyeOpenIcon, GearIcon, InfoCircledIcon, Link2Icon, MixerHorizontalIcon, PersonIcon, ReloadIcon } from '@radix-ui/react-icons';
 import { Link } from 'react-router-dom';
 import { MODE_LABELS, type Mode, type User } from '../lib/models';
 import { THEMES, usePreferences, type MessageFontSize, type SettingsSection, type Theme } from '../lib/preferences';
@@ -21,7 +21,6 @@ interface SettingsDialogProps {
 }
 
 const inkHover = 'enabled:hover:text-[#f2f3f5] light:enabled:hover:text-[#202127] night:enabled:hover:text-[#eff1fa] onyx:enabled:hover:text-[#f4f4f7]';
-const anchorInkHover = 'hover:text-[#f2f3f5] light:hover:text-[#202127] night:hover:text-[#eff1fa] onyx:hover:text-[#f4f4f7]';
 const kbd = `inline-block min-w-[22px] rounded border border-b-2 px-[5px] py-0.5 text-center font-['Noto_Sans_Variable',sans-serif] text-[11px] leading-[normal] ${colors.border} ${colors.muted} ${colors.composer}`;
 const keyCombo = 'inline-flex gap-1';
 const settingsRow = `flex items-center justify-between gap-6 border-b py-[22px] max-[580px]:gap-4 ${colors.border}`;
@@ -34,7 +33,6 @@ const notice = `rounded-md p-3 leading-normal ${colors.warningSoft} ${colors.war
 const rowButton = 'max-[580px]:px-2.5 max-[580px]:text-xs';
 const sectionButton = 'mt-6';
 const iconButton = `${ui.iconButton} ${inkHover}`;
-const anchorIconButton = `${ui.iconButton} ${colors.hoverSurface} ${anchorInkHover}`;
 const linkPrimary = `${ui.button} hover:bg-[#4752c4]`;
 const linkSecondary = `${ui.secondaryButton} ${colors.hoverSurface} hover:border-[#adb0ba] light:hover:border-[#62646d] night:hover:border-[#a0a9bf] onyx:hover:border-[#a1a1ac]`;
 const textLink = `${colors.accentText} hover:underline`;
@@ -172,8 +170,4 @@ export function SettingsDialog({ user, isMock, mode, configuredModes, sessionSta
 export function SettingsButton() {
   const { openSettings } = usePreferences();
   return <button type="button" className={iconButton} aria-label="User settings" title="User settings" onClick={() => openSettings()}><GearIcon /></button>;
-}
-
-export function WorkspaceBackLink() {
-  return <Link to="/app" className={anchorIconButton} aria-label="Back to workspace" title="Back to workspace"><ArrowLeftIcon /></Link>;
 }
