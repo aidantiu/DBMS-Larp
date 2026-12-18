@@ -2,7 +2,7 @@
 owner: Aidan (approves), Jerico (curates)
 status: Accepted
 spec_version: 2
-last_updated: 2026-12-14
+last_updated: 2026-12-19
 id: ADR-0008
 title: "Leaderboards use real pro League of Legends results plus labelled synthetic expansion"
 date: 2026-12-13
@@ -19,11 +19,20 @@ Spec v1 / initial decision. Leaderboards are built from real professional League
 
 ## Actual
 
-No drift from the initial decision; built as stated under Decision.
+The accepted decision still requires real sources and empirical synthetic expansion.
+The deployed Host A fallback from [PR #61](https://github.com/aidantiu/DBMS-Larp/pull/61)
+is entirely synthetic. JC's [takeover PR #79](https://github.com/aidantiu/DBMS-Larp/pull/79)
+adds a separate local real-data candidate and a labelled mixed dataset; it does not
+replace that deployment. Its synthetic communities retain the existing parametric
+model. Game-length, streak and rating-spread calibration remains an acceptance gap.
+This records implementation status; it does not approve a reduction of the decision.
 
 ## Why it drifted
 
-Real pro data is far smaller than 100,000 users and 500,000 matches. Ethan measures the real counts first and records them in his role file.
+Real pro data is far smaller than 100,000 users and 500,000 matches. The synthetic
+fallback was delivered separately from real source import. JC's 19 December
+takeover records measured source counts in the data-pipeline role and report;
+empirical expansion still needs implementation or an explicit scope decision.
 
 ## Decision
 
@@ -35,4 +44,8 @@ Seed volumes are 100,000 users and 500,000 matches. Data pipeline role files rec
 
 ## Evidence
 
-None yet; decision made at spec time.
+[Source manifest](../../data/raw/MANIFEST.json),
+[current report chapter](../report/data-pipeline.md), and
+[local candidate evidence](../../results/jc-pipeline-2026-12-19/README.md).
+These distinguish observed local candidate counts from the deployed fallback and
+preserve the open statistical-calibration requirement.

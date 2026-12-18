@@ -64,6 +64,7 @@ the committed `loadtest/k6/data/full-seed.json` belongs to the earlier Host A se
 - Games sort by UTC start date and namespaced source game ID. Player order is
   Blue then Red, each top/jng/mid/bot/sup. Same-timestamp matches get increasing
   sequences. Imported Snowflake workers 101–105 are disjoint from synthetic 1–5.
+  Source timestamps without an offset are interpreted as UTC.
 - Real users, servers, matches and ratings carry `is_synthetic=false`; generated
   counterparts carry true. Messages are generated, including real-game summaries.
   The schema has no message, channel, membership or match-player synthetic flag;

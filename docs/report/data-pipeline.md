@@ -9,8 +9,9 @@ last_updated: 2026-12-19
 
 This chapter supplies the missing report input from [issue #57](https://github.com/aidantiu/DBMS-Larp/issues/57).
 JC implemented this takeover at the user's request. It distinguishes the deployed
-synthetic fallback from the new local real-data candidate. Closing an issue or
-checking its acceptance boxes is not evidence that a dataset was imported.
+synthetic fallback from the new local real-data candidate. On checked main
+`c6cdd43`, this chapter was absent and no independent human review of PR #55
+was recorded on GitHub, despite issue #57 being closed.
 
 ## Deployed benchmark dataset
 
@@ -93,6 +94,17 @@ participants, giving **5,000,000 match-player rows**. The count of physical rows
 across both representations exceeds the shorthand “5M-row dataset.”
 The [local candidate evidence](../../results/jc-pipeline-2026-12-19/README.md)
 contains both dataset manifests and the importer/loader/bootstrap test record.
+Full local loading and post-bloat validation passed. Exact live messages after
+400,615 mirrored deletions are **3,599,385**; the raw-message dead-tuple estimate
+is **33.26%**. The measured local database size is **3,894,056,627 bytes**.
+Per-table heap/index sizes and the full SQL/Redis audit are in that evidence bundle.
+These are local candidate measurements and do not replace Host A observations.
+
+During validation, Aidan opened [PR #81](https://github.com/aidantiu/DBMS-Larp/pull/81)
+with a separate importer. Its stated status is not yet loaded on Host A. Its
+filtering/identity rules differ, so the counts and CSV hashes in this chapter must
+not be assigned to its output. The independent candidate's implementation and
+source hashes remain pinned in PR #79 for auditability.
 
 Users, servers, matches and ratings have explicit synthetic flags. Generated
 matches additionally use `source='synthetic'` and a NULL source game ID; real
@@ -154,8 +166,8 @@ values, failure recovery and preservation of unrelated keys. Writers must remain
 stopped for the rebuild. This does not enable Daniel's Mode 3 or implement its
 outbox/reconciler/online consistency checker.
 
-Independent review of [PR #55](https://github.com/aidantiu/DBMS-Larp/pull/55) is
-still absent: the recorded Copilot response was a quota failure, not an approval.
+No independent human approval of [PR #55](https://github.com/aidantiu/DBMS-Larp/pull/55)
+is recorded on GitHub: the recorded Copilot response was a quota failure, not an approval.
 JC authored that PR and cannot supply an independent approval for his own work.
 Its [published evidence](../../results/jc-docker-2026-12-18/README.md) records
 40 SQL checks, a 10,000-match burst and 64 API tests with no skipped tests; it is

@@ -17,6 +17,31 @@ provenance, attribution and remaining acceptance gaps.
 | [real-DATASET.json](real-DATASET.json) | 8,619 real games, 2,837 players, 455 source teams, 49 leagues; independent replay audit and all real CSV hashes |
 | [DATASET.json](DATASET.json) | Full composed CSV candidate: 100k users, 1k servers, 500k matches, 4M generated messages, 5M match-player rows; pre-bloat hashes |
 | [tests.json](tests.json) | Vet result, named native test/subtest outcomes, no skipped tests, repeat-import result and tested Go source hashes |
+| [database-validation.json](database-validation.json) | Exact post-bloat counts, paired-validation pass, estimated raw bloat, database size and temporary-setting cleanup |
+| [relations.json](relations.json) | Heap/index/total bytes and estimated live/dead rows for each table |
+| [redis-validation.json](redis-validation.json) | All 804,696 SQL scores/ranks checked against Redis, zero mismatches; changed-score rejection probe |
+| [k6-data.json](k6-data.json) | Twenty eligible servers and actual member/channel IDs from this candidate only |
+| [runtime.json](runtime.json) | Sanitized local image/resource limits; not Host A |
+| [ci.json](ci.json) | Eight successful checks on implementation commit `3ff3a07`, including Linux race tests |
+
+Full paired load and post-bloat validation passed: **500,000 matches, 5,000,000
+match players, 804,696 ratings and 3,599,385 live messages**. The raw-message
+dead-tuple estimate is **33.26%**, above the 30% target. Raw-rating dead tuples
+are estimated at **74.76%**. Database size was **3,894,056,627 bytes**.
+The two representations each updated 1,401,393 messages and deleted 400,615.
+Live/dead statistics remain estimates; exact counts are recorded separately.
+
+Local load, including CSV verification and paired comparisons, took 1,891.379 s;
+bloat/maintenance took 741.406 s. These Windows/Docker bind-mount observations
+are not Host A timings. The initial loader used the original settings. Post-bloat
+validation used 32 MB sort memory, zero parallel query workers and a temporary
+container-local sort tablespace. All overrides were reset and the tablespace was
+dropped; no permanent application data was stored there.
+
+Redis rebuild took 19.895 s; auditing every score and SQL-ordered rank took
+11.301 s, with zero mismatches. A deliberately changed score was rejected by the
+auditor, then restored and checked. This is offline bootstrap evidence, not a
+Mode 3 runtime gate. The local PostgreSQL and Redis containers had no OOM kill.
 
 The real import was repeated into a new directory: all eleven CSV hashes were
 identical. Every accepted game passed the independent Elo reference; its seeded

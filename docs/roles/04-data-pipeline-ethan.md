@@ -98,8 +98,9 @@ be marked fully accepted until this gap is implemented or explicitly scoped out.
 
 Source/licensing approval, an independent review of JC's PR #55, and any Host A
 deployment/new physical baseline remain owner actions. JC cannot independently
-approve his own PR. Issue #57's closed status is not evidence that Ethan supplied
-its missing review/report. This takeover is attributed to JC.
+approve his own PR. At checked main `c6cdd43`, issue #57 was closed but its report
+chapter and a recorded independent human approval of PR #55 were absent.
+The implementation and report in this takeover are attributed to JC.
 
 ## Risks and open questions
 
