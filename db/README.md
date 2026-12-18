@@ -2,7 +2,7 @@
 owner: JC
 status: Proposed
 spec_version: 2
-last_updated: 2026-12-18
+last_updated: 2026-12-19
 ---
 
 # SQL handoff
@@ -12,6 +12,12 @@ Implementation for [#13](https://github.com/aidantiu/DBMS-Larp/issues/13) and [#
 [18 December Docker evidence](../results/jc-docker-2026-12-18/README.md) validates merged main, verified PostgreSQL 17.12 container limits, 40 SQL checks/10,000-match burst and all 64 API tests plus vet, with no tests skipped. It preserves the earlier Docker run under its original commit and records the resolved consumer findings.
 
 ## Dependency handoffs
+
+[19 December local full-seed analysis](../docs/report/sql-analysis.md) now supplies
+all 13 Must steps, 296 rollback-isolated plans, full message-corpus equality,
+heap-fetch/pruning observations and measured A6/A8 costs. The [raw bundle](../results/jc-full-seed-local-2026-12-19/README.md)
+identifies its independent local input cohort and limitations. Host A repeated
+workload/restore acceptance remains with Aidan; these samples do not close #20.
 
 | Owner | Available now | Still required |
 | --- | --- | --- |
@@ -129,6 +135,25 @@ If the estimate does not fit one night, Aidan switches `run-ablation.sh` to chai
 For the later live Mode 1/2 comparison, Aidan restores the paired A0 snapshot and applies only normalized migrations A6, A7, A8, A8b and A11, using the same dirty-before/clean-after state protocol. Skip A1b/A2/A5 in this separate demo preparation so raw tables retain their original bloat, disabled autovacuum and no indexes. A cumulative benchmark A11 database has cleaned/indexed raw tables and must not be presented as the live A0 baseline. The benchmark harness always restores its own A0 snapshot before measuring, so demo preparation is not a benchmark run. Historical step inspection still requires Aidan to prepare the corresponding physical step; selecting a query variant in the browser does not recreate historical index or cache state.
 
 ## Validation
+
+### Local full-size collector
+
+`db/tools/local-full-seed.mjs` requires localhost, an explicitly named
+`PGDATABASE=jc_sql_full_<digits>` disposable clone, clean A0 state and a fresh
+`LOCAL_SQL_EVIDENCE_DIR`. It generates representative trusted arguments, applies
+the forward ladder, preserves every plan/summary and rolls back every query write.
+It does not create/drop databases, run SSH, restore cold snapshots or perform
+workload gates. Provision the clone/tablespace separately and retain the original.
+
+Before removing the clone, `db/tools/finalize-local-evidence.mjs` adds exact counts,
+complete canonical message-corpus hashes and the 51-row deep-history comparison.
+Set `LOCAL_SOURCE_ROOT` to the workspace containing the pinned candidate's
+`results/jc-pipeline-2026-12-19/` inputs, `LOCAL_SQL_SOURCE_DATABASE` to its retained
+`jc_pipeline_<digits>` database and `LOCAL_SQL_TABLESPACE` to the existing local
+sort tablespace. It is read-only against PostgreSQL; session-only sort settings
+are recorded as supplemental validation, outside the captured plan timings.
+
+### Fixture and harness regression
 
 Use Node 22+ and PostgreSQL 17 client tools against a disposable local server. The suite creates and drops only `jc_sql_test_<pid>` databases, leaving existing databases alone:
 

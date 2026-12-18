@@ -97,7 +97,22 @@ Only A1b/A2/A5/A6/A7/A8/A8b/A11 have SQL migrations. Ordinary down files reverse
 - [18 December Docker validation](../../results/jc-docker-2026-12-18/README.md) records current main at `6d70270`: PostgreSQL 17.12 with verified local quotas, all 40 SQL checks/10,000-match burst, all 64 API tests and vet passed without skipped tests. It also publishes the original 17 December Docker result separately, preserving its tested commit.
 - Issue #13 closed on 18 December after Aidan loaded/validated the synthetic fallback in #61. Issue #20 remains open for measured full-seed evidence. The [full-seed handoff](../reviews/2026-12-18-full-seed-evidence-handoff.md) records the available seed, cursor correction, plan auditor and exact artifact request; actual Host A results have not been independently analyzed here.
 
-### Maintenance settings
+### Local full-size completion, 19 December
+
+[Local evidence](../../results/jc-full-seed-local-2026-12-19/README.md) and the
+[SQL chapter](../report/sql-analysis.md) now record all 13 Must steps, 296 plans,
+51 cross-step page/rank comparisons, complete message-corpus hash equality,
+full bucket recount and exact post-rollback counts. A6 took 198.799 s, A8 280.348 s
+and A8b 717.097 s; maintenance is separate. Channel-page pruning executes one
+partition, while guild search executes all 16. Heap Fetches include actual zero
+and one counters; missing fields are not reported as zero.
+
+The disposable clone was removed; the original independent A0 candidate remains.
+These are warm local engineering observations, not deployed benchmark results.
+The remaining measured acceptance is Aidan's Host A repeats, restore/space trials
+and actual workload artifacts. Ethan is not a prerequisite for this local work.
+
+### Maintenance configuration
 
 - `player_ratings`: `autovacuum_vacuum_scale_factor = 0.01`, `autovacuum_vacuum_cost_limit = 1000`.
 - `messages` partitions: `autovacuum_vacuum_insert_scale_factor = 0.05`, so the visibility map stays current under insert load.
@@ -112,6 +127,7 @@ Only A1b/A2/A5/A6/A7/A8/A8b/A11 have SQL migrations. Ordinary down files reverse
 - [x] Wed 16 Dec: review current messaging and leaderboard SQL integration; findings and remaining API-owner work recorded in the consumer review
 - [x] Fri 18 Dec independent follow-up: synchronize merged integrations, validate against Docker, publish sanitized runtime/test evidence and reconcile the role/handoff/review status
 - [ ] Thu 17 Dec: full-seed EXPLAIN evidence for every step, heap fetches and partition/bucket write-cost measurements with Aidan
+- [x] Sat 19 Dec independent completion: full-size local plans through A11, heap-fetch/pruning/trigger evidence, migration costs, full-corpus and bucket verification; Host A acceptance remains separate
 - [ ] Fri 18 Dec: final EXPLAIN analysis for Jerico from measured benchmark results; preliminary local analysis is available
 
 ### Remaining acceptance and dependencies
@@ -125,7 +141,7 @@ Only A1b/A2/A5/A6/A7/A8/A8b/A11 have SQL migrations. Ordinary down files reverse
 | Final measured SQL analysis for Jerico | 18 Dec | Benchmark evidence above; fixture analysis remains preliminary |
 | Deep-history peer acceptance | Pending reviewer | Exercise and row/plan evidence are complete |
 
-Host A is off by default under amended ADR-0024. Coordinate its start/stop with Aidan for actual operations. Local container validation does not satisfy the seed, full-size, physical-restore or benchmark acceptance rows.
+Host A is off by default under amended ADR-0024. Coordinate its start/stop with Aidan for actual operations. Full-size local engineering evidence is complete; deployed seed selection, physical restore and benchmark acceptance still need Aidan's operation and exports.
 
 ## Risks and open questions
 
