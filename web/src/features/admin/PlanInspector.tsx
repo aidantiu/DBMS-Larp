@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { apiRequest, type ApiResponse, type RequestScope } from '../../lib/http';
 import { MODE_LABELS, type ExplainPlan, type Mode } from '../../lib/models';
 import { ErrorState, LoadingRows, TimingBadge } from '../../components/ui';
+import { mono, ui } from '../../lib/styles';
+import { admin, badge } from './adminStyles';
 import { parseExplainParams, parseQueryName, planIsSynthetic, planTimings } from './explain';
 
 type Side = 'left' | 'right';
@@ -31,20 +33,20 @@ function PlanCard({ title, result, current, isMock }: { title: string; result: S
   const timings = response ? planTimings(response.data) : null;
   const synthetic = isMock || (response !== undefined && planIsSynthetic(response.data));
   const differs = submission !== null && `${submission.queryName} ${submission.params}` !== current;
-  return <article className="admin-plan" aria-labelledby={headingId} aria-busy={result.phase === 'loading'}>
-    <h3 id={headingId}>{submission ? MODE_LABELS[submission.mode] : `${title} plan`}</h3>
-    {submission && <p className="admin-hint muted mono">{submission.queryName}({submission.params.slice(1, -1)}) · mode {submission.mode}</p>}
-    {differs && <p className="admin-hint">The inputs above changed after this plan was requested.</p>}
-    {result.phase === 'idle' && <p className="muted">Compare plans to see this side's EXPLAIN output.</p>}
-    {result.phase === 'loading' && <LoadingRows label={`Requesting ${title.toLowerCase()} plan`} />}
-    {result.phase === 'error' && <ErrorState error={result.error} title="Plan request failed" />}
+  return <article className={admin.plan} aria-labelledby={headingId} aria-busy={result.phase === 'loading'}>
+    <h3 id={headingId} className={admin.planTitle}>{submission ? MODE_LABELS[submission.mode] : `${title} plan`}</h3>
+    {submission && <p className={admin.hintMono}>{submission.queryName}({submission.params.slice(1, -1)}) · mode {submission.mode}</p>}
+    {differs && <p className={admin.hint}>The inputs above changed after this plan was requested.</p>}
+    {result.phase === 'idle' && <p className={admin.planNote}>Compare plans to see this side's EXPLAIN output.</p>}
+    {result.phase === 'loading' && <div className={admin.planAlert}><LoadingRows label={`Requesting ${title.toLowerCase()} plan`} /></div>}
+    {result.phase === 'error' && <div className={admin.planAlert}><ErrorState error={result.error} title="Plan request failed" /></div>}
     {result.phase === 'done' && response && <>
-      <div className="admin-plan-timings">
+      <div className={admin.planTimings}>
         <TimingBadge response={response} />
-        <span className="mono">Planning {ms(timings!.planningMs)} · Execution {ms(timings!.executionMs)}</span>
+        <span className={mono}>Planning {ms(timings!.planningMs)} · Execution {ms(timings!.executionMs)}</span>
       </div>
-      <pre className="admin-pre" tabIndex={0} aria-label={`${title} raw plan`}>{JSON.stringify(response.data, null, 2)}</pre>
-      {synthetic && <p className="admin-hint muted mono">Synthetic draft plan, not benchmark evidence.</p>}
+      <pre className={admin.pre} tabIndex={0} aria-label={`${title} raw plan`}>{JSON.stringify(response.data, null, 2)}</pre>
+      {synthetic && <p className={admin.hintMono}>Synthetic draft plan, not benchmark evidence.</p>}
     </>}
   </article>;
 }
@@ -110,46 +112,46 @@ export function PlanInspector({ scope, configuredModes, isMock }: { scope: Reque
   const current = `${queryName.trim()} ${parsedNow.ok ? JSON.stringify(parsedNow.params) : paramsText}`;
   const busy = results.left.phase === 'loading' || results.right.phase === 'loading';
 
-  return <section className="admin-inspector" aria-labelledby="inspector-title">
-    <div className="admin-panel-head">
+  return <section className={admin.inspector} aria-labelledby="inspector-title">
+    <div className={`${admin.panelHead} ${admin.panelHeadTight}`}>
       <div>
-        <h2 id="inspector-title">Plan inspector</h2>
-        <p className="muted">Compare EXPLAIN (ANALYZE, BUFFERS) output for one named query in two modes. Each side names its own mode. Each comparison sends two requests; the draft contract limits admin EXPLAIN to five per minute.</p>
+        <h2 id="inspector-title" className={admin.panelTitle}>Plan inspector</h2>
+        <p className={admin.panelCopy}>Compare EXPLAIN (ANALYZE, BUFFERS) output for one named query in two modes. Each side names its own mode. Each comparison sends two requests; the draft contract limits admin EXPLAIN to five per minute.</p>
       </div>
-      {isMock && <span className="admin-badge" data-tone="synthetic">Synthetic plans, not benchmark evidence</span>}
+      {isMock && <span className={badge('synthetic')} data-tone="synthetic">Synthetic plans, not benchmark evidence</span>}
     </div>
-    <form className="admin-explain-form" onSubmit={submit} noValidate>
-      <label className="field">Query name
-        <input list="draft-query-names" value={queryName} onChange={event => setQueryName(event.target.value)} className="mono" autoComplete="off" spellCheck={false}
+    <form className={admin.explainForm} onSubmit={submit} noValidate>
+      <label className={ui.field}>Query name
+        <input list="draft-query-names" value={queryName} onChange={event => setQueryName(event.target.value)} className={admin.input} autoComplete="off" spellCheck={false}
           aria-invalid={errors.query ? true : undefined} aria-describedby={errors.query ? 'query-error' : 'query-hint'} />
         <datalist id="draft-query-names">{DRAFT_QUERY_NAMES.map(name => <option key={name} value={name} />)}</datalist>
       </label>
-      <label className="field">Parameters (JSON array)
-        <input value={paramsText} onChange={event => setParamsText(event.target.value)} className="mono" autoComplete="off" spellCheck={false}
+      <label className={ui.field}>Parameters (JSON array)
+        <input value={paramsText} onChange={event => setParamsText(event.target.value)} className={admin.input} autoComplete="off" spellCheck={false}
           placeholder='["1789000000000000030", 50]' aria-invalid={errors.params ? true : undefined} aria-describedby={errors.params ? 'params-error' : undefined} />
       </label>
-      <label className="field">Left mode
-        <select value={selected.left ?? ''} onChange={event => setLeftMode(event.target.value as Mode)}>
+      <label className={ui.field}>Left mode
+        <select className={admin.select} value={selected.left ?? ''} onChange={event => setLeftMode(event.target.value as Mode)}>
           {selected.left === null && <option value="">Choose a mode</option>}
           {configuredModes.map(mode => <option key={mode} value={mode}>{MODE_LABELS[mode]}</option>)}
         </select>
       </label>
-      <label className="field">Right mode
-        <select value={selected.right ?? ''} onChange={event => setRightMode(event.target.value as Mode)}>
+      <label className={ui.field}>Right mode
+        <select className={admin.select} value={selected.right ?? ''} onChange={event => setRightMode(event.target.value as Mode)}>
           {selected.right === null && <option value="">Choose a mode</option>}
           {configuredModes.map(mode => <option key={mode} value={mode}>{MODE_LABELS[mode]}</option>)}
         </select>
       </label>
-      <button className="button" type="submit" disabled={busy}>{busy ? 'Comparing…' : 'Compare plans'}</button>
+      <button className={admin.formButton} type="submit" disabled={busy}>{busy ? 'Comparing…' : 'Compare plans'}</button>
     </form>
-    {errors.query && <p id="query-error" className="field-error" role="alert">{errors.query}</p>}
-    {errors.params && <p id="params-error" className="field-error" role="alert">{errors.params}</p>}
-    {errors.modes && <p className="field-error" role="alert">{errors.modes}</p>}
-    <p id="query-hint" className="admin-hint muted">
+    {errors.query && <p id="query-error" className={admin.fieldError} role="alert">{errors.query}</p>}
+    {errors.params && <p id="params-error" className={admin.fieldError} role="alert">{errors.params}</p>}
+    {errors.modes && <p className={admin.fieldError} role="alert">{errors.modes}</p>}
+    <p id="query-hint" className={admin.hintMuted}>
       Suggested names channel_page, player_rank and server_leaderboard are draft fixture names, not a confirmed production allowlist. The server decides which names it accepts.
       Quote database IDs as strings.
     </p>
-    <div className="admin-plans">
+    <div className={admin.plans}>
       <PlanCard title="Left" result={results.left} current={current} isMock={isMock} />
       <PlanCard title="Right" result={results.right} current={current} isMock={isMock} />
     </div>

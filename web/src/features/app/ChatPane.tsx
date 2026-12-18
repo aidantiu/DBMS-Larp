@@ -4,6 +4,7 @@ import { ArrowUpIcon, BarChartIcon, HamburgerMenuIcon, PaperPlaneIcon, ReloadIco
 import { errorMessage, scopeKey, type ApiResponse } from '../../lib/http';
 import type { Channel, Message } from '../../lib/models';
 import { Avatar } from '../../components/Avatar';
+import { colors, transition, ui } from '../../lib/styles';
 import { ErrorState, LoadingRows, TimingBadge } from '../../components/ui';
 import { useWorkspace } from '../../lib/workspace';
 import { chronologicalMessages, fetchMessagePage, nextHistoryParam, restoreLatestMessages, sendMessage, type HistoryParam } from './api';
@@ -14,13 +15,25 @@ type ScrollIntent = 'bottom' | { height: number; top: number } | null;
 /** Messages from one author within this window share a single avatar and header. */
 const GROUP_WINDOW_MS = 7 * 60 * 1000;
 
+export const chatMain = `flex min-h-0 min-w-0 flex-1 flex-col ${colors.surface}`;
+export const chatHead = `flex h-12 shrink-0 items-center gap-2 border-b px-4 max-[821px]:px-2 ${colors.border}`;
+export const chatTitle = `m-0 min-w-0 flex-1 truncate text-[16px] leading-5 font-semibold tracking-[0] ${colors.ink}`;
+export const thinScroll = '[scrollbar-width:thin] [scrollbar-color:#303137_transparent] light:[scrollbar-color:#d9dbdf_transparent] night:[scrollbar-color:#2b3141_transparent] onyx:[scrollbar-color:#25252b_transparent]';
+
+const messageType = 'text-[16px] leading-[22px] chat-small:text-[14px] chat-small:leading-[19.25px] chat-large:text-[18px] chat-large:leading-[24.75px]';
+const motionOff = 'motion-reduce:duration-0 no-motion:duration-0';
+const lineBg = 'before:bg-[#303137] after:bg-[#303137] light:before:bg-[#d9dbdf] light:after:bg-[#d9dbdf] night:before:bg-[#2b3141] night:after:bg-[#2b3141] onyx:before:bg-[#25252b] onyx:after:bg-[#25252b]';
+const sendColor = 'not-disabled:text-[#a4adff] light:not-disabled:text-[#4752c4] night:not-disabled:text-[#abb4ff] onyx:not-disabled:text-[#a9b1ff]';
+const messageRow = `group grid grid-cols-[40px_minmax(0,1fr)] gap-x-4 px-4 py-0.5 max-[821px]:gap-x-3 max-[821px]:px-2 ${transition} ${colors.hoverSurface}`;
+const compactSecondary = `${ui.secondaryButton} ${ui.compact}`;
+
 /** Mobile server/channel navigation lives in AppPanel; headers here only need to open it. */
 export const NavigationContext = createContext<{ open: boolean; openNavigation: () => void } | null>(null);
 
 export function NavigationButton() {
   const navigation = useContext(NavigationContext);
   if (!navigation) return null;
-  return <button type="button" className="icon-button ws-nav-toggle" aria-label="Open servers and channels" title="Open servers and channels"
+  return <button type="button" className={`${ui.iconButton} min-[821px]:hidden`} aria-label="Open servers and channels" title="Open servers and channels"
     aria-expanded={navigation.open} aria-controls="ws-nav" onClick={navigation.openNavigation}><HamburgerMenuIcon /></button>;
 }
 
@@ -38,20 +51,20 @@ function MessageRow({ message, mine, grouped }: { message: Message; mine: boolea
   const { author } = message;
   const time = <time dateTime={message.created_at} title={new Date(message.created_at).toString()}>{clock(message.created_at)}</time>;
   if (grouped) {
-    return <li className={`ws-message grouped${mine ? ' mine' : ''}`} data-message-id={message.id}>
-      <span className="ws-message-gutter">{time}</span>
-      <p className="ws-message-text">{message.content}</p>
+    return <li className={messageRow} data-message-id={message.id}>
+      <span className={`block text-right text-[11px] leading-[22px] opacity-0 transition-opacity duration-200 group-focus-within:opacity-100 group-hover:opacity-100 ${motionOff} ${colors.muted}`}>{time}</span>
+      <p className={`m-0 wrap-anywhere whitespace-pre-wrap ${messageType} ${colors.text}`} data-message-content>{message.content}</p>
     </li>;
   }
-  return <li className={`ws-message start${mine ? ' mine' : ''}`} data-message-id={message.id}>
-    <Avatar name={author.name} id={author.id} className="ws-message-avatar" />
-    <div className="ws-message-body">
-      <div className="ws-message-head">
-        <strong>{author.name}</strong>
-        <span className="ws-rank-badge" title="Rank and MMR in this server at read time">#{author.rank} · {author.mmr} MMR</span>
+  return <li className={`${messageRow} mt-4`} data-message-id={message.id}>
+    <Avatar name={author.name} id={author.id} size="lg" className="mt-0.5" />
+    <div>
+      <div className={`flex min-h-[22px] flex-wrap items-baseline gap-x-2 text-xs leading-[22px] ${colors.muted}`} data-message-header>
+        <strong className={`text-[15px] leading-[22px] font-semibold wrap-anywhere ${colors.ink}`}>{author.name}</strong>
+        <span className={mine ? `rounded-sm px-1.5 leading-4 ${colors.accentSoft} ${colors.accentText}` : 'leading-4'} title="Rank and MMR in this server at read time">#{author.rank} · {author.mmr} MMR</span>
         {time}
       </div>
-      <p className="ws-message-text">{message.content}</p>
+      <p className={`m-0 wrap-anywhere whitespace-pre-wrap ${messageType} ${colors.text}`} data-message-content>{message.content}</p>
     </div>
   </li>;
 }
@@ -98,17 +111,17 @@ function Composer({ channel, onCommitted, onCheckLatest }: { channel: Channel; o
     }
   }
 
-  return <form className="ws-composer" onSubmit={event => { event.preventDefault(); void submit(); }}>
-    <div className="ws-composer-box">
-      <textarea aria-label={`Message #${channel.name}`} placeholder={`Message #${channel.name}`} rows={1} value={text}
+  return <form className={`shrink-0 px-4 pb-6 max-[821px]:px-2 max-[821px]:pb-3 ${colors.surface}`} onSubmit={event => { event.preventDefault(); void submit(); }}>
+    <div className={`flex items-end gap-1 rounded-lg pr-2 pl-3 transition-shadow duration-200 focus-within:shadow-[inset_0_0_0_1px_#5865f2] ${motionOff} ${colors.composer}`}>
+      <textarea className={`field-sizing-content max-h-[40dvh] min-h-11 min-w-0 flex-1 resize-none border-0 bg-transparent px-0 py-[11px] outline-0 focus-visible:outline-0! ${messageType} ${colors.text}`} aria-label={`Message #${channel.name}`} placeholder={`Message #${channel.name}`} rows={1} value={text}
         onChange={event => setText(event.target.value)} onKeyDown={onKeyDown} readOnly={sending} aria-describedby="composer-hint" />
-      <button type="submit" className="icon-button ws-send" aria-label="Send" title="Send" disabled={sending || text.trim() === ''}><PaperPlaneIcon /></button>
+      <button type="submit" className={`${ui.iconButton} my-1.5 ${sendColor}`} aria-label="Send" title="Send" disabled={sending || text.trim() === ''}><PaperPlaneIcon /></button>
     </div>
     <p id="composer-hint" className="sr-only">Enter sends. Shift+Enter adds a line. The message appears after the server commits it.</p>
-    {problem && <div className="ws-send-error" role="alert">
-      <strong>{problem.maybeCommitted ? 'Send did not finish' : 'Message not sent'}</strong>
-      <p>{problem.message} Your text is still in the box and was not retried.{problem.maybeCommitted ? ' It may have been committed. Check the latest messages before sending again.' : ''}</p>
-      {problem.maybeCommitted && <button type="button" className="button secondary compact" onClick={onCheckLatest}><ReloadIcon />Check latest messages</button>}
+    {problem && <div className={`mt-2 rounded-md border border-[#ff8993] light:border-[#b42336] px-3 py-2.5 text-[13px] ${colors.dangerSoft} ${colors.ink}`} role="alert">
+      <strong className={colors.danger}>{problem.maybeCommitted ? 'Send did not finish' : 'Message not sent'}</strong>
+      <p className="mt-1 mb-2 leading-[1.45] wrap-anywhere last:mb-0">{problem.message} Your text is still in the box and was not retried.{problem.maybeCommitted ? ' It may have been committed. Check the latest messages before sending again.' : ''}</p>
+      {problem.maybeCommitted && <button type="button" className={compactSecondary} onClick={onCheckLatest}><ReloadIcon />Check latest messages</button>}
     </div>}
     {sent && <p className="sr-only" role="status">Committed message {sent.data.id}. <TimingBadge response={sent} /></p>}
   </form>;
@@ -156,34 +169,34 @@ export function ChatPane({ channel, leaderboardOpen, onToggleLeaderboard }: {
 
   let days = '';
   let previous: Message | undefined;
-  return <main className="ws-chat" aria-labelledby="channel-title">
-    <header className="ws-chat-head">
+  return <main className={chatMain} aria-labelledby="channel-title">
+    <header className={chatHead}>
       <NavigationButton />
-      <h1 id="channel-title" className="ws-chat-title"># {channel.name}</h1>
-      <div className="ws-chat-tools">
+      <h1 id="channel-title" className={chatTitle}># {channel.name}</h1>
+      <div className="ml-auto flex items-center gap-2">
         <TimingBadge response={lastRead} />
-        <button type="button" className="icon-button" aria-label="Leaderboard" title="Leaderboard" aria-expanded={leaderboardOpen} aria-controls="leaderboard-drawer" onClick={onToggleLeaderboard}>
+        <button type="button" className={ui.iconButton} aria-label="Leaderboard" title="Leaderboard" aria-expanded={leaderboardOpen} aria-controls="leaderboard-drawer" onClick={onToggleLeaderboard}>
           <BarChartIcon />
         </button>
       </div>
     </header>
 
-    {history.isPending ? <div className="ws-feed"><LoadingRows label={`Loading #${channel.name}`} /></div>
-      : history.data === undefined ? <div className="ws-feed ws-feed-state"><ErrorState error={history.error} title="Could not load messages" onRetry={() => void history.refetch()} /></div>
-      : <div className="ws-feed" ref={listRef} tabIndex={0} role="region" aria-label={`Messages in #${channel.name}`}>
-        <div className="ws-history-bar">
+    {history.isPending ? <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4 ${thinScroll}`}><LoadingRows label={`Loading #${channel.name}`} /></div>
+      : history.data === undefined ? <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 ${thinScroll}`}><ErrorState error={history.error} title="Could not load messages" onRetry={() => void history.refetch()} /></div>
+      : <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4 ${thinScroll}`} ref={listRef} tabIndex={0} role="region" aria-label={`Messages in #${channel.name}`}>
+        <div className="flex min-h-12 items-center justify-center px-4 py-2 max-[821px]:px-2">
           {history.hasNextPage
-            ? <button type="button" className="button secondary compact" onClick={() => void loadOlder()} disabled={history.isFetchingNextPage}>
+            ? <button type="button" className={compactSecondary} onClick={() => void loadOlder()} disabled={history.isFetchingNextPage}>
               <ArrowUpIcon />{history.isFetchingNextPage ? 'Loading older messages…' : 'Load older messages'}
             </button>
-            : messages.length > 0 && <span className="ws-history-end">Start of #{channel.name} history</span>}
+            : messages.length > 0 && <span className={`text-xs ${colors.muted}`}>Start of #{channel.name} history</span>}
         </div>
         {history.isError && <ErrorState error={history.error}
           title={history.isFetchNextPageError ? 'Could not load older messages' : 'Could not refresh messages'}
           onRetry={() => void (history.isFetchNextPageError ? loadOlder() : history.refetch())} />}
         {messages.length === 0
-          ? <div className="ws-empty"><h2>No messages in #{channel.name} yet</h2><p>Send the first message below.</p></div>
-          : <ol className="ws-messages" aria-label={`${messages.length} loaded messages, oldest first`}>
+          ? <div className={`px-4 py-12 ${colors.muted}`}><h2 className={`m-0 text-xl leading-7 font-semibold tracking-[0] ${colors.ink}`}>No messages in #{channel.name} yet</h2><p className="mt-1 mb-0">Send the first message below.</p></div>
+          : <ol className="m-0 list-none p-0" aria-label={`${messages.length} loaded messages, oldest first`}>
             {messages.map(message => {
               const day = dayOf(message.created_at);
               const divider = day !== days;
@@ -192,7 +205,7 @@ export function ChatPane({ channel, leaderboardOpen, onToggleLeaderboard }: {
               const grouped = !divider && previous?.author.id === message.author.id && gap >= 0 && gap < GROUP_WINDOW_MS;
               previous = message;
               return <Fragment key={message.id}>
-                {divider && day && <li className="ws-day" aria-hidden="true"><span>{day}</span></li>}
+                {divider && day && <li className={`mx-4 mt-6 mb-2 flex items-center gap-2 text-xs leading-4 font-semibold before:h-px before:flex-1 before:content-[''] after:h-px after:flex-1 after:content-[''] max-[821px]:mx-2 ${lineBg} ${colors.muted}`} aria-hidden="true"><span>{day}</span></li>}
                 <MessageRow message={message} mine={message.author.id === user.id} grouped={grouped} />
               </Fragment>;
             })}

@@ -10,11 +10,35 @@ import { usePreferences } from '../../lib/preferences';
 import { ErrorState, LoadingRows } from '../../components/ui';
 import { useWorkspace } from '../../lib/workspace';
 import { defaultChannel, fetchChannels, fetchRank, fetchServerPage, mergeServers } from './api';
-import './app.css';
-import { ChatPane, NavigationButton, NavigationContext } from './ChatPane';
+import { colors, transition as colorTransition, ui } from '../../lib/styles';
+import { chatHead, chatMain, chatTitle, ChatPane, NavigationButton, NavigationContext, thinScroll } from './ChatPane';
 import { LeaderboardDrawer } from './Leaderboard';
 
 const MOBILE_NAV_QUERY = '(max-width: 820px)';
+
+const motionOff = 'motion-reduce:duration-0 no-motion:duration-0';
+const slideMotion = `ease-out [transition-duration:200ms,0s] [transition-delay:0s,200ms] data-[open=true]:[transition-delay:0s,0s] motion-reduce:[transition-duration:0s,0s] motion-reduce:[transition-delay:0s,0s] no-motion:[transition-duration:0s,0s] no-motion:[transition-delay:0s,0s]`;
+const frame = `grid h-dvh grid-cols-[64px_220px_minmax(0,1fr)_auto] overflow-hidden text-sm max-[821px]:flex ${colors.surface} ${colors.text}`;
+const navPanel = `contents ${colors.sidebar} [transition-property:translate,visibility] ${slideMotion}
+  max-[821px]:invisible max-[821px]:fixed max-[821px]:inset-y-0 max-[821px]:left-0 max-[821px]:z-40 max-[821px]:flex max-[821px]:w-[min(304px,88vw)] max-[821px]:-translate-x-full
+  max-[821px]:data-[open=true]:visible max-[821px]:data-[open=true]:translate-x-0`;
+const navScrim = `hidden [transition-property:opacity,visibility] ${slideMotion} ${colors.overlay}
+  max-[821px]:pointer-events-none max-[821px]:invisible max-[821px]:fixed max-[821px]:inset-0 max-[821px]:z-35 max-[821px]:block max-[821px]:opacity-0
+  max-[821px]:data-[open=true]:pointer-events-auto max-[821px]:data-[open=true]:visible max-[821px]:data-[open=true]:opacity-100`;
+const drawerScrim = `fixed inset-0 z-29 hidden opacity-100 transition-opacity duration-200 ease-out starting:opacity-0 max-[1180px]:block ${motionOff} ${colors.overlay}`;
+const closeButtonStyle = `${ui.iconButton} ${colors.menu}`;
+const linkButton = `${ui.button} hover:bg-[#4752c4]`;
+const serverText = 'text-[#dbdee3] light:text-[#313338] night:text-[#d7dce9] onyx:text-[#dedee4]';
+const serverLink = `relative grid size-12 shrink-0 place-items-center border-0 p-0 text-sm [&_svg]:size-5 leading-none font-semibold [transition-property:border-radius,background-color,color]! duration-200 ${motionOff}
+  before:absolute before:top-1/2 before:-left-2 before:h-2 before:w-1 before:-translate-y-1/2 before:scale-y-0 before:rounded-r-sm before:content-[''] before:transition-transform before:duration-200 motion-reduce:before:duration-0 no-motion:before:duration-0
+  before:bg-[#f2f3f5] light:before:bg-[#202127] night:before:bg-[#eff1fa] onyx:before:bg-[#f4f4f7] disabled:opacity-50!`;
+const serverIdle = `rounded-3xl! ${colors.surface} ${serverText} not-disabled:hover:rounded-2xl! not-disabled:hover:bg-[#5865f2] not-disabled:hover:text-white not-disabled:hover:before:scale-y-100 focus-visible:rounded-2xl! focus-visible:bg-[#5865f2] focus-visible:text-white`;
+const serverCurrent = 'rounded-2xl! bg-[#5865f2] text-white before:h-8 before:scale-y-100';
+const hoverInk = 'not-disabled:hover:text-[#f2f3f5] light:not-disabled:hover:text-[#202127] night:not-disabled:hover:text-[#eff1fa] onyx:not-disabled:hover:text-[#f4f4f7]';
+const channelLink = `block min-h-8 truncate rounded-sm px-2 py-1.5 text-[15px] leading-5 font-medium ${colorTransition}`;
+const channelIdle = `${colors.muted} ${colors.hoverSurface} hover:text-[#dbdee3] light:hover:text-[#313338] night:hover:text-[#d7dce9] onyx:hover:text-[#dedee4]`;
+const channelCurrent = `${colors.selected} ${colors.ink}`;
+const noticeBody = 'grid max-w-[560px] content-start justify-items-start gap-3 overflow-y-auto px-4 py-6 max-[821px]:px-2 max-[821px]:py-4 [&>*]:w-full [&>a]:w-auto [&_p]:m-0';
 
 function channelPath(serverId: string, channelId: string) {
   return `/app/servers/${serverId}/channels/${channelId}`;
@@ -81,13 +105,13 @@ function Frame({ rail, sidebar, children, drawer }: { rail: ReactNode; sidebar: 
   }
 
   return <NavigationContext.Provider value={{ open: navOpen, openNavigation }}>
-    <div className="ws">
-      <div className="ws-nav" id="ws-nav" ref={nav} data-open={navOpen} onClick={onClick}>
+    <div className={frame}>
+      <div className={navPanel} id="ws-nav" ref={nav} data-open={navOpen} onClick={onClick}>
         {rail}
         {sidebar}
-        <button type="button" ref={closeButton} className="icon-button ws-nav-close" aria-label="Close servers and channels" title="Close servers and channels" onClick={closeNavigation}><Cross2Icon /></button>
+        <button type="button" ref={closeButton} className={`${closeButtonStyle} absolute top-2 left-[calc(100%+8px)] min-[821px]:hidden`} aria-label="Close servers and channels" title="Close servers and channels" onClick={closeNavigation}><Cross2Icon /></button>
       </div>
-      <div className="ws-scrim" data-open={navOpen} aria-hidden="true" onClick={closeNavigation} />
+      <div className={navScrim} data-open={navOpen} aria-hidden="true" onClick={closeNavigation} />
       {children}
       {drawer}
     </div>
@@ -95,22 +119,22 @@ function Frame({ rail, sidebar, children, drawer }: { rail: ReactNode; sidebar: 
 }
 
 function Notice({ title, children }: { title: string; children: ReactNode }) {
-  return <main className="ws-chat ws-notice" aria-labelledby="notice-title">
-    <header className="ws-chat-head">
+  return <main className={chatMain} aria-labelledby="notice-title">
+    <header className={chatHead}>
       <NavigationButton />
-      <h1 id="notice-title" className="ws-chat-title">{title}</h1>
+      <h1 id="notice-title" className={chatTitle}>{title}</h1>
     </header>
-    <div className="ws-notice-body">{children}</div>
+    <div className={noticeBody}>{children}</div>
   </main>;
 }
 
 function ServerRail({ servers, activeId, hasMore, loadingMore, onLoadMore }: {
   servers: readonly Server[]; activeId?: string; hasMore: boolean; loadingMore: boolean; onLoadMore: () => void;
 }) {
-  return <nav className="ws-rail" aria-label="Servers">
-    {servers.map(server => <Link key={server.id} to={`/app/servers/${server.id}`} className="ws-server" aria-label={server.name} title={server.name}
+  return <nav className={`flex min-h-0 flex-[0_0_64px] flex-col items-center gap-2 overflow-y-auto pt-3 pb-20 [scrollbar-width:none]! [&::-webkit-scrollbar]:hidden ${colors.rail}`} aria-label="Servers">
+    {servers.map(server => <Link key={server.id} to={`/app/servers/${server.id}`} className={`${serverLink} ${server.id === activeId ? serverCurrent : serverIdle}`} aria-label={server.name} title={server.name}
       aria-current={server.id === activeId ? 'page' : undefined}>{server.name.trim().slice(0, 3).toUpperCase() || '?'}</Link>)}
-    {hasMore && <button type="button" className="ws-server more" aria-label="Load more servers" title="Load more servers" onClick={onLoadMore} disabled={loadingMore}><DotsHorizontalIcon /></button>}
+    {hasMore && <button type="button" className={`${serverLink} ${serverIdle}`} aria-label="Load more servers" title="Load more servers" onClick={onLoadMore} disabled={loadingMore}><DotsHorizontalIcon /></button>}
   </nav>;
 }
 
@@ -123,19 +147,19 @@ function Profile({ server }: { server?: Server }) {
     enabled: server !== undefined,
     retry: false,
   });
-  return <section className="ws-profile" aria-label="Current user">
-    <Avatar name={user.name} id={user.id} className="ws-profile-avatar" />
-    <div className="ws-profile-text">
-      <strong title={user.name}>{user.name}</strong>
-      <span className="ws-profile-rank" aria-live="polite">
+  return <section className={`relative mr-2 mb-2 -ml-14 flex min-h-14 shrink-0 items-center gap-2 rounded-lg border px-2.5 py-1.5 ${colors.profile} ${colors.border}`} aria-label="Current user">
+    <Avatar name={user.name} id={user.id} size="sm" />
+    <div className="flex min-w-0 flex-1 flex-col">
+      <strong className={`truncate text-sm leading-[18px] font-semibold ${colors.ink}`} title={user.name}>{user.name}</strong>
+      <span className={`truncate text-xs leading-4 ${colors.muted}`} aria-live="polite">
         {!server ? 'No server selected'
           : rank.isPending ? 'Loading rank…'
           : rank.isError ? 'Rank unavailable'
           : `Rank ${rank.data.data.rank} · ${rank.data.data.mmr} MMR`}
       </span>
-      <span className="ws-profile-status" data-status={isMock ? 'demo' : 'online'}>{isMock ? 'Local demo' : 'Gateway online'}</span>
+      <span className={`flex items-center gap-1 text-[11px] leading-[14px] before:size-1.5 before:rounded-full before:content-[''] ${isMock ? 'before:bg-[#e8bc70] light:before:bg-[#845b12]' : 'before:bg-[#64cf94] light:before:bg-[#227849]'} ${colors.muted}`} data-status={isMock ? 'demo' : 'online'}>{isMock ? 'Local demo' : 'Gateway online'}</span>
     </div>
-    <button type="button" className="icon-button" aria-label="User settings" title="User settings" onClick={() => openSettings()}><GearIcon /></button>
+    <button type="button" className={ui.iconButton} aria-label="User settings" title="User settings" onClick={() => openSettings()}><GearIcon /></button>
   </section>;
 }
 
@@ -144,17 +168,17 @@ function ChannelCategory({ serverId, category, items, activeId }: { serverId: st
   const [open, setOpen] = useState(true);
   const listId = useId();
   const transition = { type: 'tween', ease: 'easeOut', duration: animationsEnabled ? 0.2 : 0 } as const;
-  return <div className="ws-channel-group">
-    <h2>
-      <button type="button" className="ws-category" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(value => !value)}>
-        <ChevronDownIcon aria-hidden="true" />{category || 'Channels'}
+  return <div className="not-first:mt-4">
+    <h2 className="m-0 text-xs tracking-[0]">
+      <button type="button" className={`flex min-h-6 w-full items-center gap-0.5 border-0 bg-transparent px-1 py-0 text-left text-xs font-semibold tracking-[.02em] uppercase ${colorTransition} ${colors.muted} ${hoverInk}`} aria-expanded={open} aria-controls={listId} onClick={() => setOpen(value => !value)}>
+        <ChevronDownIcon aria-hidden="true" className={`size-3 shrink-0 transition-transform duration-200 ${motionOff} ${open ? '' : '-rotate-90'}`} />{category || 'Channels'}
       </button>
     </h2>
     <AnimatePresence initial={false}>
-      {open && <motion.ul key="list" id={listId} className="ws-channel-list" style={{ overflow: 'hidden' }}
+      {open && <motion.ul key="list" id={listId} className="m-0 list-none p-0" style={{ overflow: 'hidden' }}
         initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={transition}>
-        {items.map(channel => <li key={channel.id}>
-          <Link to={channelPath(serverId, channel.id)} aria-current={channel.id === activeId ? 'page' : undefined}># {channel.name}</Link>
+        {items.map(channel => <li key={channel.id} className="mt-0.5">
+          <Link to={channelPath(serverId, channel.id)} className={`${channelLink} ${channel.id === activeId ? channelCurrent : channelIdle}`} aria-current={channel.id === activeId ? 'page' : undefined}># {channel.name}</Link>
         </li>)}
       </motion.ul>}
     </AnimatePresence>
@@ -172,15 +196,15 @@ function ChannelList({ server, channels, activeId }: { server: Server; channels:
     }
     return [...map];
   }, [channels]);
-  return <nav className="ws-channels" aria-label={`Channels in ${server.name}`}>
+  return <nav aria-label={`Channels in ${server.name}`}>
     {groups.map(([category, items]) => <ChannelCategory key={category} serverId={server.id} category={category} items={items} activeId={activeId} />)}
   </nav>;
 }
 
 function Sidebar({ title, server, children }: { title: string; server?: Server; children?: ReactNode }) {
-  return <aside className="ws-sidebar" aria-label="Server navigation">
-    <header className="ws-sidebar-head"><h2 className="ws-server-name">{title}</h2></header>
-    <div className="ws-sidebar-main">{children}</div>
+  return <aside className={`flex min-h-0 min-w-0 flex-1 flex-col ${colors.sidebar}`} aria-label="Server navigation">
+    <header className={`flex h-12 shrink-0 items-center border-b px-4 ${colors.border}`}><h2 className={`m-0 min-w-0 truncate text-[16px] leading-5 font-semibold tracking-[0] ${colors.ink}`}>{title}</h2></header>
+    <div className={`min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-4 ${thinScroll}`}>{children}</div>
     <Profile server={server} />
   </aside>;
 }
@@ -207,12 +231,12 @@ function ServerView({ server, channelId, rail }: { server: Server; channelId?: s
   let main: ReactNode;
   if (channels.isPending) main = <Notice title="Loading channels"><LoadingRows label="Loading channels" /></Notice>;
   else if (channels.isError) main = <Notice title="Channels unavailable"><ErrorState error={channels.error} onRetry={() => void channels.refetch()} /></Notice>;
-  else if (!list || list.length === 0) main = <Notice title="No channels"><p className="muted">{server.name} has no channels yet.</p></Notice>;
+  else if (!list || list.length === 0) main = <Notice title="No channels"><p className={colors.muted}>{server.name} has no channels yet.</p></Notice>;
   else if (channelId === undefined) return <Navigate to={channelPath(server.id, fallback!.id)} replace />;
   else if (!isId(channelId) || !active) {
     main = <Notice title="Channel link not available">
       <p>{isId(channelId) ? `Channel ${channelId} is not part of ${server.name}.` : `“${channelId}” is not a valid channel ID.`} Nothing was opened in its place.</p>
-      <Link className="button" to={channelPath(server.id, fallback!.id)}>Open #{fallback!.name}</Link>
+      <Link className={linkButton} to={channelPath(server.id, fallback!.id)}>Open #{fallback!.name}</Link>
     </Notice>;
   } else main = <ChatPane key={active.id} channel={active} leaderboardOpen={drawerOpen} onToggleLeaderboard={() => setDrawerOpen(open => !open)} />;
 
@@ -221,7 +245,7 @@ function ServerView({ server, channelId, rail }: { server: Server; channelId?: s
       {channels.isPending ? <LoadingRows label="Loading channels" /> : list && list.length > 0 ? <ChannelList server={server} channels={list} activeId={active?.id} /> : null}
     </Sidebar>}
     drawer={<>
-      {drawerOpen && <div className="ws-drawer-scrim" aria-hidden="true" onClick={() => setDrawerOpen(false)} />}
+      {drawerOpen && <div className={drawerScrim} aria-hidden="true" onClick={() => setDrawerOpen(false)} />}
       <LeaderboardDrawer server={server} open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </>}>
     {main}
@@ -255,17 +279,17 @@ function AppWorkspace() {
   if (servers.data === undefined) return bare(<Notice title="Servers unavailable"><ErrorState error={servers.error} onRetry={() => void servers.refetch()} /></Notice>);
   if (serverId === undefined) {
     return list.length > 0 ? <Navigate to={`/app/servers/${list[0].id}`} replace />
-      : bare(<Notice title="No server memberships"><p className="muted">This player is not a member of any server, so there are no channels to show.</p></Notice>);
+      : bare(<Notice title="No server memberships"><p className={colors.muted}>This player is not a member of any server, so there are no channels to show.</p></Notice>);
   }
   if (!isId(serverId)) {
-    return bare(<Notice title="Server link not valid"><p>“{serverId}” is not a valid server ID. Nothing was opened in its place.</p><Link className="button" to="/app">Open my first server</Link></Notice>);
+    return bare(<Notice title="Server link not valid"><p>“{serverId}” is not a valid server ID. Nothing was opened in its place.</p><Link className={linkButton} to="/app">Open my first server</Link></Notice>);
   }
   if (linked) return <ServerView key={linked.id} server={linked} channelId={channelId} rail={rail} />;
   if (isFetchNextPageError) return bare(<Notice title="Could not finish checking memberships"><ErrorState error={servers.error} onRetry={() => void fetchNextPage()} /></Notice>);
   if (searching) return bare(<Notice title="Checking memberships"><LoadingRows label="Looking for this server in your memberships" /></Notice>);
   return bare(<Notice title="Server link not available">
     <p>Server {serverId} is not one of this player&apos;s memberships. Nothing was opened in its place.</p>
-    <Link className="button" to="/app">Open my first server</Link>
+    <Link className={linkButton} to="/app">Open my first server</Link>
   </Notice>);
 }
 

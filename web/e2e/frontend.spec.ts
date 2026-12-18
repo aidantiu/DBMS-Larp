@@ -135,13 +135,14 @@ test('the runner can disconnect, reconnect and recover a completed run without a
   const starts: Request[] = [];
   page.on('request', request => { if (new URL(request.url()).pathname === '/runner/runs' && request.method() === 'POST') starts.push(request); });
   await page.getByRole('button', { name: 'Simulate load run', exact: true }).click();
-  await expect(page.locator('.admin-metrics div').filter({ hasText: 'Client p95' }).locator('dd')).toHaveText(/^\d+\.\d ms$/);
+  const runner = page.getByRole('region', { name: 'Load runner', exact: true });
+  await expect(runner.getByRole('term').filter({ hasText: /^Client p95$/ }).locator('..').getByRole('definition')).toHaveText(/^\d+\.\d ms$/);
   await page.getByRole('button', { name: 'Stop watching', exact: true }).click();
-  await expect(page.locator('.admin-status')).toContainText('Not watching');
+  await expect(runner.getByRole('status').filter({ hasText: 'Not watching' })).toContainText('Not watching');
   await expect(page.locator('[data-stale="true"]')).toContainText('Stale');
 
   await selectMode(page, 'A3');
-  await expect(page.locator('.admin-run-line')).toContainText('Mode 2');
+  await expect(runner.getByText('Mode 2', { exact: true })).toContainText('Mode 2');
   await expect(page.getByText('This run keeps its original mode.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Reconnect stream', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Final status: passed' })).toBeVisible();

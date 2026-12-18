@@ -10,6 +10,7 @@ import { WorkspaceProvider } from './lib/workspace';
 import { ErrorState, LoadingRows } from './components/ui';
 import { SettingsButton, SettingsDialog } from './components/SettingsDialog';
 import { usePreferences } from './lib/preferences';
+import { colors, ui } from './lib/styles';
 
 function ConnectIdentity({ isMock, onConnect }: { isMock: boolean; onConnect: (id: string) => void }) {
   const [id, setId] = useState('');
@@ -19,18 +20,18 @@ function ConnectIdentity({ isMock, onConnect }: { isMock: boolean; onConnect: (i
     if (!isId(id)) { setError('Enter a positive decimal user ID within the signed 64-bit range.'); return; }
     onConnect(id);
   }
-  return <section className="identity-screen">
-    <div className="identity-copy"><span className="identity-mark"><ChatBubbleIcon /></span>
-      <h1>Welcome back.</h1>
-      <p>Choose a player to open their servers.</p>
+  return <section className="mx-auto min-h-dvh max-w-[440px] px-5 pt-[12dvh] pb-10 max-[600px]:pt-[8dvh]">
+    <div className="text-center"><span className="mx-auto grid size-[52px] place-items-center rounded-2xl bg-[#5865f2] text-white [&_svg]:size-7"><ChatBubbleIcon /></span>
+      <h1 className={`mt-4 mb-2 text-[26px] ${colors.ink}`}>Welcome back.</h1>
+      <p className={`mb-7 ${colors.muted}`}>Choose a player to open their servers.</p>
     </div>
-    <form className="identity-form panel" onSubmit={submit}>
-      <label className="field">User ID<input autoComplete="off" inputMode="numeric" value={id} onChange={event => { setId(event.target.value); setError(''); }} placeholder="1789000000000000011" /></label>
-      {error && <p className="field-error" role="alert">{error}</p>}
-      <button className="button" type="submit">Open workspace</button>
-      {isMock && <div className="fixture-choices">
-        <button type="button" className="button secondary" aria-label="Use Faker fixture" onClick={() => onConnect('1789000000000000011')}>Faker</button>
-        <button type="button" className="button secondary" aria-label="Use Chovy fixture" onClick={() => onConnect('1789000000000000021')}>Chovy</button>
+    <form className={`rounded-lg border p-6 ${colors.sidebar} ${colors.border}`} onSubmit={submit}>
+      <label className={ui.field}>User ID<input className={ui.control} autoComplete="off" inputMode="numeric" value={id} onChange={event => { setId(event.target.value); setError(''); }} placeholder="1789000000000000011" /></label>
+      {error && <p className={ui.fieldError} role="alert">{error}</p>}
+      <button className={`${ui.button} mt-[18px] w-full`} type="submit">Open workspace</button>
+      {isMock && <div className={`mt-5 flex gap-2.5 border-t pt-4 ${colors.border}`}>
+        <button type="button" className={`${ui.secondaryButton} flex-1`} aria-label="Use Faker fixture" onClick={() => onConnect('1789000000000000011')}>Faker</button>
+        <button type="button" className={`${ui.secondaryButton} flex-1`} aria-label="Use Chovy fixture" onClick={() => onConnect('1789000000000000021')}>Chovy</button>
       </div>}
     </form>
   </section>;
@@ -71,17 +72,17 @@ export function App({ isMock }: { isMock: boolean }) {
     void queryClient.cancelQueries({ queryKey: ['scope'] }).then(() => queryClient.invalidateQueries({ queryKey: ['scope'] }));
   }, [queryClient, sessionRevision]);
 
-  return <div className="application">
+  return <div className={`min-h-dvh ${colors.surface}`}>
     <SettingsDialog user={userId ? currentUser.data?.data ?? null : null} isMock={isMock} mode={mode} configuredModes={configuredModes}
       sessionState={session.isPending ? 'loading' : session.isError ? 'offline' : 'online'}
       onModeChange={setMode} onChangeUser={changeUser} onRefreshSession={() => void refreshSession()} />
-    {(!userId || session.isError || !modeAvailable || currentUser.isError) && <div className="identity-settings"><SettingsButton /></div>}
-    {session.isPending ? <div className="bootstrap-state"><LoadingRows label="Loading operator session" /></div>
-      : session.isError ? <div className="bootstrap-state"><h1>Operator session unavailable</h1><p className="muted">The operator gateway could not be reached. Check Connection in settings, then try again.</p><ErrorState error={session.error} onRetry={() => void refreshSession()} /></div>
+    {(!userId || session.isError || !modeAvailable || currentUser.isError) && <div className="fixed right-5 bottom-5"><SettingsButton /></div>}
+    {session.isPending ? <div className={ui.bootstrap}><LoadingRows label="Loading operator session" /></div>
+      : session.isError ? <div className={ui.bootstrap}><h1 className={colors.ink}>Operator session unavailable</h1><p className={colors.muted}>The operator gateway could not be reached. Check Connection in settings, then try again.</p><ErrorState error={session.error} onRetry={() => void refreshSession()} /></div>
       : !userId ? <ConnectIdentity isMock={isMock} onConnect={id => void changeScope(() => setUserId(id))} />
-      : !modeAvailable ? <div className="bootstrap-state"><h1>Choose a configured mode</h1><p>The selected mode is not enabled by this operator session.</p><button className="button" onClick={() => openSettings('operator')}>Open DBMS controls</button></div>
-      : currentUser.isPending ? <div className="bootstrap-state"><LoadingRows label="Opening your workspace" /></div>
-      : currentUser.isError ? <div className="bootstrap-state"><ErrorState error={currentUser.error} title="Could not select this player" onRetry={() => void currentUser.refetch()} /><button className="button secondary" onClick={changeUser}>Choose another user</button></div>
+      : !modeAvailable ? <div className={ui.bootstrap}><h1 className={colors.ink}>Choose a configured mode</h1><p>The selected mode is not enabled by this operator session.</p><button className={`${ui.button} mt-5`} onClick={() => openSettings('operator')}>Open DBMS controls</button></div>
+      : currentUser.isPending ? <div className={ui.bootstrap}><LoadingRows label="Opening your workspace" /></div>
+      : currentUser.isError ? <div className={ui.bootstrap}><ErrorState error={currentUser.error} title="Could not select this player" onRetry={() => void currentUser.refetch()} /><button className={`${ui.secondaryButton} mt-5`} onClick={changeUser}>Choose another user</button></div>
       : currentUser.data && scope ? <WorkspaceProvider value={{ scope, user: currentUser.data.data, configuredModes, isMock, setMode, changeUser, refreshSession: () => void refreshSession() }}>
           <Routes>
             <Route path="/" element={<Navigate to="/app" replace />} />
@@ -89,7 +90,7 @@ export function App({ isMock }: { isMock: boolean }) {
             <Route path="/app/servers/:serverId" element={<AppPanel />} />
             <Route path="/app/servers/:serverId/channels/:channelId" element={<AppPanel />} />
             <Route path="/admin" element={<AdminPanel />} />
-            <Route path="*" element={<div className="bootstrap-state"><h1>Page not found</h1><NavLink to="/app">Open workspace</NavLink></div>} />
+            <Route path="*" element={<div className={ui.bootstrap}><h1 className={colors.ink}>Page not found</h1><NavLink className={`${colors.accentText} hover:underline`} to="/app">Open workspace</NavLink></div>} />
           </Routes>
         </WorkspaceProvider> : null}
   </div>;

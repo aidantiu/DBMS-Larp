@@ -6,6 +6,9 @@ import { App } from './App';
 import { PreferencesProvider } from './lib/preferences';
 import { startDraftMocks } from './mocks/browser';
 import './styles.css';
+import { documentUtilities } from './lib/styles';
+
+document.body.className = documentUtilities;
 
 const isMock = import.meta.env.DEV && import.meta.env.VITE_ENABLE_DRAFT_MOCKS === 'true';
 if (isMock) await startDraftMocks();
