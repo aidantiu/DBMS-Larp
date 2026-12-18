@@ -141,6 +141,7 @@ func run() error {
 		middleware.Logging,
 		middleware.Recovery,
 		middleware.CORS(cfg.corsOrigin),
+		middleware.Gzip,
 	)
 
 	srv := &http.Server{
