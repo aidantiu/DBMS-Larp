@@ -13,7 +13,7 @@ import (
 type config struct {
 	addr, origin, webDir, registryPath string
 	apiURL, runnerURL, monitoringURL   *url.URL
-	runnerKey                          []byte
+	runnerKey, explainKey              []byte
 	grafanaToken                       string
 	modes                              []string
 	timeout                            time.Duration
@@ -51,6 +51,11 @@ func configFromEnv(lookup func(string) (string, bool)) (config, error) {
 	cfg.runnerKey = []byte(key)
 	if len(cfg.runnerKey) == 0 {
 		return config{}, fmt.Errorf("K6_RUNNER_HMAC_KEY is required (server-side only)")
+	}
+	key, _ = lookup("EXPLAIN_HMAC_KEY")
+	cfg.explainKey = []byte(key)
+	if len(cfg.explainKey) == 0 {
+		return config{}, fmt.Errorf("EXPLAIN_HMAC_KEY is required (server-side only)")
 	}
 	if cfg.webDir == "" || cfg.registryPath == "" {
 		return config{}, fmt.Errorf("gateway asset and registry paths must not be empty")
