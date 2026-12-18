@@ -1,12 +1,18 @@
 import type { CSSProperties } from 'react';
 import { keepPreviousData, useQueries, useQueryClient } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeftIcon, PlayIcon, ReloadIcon } from '@radix-ui/react-icons';
+import { useSearchParams } from 'react-router-dom';
+import { ChevronDownIcon, ReloadIcon } from '@radix-ui/react-icons';
+import { AdminLayout, adminUi } from '../admin/AdminLayout';
 import { ALL, DASHBOARDS, interpolate, interpolateTitle, type Dashboard, type GridPos, type Panel, type QueryPanel, type Variable, type VariableValues } from './dashboards';
 import { LIVE, queryStep, RANGES, REFRESH, seriesName } from './format';
 import { queryTarget, variableValues } from './api';
 import { InstantTable, NoData, PanelFrame, StatValues, TimeseriesChart, seriesColor, type NamedSeries, type TimeRange } from './Panels';
-import './monitoring.css';
+import { colors, transition, ui } from '../../lib/styles';
+
+const toolbarField = `flex min-w-0 max-w-full items-center gap-2 text-xs font-medium whitespace-nowrap ${colors.muted}`;
+const toolbarSelect = `${ui.control} h-8! min-h-8! w-auto! min-w-0 max-w-full cursor-pointer rounded-lg! px-3! py-0! text-[13px]! disabled:cursor-not-allowed disabled:opacity-45 not-disabled:hover:border-[#adb0ba] light:not-disabled:hover:border-[#62646d] night:not-disabled:hover:border-[#a0a9bf] onyx:not-disabled:hover:border-[#a1a1ac] not-disabled:active:opacity-90 ${transition}`;
+const refreshButton = `${ui.secondaryButton} h-8! min-h-8! cursor-pointer rounded-lg! px-3! py-0! text-[13px]! [&_svg]:size-4!`;
+const variableSummary = `flex h-8 max-w-full cursor-pointer list-none items-center gap-2 rounded-lg border px-3 text-[13px] select-none ${colors.border} ${colors.composer} ${colors.hoverSurface} hover:border-[#adb0ba] light:hover:border-[#62646d] night:hover:border-[#a0a9bf] onyx:hover:border-[#a1a1ac] active:translate-y-px motion-reduce:active:translate-y-0 no-motion:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#a4adff] light:focus-visible:outline-[#4752c4] night:focus-visible:outline-[#abb4ff] onyx:focus-visible:outline-[#a9b1ff] ${transition} [&::-webkit-details-marker]:hidden`;
 
 export interface Placed { key: string; panel: Panel; title: string; gridPos: GridPos; values: VariableValues; emptyRepeat: boolean }
 
@@ -95,7 +101,7 @@ export function QueryPanelView({ dashboard, placed, panel, rangeSeconds, refresh
   const hasData = named.some(item => item.points.length > 0);
 
   return <PanelFrame title={placed.title} description={panel.description} queries={queries} error={error} loading={loading}>
-    {placed.emptyRepeat ? <div className="monitor-nodata">No values for ${panel.repeat}</div>
+    {placed.emptyRepeat ? <div className={`grid flex-1 place-items-center overflow-auto p-2 text-center text-[13px] ${colors.muted}`}>No values for ${panel.repeat}</div>
       : !hasData || !range ? <NoData error={results.every(result => result.error) ? error : undefined} />
       : panel.type === 'stat' ? <StatValues series={named} panel={panel} />
       : panel.type === 'table' ? <InstantTable series={named} panel={panel} />
@@ -107,13 +113,18 @@ function VariablePicker({ dashboard, variable, options, selected, onChange }: {
   dashboard: Dashboard; variable: Variable; options: readonly string[] | undefined; selected: readonly string[]; onChange: (values: string[]) => void;
 }) {
   const all = selected.length === 0;
-  return <details className="monitor-variable">
-    <summary><span className="monitor-variable-label">{variable.label}</span><span className="monitor-variable-value">{all ? 'All' : selected.join(' + ')}</span></summary>
-    <fieldset aria-label={`${variable.label} values`}>
-      <label><input type="checkbox" checked={all} onChange={() => onChange([])} />All</label>
-      {options === undefined ? <span className="muted">Loading values…</span>
-        : options.length === 0 ? <span className="muted">No values in {dashboard.title}</span>
-        : options.map(option => <label key={option}><input type="checkbox" checked={selected.includes(option)}
+  const optionLabel = `flex min-h-8 cursor-pointer items-center gap-2 rounded-lg px-2 text-[13px] whitespace-nowrap ${colors.text} ${colors.hoverSurface} ${transition}`;
+  return <details data-monitor-variable className="group static max-w-full">
+    <summary className={variableSummary}>
+      <span className={`font-normal ${colors.muted}`}>{variable.label}</span>
+      <span className={`max-w-[32ch] truncate font-medium ${colors.ink}`}>{all ? 'All' : selected.join(' + ')}</span>
+      <ChevronDownIcon aria-hidden="true" className={`size-4 shrink-0 transition-transform duration-200 motion-reduce:duration-0 no-motion:duration-0 group-open:rotate-180 ${colors.muted}`} />
+    </summary>
+    <fieldset aria-label={`${variable.label} values`} className={`absolute top-[calc(100%+4px)] left-0 z-20 m-0 grid max-h-80 w-56 max-w-full min-w-0 gap-1 overflow-auto rounded-lg border p-2 shadow-[0_12px_32px_rgb(0_0_0/.28)] light:shadow-[0_12px_32px_rgb(15_17_23/.12)] ${colors.border} ${colors.menu}`}>
+      <label className={optionLabel}><input type="checkbox" className="cursor-pointer accent-[#5865f2]" checked={all} onChange={() => onChange([])} />All</label>
+      {options === undefined ? <span className={`px-2 py-1 text-[13px] ${colors.muted}`}>Loading values…</span>
+        : options.length === 0 ? <span className={`px-2 py-1 text-[13px] ${colors.muted}`}>No values in {dashboard.title}</span>
+        : options.map(option => <label key={option} className={optionLabel}><input type="checkbox" className="cursor-pointer accent-[#5865f2]" checked={selected.includes(option)}
             onChange={event => onChange(event.target.checked ? [...selected, option] : selected.filter(value => value !== option))} />{option}</label>)}
     </fieldset>
   </details>;
@@ -151,47 +162,43 @@ export function MonitoringPage({ isMock }: { isMock: boolean }) {
     }, { replace: true });
   }
 
-  return <main className="monitor-page">
-    <header className="monitor-header">
-      <div className="monitor-title">
-        <Link to="/admin" className="monitor-back"><ArrowLeftIcon />Benchmark console</Link>
-        <h1>{dashboard.title}</h1>
-        <p className="muted">Prometheus on Host B, read through this server: the same panels and PromQL as the Grafana dashboard, no Grafana login.</p>
+  const actions = <div className="flex max-w-full flex-wrap items-center gap-x-3 gap-y-2">
+    <label className={toolbarField}>Time range
+      <select className={toolbarSelect} value={from.from} onChange={event => update(next => next.set('from', event.target.value))}>
+        {RANGES.map(range => <option key={range.from} value={range.from}>{range.label}</option>)}
+      </select>
+    </label>
+    <label className={toolbarField}>Auto refresh
+      {live
+        ? <select className={toolbarSelect} value="live" disabled><option value="live">2s (real time)</option></select>
+        : <select className={toolbarSelect} value={refresh.value} onChange={event => update(next => next.set('refresh', event.target.value))}>
+          {REFRESH.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>}
+    </label>
+    <button type="button" className={refreshButton} onClick={() => void queryClient.invalidateQueries({ queryKey: ['monitoring'] })}>
+      <ReloadIcon aria-hidden="true" />Refresh
+    </button>
+  </div>;
+
+  return <AdminLayout title={dashboard.title} synthetic={isMock} actions={actions}>
+    <div className="grid min-w-0 gap-3">
+      {dashboard.variables.length > 0 && <div className="relative flex flex-wrap items-center gap-2">
+        {dashboard.variables.map((variable, index) => <VariablePicker key={variable.name} dashboard={dashboard} variable={variable}
+          options={options[index].data} selected={values[variable.name]}
+          onChange={next => update(search => { search.delete(`var-${variable.name}`); next.forEach(value => search.append(`var-${variable.name}`, value)); })} />)}
+        {labelError != null && <span className={`text-xs ${colors.danger}`} role="alert">Could not load variable values.</span>}
+      </div>}
+      <div className="grid auto-rows-[30px] grid-cols-[repeat(24,minmax(0,1fr))] gap-2 @max-[900px]/admin-body:grid-cols-[minmax(0,1fr)]">
+        {placed.map(item => {
+          // Grafana's grid: 24 columns, 30 px rows, 8 px gutters. Below 900 px content width only the starts are reset, so the row span (height) persists.
+          const style: CSSProperties = { gridColumn: `${item.gridPos.x + 1} / span ${item.gridPos.w}`, gridRow: `${item.gridPos.y + 1} / span ${item.gridPos.h}` };
+          const placement = 'min-h-0 min-w-0 @max-[900px]/admin-body:col-start-1! @max-[900px]/admin-body:col-end-2! @max-[900px]/admin-body:row-start-auto!';
+          if (item.panel.type === 'row') return <h2 key={item.key} className={`${placement} self-end ${adminUi.sectionTitle}`} style={style}>{item.title}</h2>;
+          return <div key={item.key} className={placement} style={style}>
+            <QueryPanelView dashboard={dashboard} placed={item} panel={item.panel} rangeSeconds={from.seconds} refreshMs={refreshMs} live={live} />
+          </div>;
+        })}
       </div>
-      <div className="monitor-controls">
-        <label className="field">Time range
-          <select value={from.from} onChange={event => update(next => next.set('from', event.target.value))}>
-            {RANGES.map(range => <option key={range.from} value={range.from}>{range.label}</option>)}
-          </select>
-        </label>
-        <label className="field">Auto refresh
-          {live
-            ? <select value="live" disabled title="Real time polls every 2 s"><option value="live">2s (real time)</option></select>
-            : <select value={refresh.value} onChange={event => update(next => next.set('refresh', event.target.value))}>
-              {REFRESH.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>}
-        </label>
-        <button type="button" className="button secondary compact" onClick={() => void queryClient.invalidateQueries({ queryKey: ['monitoring'] })}>
-          <ReloadIcon />Refresh
-        </button>
-        <Link to="/demo" className="button compact"><PlayIcon />Live load test</Link>
-      </div>
-    </header>
-    {isMock && <p className="monitor-banner" role="note"><strong>SYNTHETIC — not benchmark evidence.</strong> Mock mode serves generated series; no Prometheus is read.</p>}
-    {dashboard.variables.length > 0 && <div className="monitor-variables">
-      {dashboard.variables.map((variable, index) => <VariablePicker key={variable.name} dashboard={dashboard} variable={variable}
-        options={options[index].data} selected={values[variable.name]}
-        onChange={next => update(search => { search.delete(`var-${variable.name}`); next.forEach(value => search.append(`var-${variable.name}`, value)); })} />)}
-      {labelError != null && <span className="monitor-variable-error" role="alert">Could not load variable values.</span>}
-    </div>}
-    <div className="monitor-grid">
-      {placed.map(item => {
-        const style = { '--x': item.gridPos.x + 1, '--y': item.gridPos.y + 1, '--w': item.gridPos.w, '--h': item.gridPos.h } as CSSProperties;
-        if (item.panel.type === 'row') return <h2 key={item.key} className="monitor-row" style={style}>{item.title}</h2>;
-        return <div key={item.key} className="monitor-panel" style={style}>
-          <QueryPanelView dashboard={dashboard} placed={item} panel={item.panel} rangeSeconds={from.seconds} refreshMs={refreshMs} live={live} />
-        </div>;
-      })}
     </div>
-  </main>;
+  </AdminLayout>;
 }

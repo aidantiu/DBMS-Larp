@@ -1,11 +1,12 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
-import { ArrowLeftIcon, DownloadIcon, PlayIcon, StopIcon } from '@radix-ui/react-icons';
+import { ChevronDownIcon, DownloadIcon, OpenInNewWindowIcon, PlayIcon, StopIcon } from '@radix-ui/react-icons';
 import { ApiError, errorMessage } from '../../lib/http';
 import type { RunEvent, RunRecord } from '../../lib/models';
 import { parseDurationMs } from '../../lib/validation';
-import { grafanaUrl } from '../admin/AdminPanel';
+import { grafanaUrl } from '../../lib/grafana';
+import { colors, mono, transition, ui } from '../../lib/styles';
+import { AdminLayout, adminUi } from '../admin/AdminLayout';
 import { activeRunIdFromBody, formatErrorRate, formatP95, formatRps } from '../admin/runs';
 import { dashboardByUid, type QueryPanel } from '../monitoring/dashboards';
 import { formatUnit } from '../monitoring/format';
@@ -14,24 +15,43 @@ import { queryTarget } from '../monitoring/api';
 import { cancelDemoRun, getDemoConfig, getDemoRun, getDemoSwitch, startDemoRun, streamDemoRun } from './api';
 import { DEMO_PRESETS, GATE, HOST_A_SPEC, warmUpRequest, type DemoMode, type SwitchState } from './presets';
 import { currentRung, readRung, rungWindows, type RungReading } from './rungs';
-import '../monitoring/monitoring.css';
-import './demo.css';
 
-const RANGE_SECONDS = 900; // now-15m, as #58 asks
+const RANGE_SECONDS = 900;
 const STEP_SECONDS = 5;
 const REFRESH_MS = 5000;
 const STORAGE_KEY = 'dbms-demo-run';
-const PANEL_HEIGHT = 270; // px; room for a three-series legend
-// Grafana's dashboard panels (uid dbms-host-a) shown on the left, in reading order.
+// Grafana's dashboard panels (uid dbms-host-a), in PR71's reading order.
 const GRAFANA_PANELS = [3, 5, 4, 14, 22];
 
+const button = 'h-9! min-h-9! [&_svg]:size-4! not-disabled:active:translate-y-px motion-reduce:active:translate-y-0 no-motion:active:translate-y-0';
+const link = `inline-flex items-center gap-2 rounded-lg text-xs leading-4 no-underline hover:underline active:opacity-80 [&_svg]:size-4 [&_svg]:shrink-0 ${colors.accentText} ${transition}`;
+const alert = `m-0 max-w-[75ch] rounded-lg p-3 text-sm leading-5 [overflow-wrap:anywhere] ${colors.dangerSoft} ${colors.danger}`;
+const noticeStyle = `m-0 max-w-[75ch] rounded-lg p-3 text-sm leading-5 ${colors.composer} ${colors.text}`;
+const contextToggle = `flex w-fit cursor-pointer list-none items-center gap-2 rounded-lg p-2 text-xs leading-4 hover:underline active:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current [&::-webkit-details-marker]:hidden [&_svg]:size-4 [&_svg]:shrink-0 ${colors.muted} ${colors.hoverSurface} ${transition}`;
+const factsStyle = `m-0 flex min-w-0 flex-wrap gap-x-6 gap-y-2 [&>div]:grid [&>div]:min-w-0 [&>div]:gap-1 [&_dt]:text-xs [&_dt]:leading-4 [&_dd]:m-0 [&_dd]:text-[15px] [&_dd]:leading-5 [&_dd]:font-semibold [&_dd]:tabular-nums [&_dd]:[overflow-wrap:anywhere] ${colors.ink}`;
+const factLabel = colors.muted;
+const pane = 'grid min-w-0 content-start gap-2';
+const paneHead = 'flex min-w-0 flex-wrap items-center justify-between gap-3';
+const panelBox = 'h-[270px] min-w-0';
+const rawQuery = `m-0 min-w-0 overflow-auto rounded-lg border p-2 text-xs leading-5 whitespace-pre-wrap [overflow-wrap:anywhere] ${mono} ${colors.composer} ${colors.border} ${colors.ink}`;
+
 interface Observed { id: string; own: boolean }
+
+const SWITCH_POLL_MS = 1000;
+const switchActive = (state: SwitchState | undefined) => state?.phase === 'restoring' || state?.phase === 'warming' || state?.phase === 'starting';
+
+function switchText(state: SwitchState): string {
+  const preset = state.mode ? DEMO_PRESETS[state.mode] : null;
+  if (state.phase === 'restoring') return `Restoring snapshot ${state.snapshot} on Host A (Postgres and the API restart)…`;
+  if (state.phase === 'warming') return `Warming up ${preset ? warmUpRequest(preset).rate_ladder[0] : '?'} RPS for 30 s (discarded)…`;
+  return 'Starting the ladder…';
+}
 
 function storedRun(): Observed | null {
   try {
     const value: unknown = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null');
     if (value && typeof value === 'object' && 'id' in value && typeof value.id === 'string' && 'own' in value && typeof value.own === 'boolean') return { id: value.id, own: value.own };
-  } catch { /* ignore a damaged entry */ }
+  } catch { /* Ignore an unavailable store or a damaged entry. */ }
   return null;
 }
 
@@ -43,18 +63,6 @@ function useNow(active: boolean): number {
     return () => clearInterval(timer);
   }, [active]);
   return active ? now : Date.now() / 1000;
-}
-
-const seconds = (iso: string | null | undefined) => iso ? Date.parse(iso) / 1000 : null;
-
-const SWITCH_POLL_MS = 1000;
-const switchActive = (state: SwitchState | undefined) => state?.phase === 'restoring' || state?.phase === 'warming' || state?.phase === 'starting';
-
-function switchText(state: SwitchState): string {
-  const preset = state.mode ? DEMO_PRESETS[state.mode] : null;
-  if (state.phase === 'restoring') return `Restoring snapshot ${state.snapshot} on Host A (Postgres and the API restart)…`;
-  if (state.phase === 'warming') return `Warming up ${preset ? warmUpRequest(preset).rate_ladder[0] : '?'} RPS for 30 s (discarded)…`;
-  return 'Starting the ladder…';
 }
 
 function clock(total: number): string {
@@ -92,14 +100,35 @@ function summaryFacts(summary: unknown): { label: string; value: string }[] {
   return facts;
 }
 
+function statusColor(status: RunRecord['status'] | undefined): string {
+  if (status === 'passed') return colors.success;
+  if (status === 'failed' || status === 'error') return colors.danger;
+  if (status === 'cancelled') return colors.warning;
+  return colors.ink;
+}
+
+const VERDICT_LABELS = { waiting: 'Waiting', measuring: 'Measuring', pass: 'PASS', fail: 'FAIL', 'no-data': 'No data', stopped: 'Stopped', 'not-run': 'Not run' } as const;
+const VERDICT_TONES: Record<RungReading['verdict'], string> = {
+  waiting: colors.muted,
+  measuring: `${colors.warningSoft} ${colors.warning}`,
+  pass: `${colors.successSoft} ${colors.success}`,
+  fail: `${colors.dangerSoft} ${colors.danger}`,
+  'no-data': `${colors.warningSoft} ${colors.warning}`,
+  stopped: `${colors.warningSoft} ${colors.warning}`,
+  'not-run': colors.muted,
+};
+
 function RungStrip({ readings, current }: { readings: readonly RungReading[]; current: number | null }) {
-  return <ol className="demo-rungs" aria-label="Ladder rungs">
-    {readings.map(reading => <li key={reading.index} className="demo-rung" data-verdict={reading.verdict} aria-current={reading.index === current ? 'step' : undefined}>
-      <span className="demo-rung-target">{reading.target.toLocaleString('en-US')} RPS</span>
-      <span className="demo-rung-badge">{{ waiting: 'Waiting', measuring: 'Measuring', pass: 'PASS', fail: 'FAIL', 'no-data': 'No data', stopped: 'Stopped', 'not-run': 'Not run' }[reading.verdict]}</span>
-      <span className="demo-rung-values">
-        {reading.rps === null ? '—' : formatUnit(reading.rps, 'reqps')} · p95 {reading.p95Seconds === null ? '—' : formatUnit(reading.p95Seconds, 's')}
-        {reading.errorRate !== null && ` · ${(reading.errorRate * 100).toFixed(2)}% err`}
+  return <ol className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2 p-0" aria-label="Ladder rungs">
+    {readings.map(reading => <li key={reading.index}
+      className={`grid content-start gap-1 rounded-lg p-3 ${reading.index === current ? colors.selected : colors.composer}`}
+      data-verdict={reading.verdict} aria-current={reading.index === current ? 'step' : undefined}>
+      <span className={`text-sm leading-5 font-semibold tabular-nums ${colors.ink}`}>{reading.target.toLocaleString('en-US')} RPS</span>
+      <span className={`justify-self-start ${adminUi.tag} ${VERDICT_TONES[reading.verdict]}`}>{VERDICT_LABELS[reading.verdict]}</span>
+      <span className={`flex flex-wrap gap-x-3 gap-y-1 text-xs leading-4 tabular-nums ${colors.text}`}>
+        <span>{reading.rps === null ? '-' : formatUnit(reading.rps, 'reqps')}</span>
+        <span>p95 {reading.p95Seconds === null ? '-' : formatUnit(reading.p95Seconds, 's')}</span>
+        {reading.errorRate !== null && <span>{(reading.errorRate * 100).toFixed(2)}% err</span>}
       </span>
     </li>)}
   </ol>;
@@ -134,6 +163,7 @@ export function DemoPage({ isMock }: { isMock: boolean }) {
   const [actionError, setActionError] = useState<unknown>(null);
   const [sample, setSample] = useState<RunEvent | null>(null);
   const [streamError, setStreamError] = useState<unknown>(null);
+  const actionPending = useRef(false);
 
   const config = useQuery({ queryKey: ['demo', 'config'], queryFn: ({ signal }) => getDemoConfig(signal), retry: false });
   const record = useQuery({
@@ -154,26 +184,8 @@ export function DemoPage({ isMock }: { isMock: boolean }) {
   const switchState = hostSwitch.data;
   const run = record.data;
   const running = run?.status === 'running';
+  const readingRun = observed !== null && record.isPending;
   const now = useNow(running || switching);
-
-  // Follow a switch this page started, or one already under way when the page (re)loaded.
-  useEffect(() => {
-    if (!switchState) return;
-    if (switchActive(switchState)) { setSwitching(true); return; }
-    if (!switching) return;
-    setSwitching(false);
-    if (switchState.phase === 'started' && switchState.run_id) {
-      queryClient.removeQueries({ queryKey: ['demo', 'run', switchState.run_id] });
-      setObserved({ id: switchState.run_id, own: true });
-    } else if (switchState.phase === 'failed') {
-      setActionError(new Error(switchState.error ?? 'The Host A switch failed.'));
-    }
-  }, [switchState, switching, queryClient]);
-
-  useEffect(() => {
-    if (observed) sessionStorage.setItem(STORAGE_KEY, JSON.stringify(observed));
-    else sessionStorage.removeItem(STORAGE_KEY);
-  }, [observed]);
 
   // One stream per running run; closing the page closes it, not the run.
   useEffect(() => {
@@ -186,8 +198,8 @@ export function DemoPage({ isMock }: { isMock: boolean }) {
     return () => controller.abort();
   }, [observed, running, queryClient]);
 
-  const startedAt = seconds(run?.started_at);
-  const finishedAt = seconds(run?.finished_at);
+  const startedAt = run?.started_at ? Date.parse(run.started_at) / 1000 : null;
+  const finishedAt = run?.finished_at ? Date.parse(run.finished_at) / 1000 : null;
   const holdSeconds = run ? (parseDurationMs(run.request.duration) ?? 0) / 1000 : 0;
   const windows = startedAt !== null ? rungWindows(startedAt, run!.request.rate_ladder, holdSeconds) : [];
   const verdictEnd = finishedAt ?? now;
@@ -209,37 +221,64 @@ export function DemoPage({ isMock }: { isMock: boolean }) {
   const rung = running ? currentRung(windows, now) : null;
   const gateRung = readings.find(reading => reading.target === GATE.rps);
 
+  function observe(next: Observed, nextNotice: string | null = null) {
+    // A restarted runner can reuse an ID; neither its record nor its old verdicts may survive.
+    queryClient.removeQueries({ queryKey: ['demo', 'run', next.id] });
+    queryClient.removeQueries({ queryKey: ['demo', 'verdicts', next.id] });
+    // Persist before rendering, including when the start response arrives after navigating away.
+    try {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      nextNotice = `${nextNotice ? `${nextNotice} ` : ''}This tab cannot save run recovery. Keep the run ID before leaving.`;
+    }
+    setNotice(nextNotice);
+    setObserved(next);
+  }
+
+  // Follow a switch this page started, or one already under way when the page (re)loaded.
+  useEffect(() => {
+    if (!switchState) return;
+    if (switchActive(switchState)) { setSwitching(true); return; }
+    if (!switching) return;
+    setSwitching(false);
+    if (switchState.phase === 'started' && switchState.run_id) observe({ id: switchState.run_id, own: true });
+    else if (switchState.phase === 'failed') setActionError(new Error(switchState.error ?? 'The Host A switch failed.'));
+    // observe only touches the query cache, storage and state setters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [switchState, switching]);
+
   async function start() {
+    if (actionPending.current || running || readingRun || switching || config.data?.runner_configured !== true) return;
+    actionPending.current = true;
     setStarting(true);
     setActionError(null);
     setNotice(null);
     setSample(null);
+    setStreamError(null);
     try {
       const started = await startDemoRun(mode);
       if ('phase' in started) {
         queryClient.setQueryData(['demo', 'switch'], started);
         setSwitching(true);
-        return;
+      } else {
+        observe({ id: started.id, own: true });
       }
-      // A restarted runner forgets old IDs; never show a cached record or error for a new run.
-      queryClient.removeQueries({ queryKey: ['demo', 'run', started.id] });
-      setObserved({ id: started.id, own: true });
     } catch (error) {
       const active = error instanceof ApiError && error.status === 409 ? activeRunIdFromBody(error.body) : null;
       if (active) {
-        queryClient.removeQueries({ queryKey: ['demo', 'run', active] });
-        setObserved({ id: active, own: false });
-        setNotice('Another run is already active on the runner (for example the overnight ablation). This page shows it but will not stop it.');
+        observe({ id: active, own: false }, 'Another run is active. This page observes it but cannot stop it.');
       } else {
         setActionError(error);
       }
     } finally {
+      actionPending.current = false;
       setStarting(false);
     }
   }
 
   async function stop() {
-    if (!observed) return;
+    if (!observed?.own || !running || actionPending.current) return;
+    actionPending.current = true;
     setStopping(true);
     setActionError(null);
     try {
@@ -248,112 +287,126 @@ export function DemoPage({ isMock }: { isMock: boolean }) {
     } catch (error) {
       setActionError(error);
     } finally {
+      actionPending.current = false;
       setStopping(false);
     }
   }
 
   const configured = config.data?.runner_configured === true;
-  const busy = starting || running || switching;
+  const busy = starting || running || readingRun || switching;
   const grafana = dashboardByUid('dbms-host-a')!;
   const demo = dashboardByUid('dbms-demo')!;
   const grafanaLink = startedAt !== null ? grafanaRangeLink(startedAt - 60, running ? null : (finishedAt ?? null)) : grafanaRangeLink(now - RANGE_SECONDS, null);
   const facts = summaryFacts(run?.summary);
 
-  return <main className="monitor-page demo-page">
-    <header className="monitor-header">
-      <div className="monitor-title">
-        <Link to="/admin/metrics" className="monitor-back"><ArrowLeftIcon />Monitoring dashboards</Link>
-        <h1>Live load test</h1>
-        <p className="muted">k6 on this laptop sends traffic straight to Host A ({HOST_A_SPEC}). This page only starts and watches the run; it is never in the measured path.</p>
-      </div>
-      <div className="demo-controls">
-        <fieldset className="demo-modes" disabled={busy}>
-          <legend>Database</legend>
-          {(['1', '2'] as const).map(value => <label key={value}>
-            <input type="radio" name="demo-mode" value={value} checked={mode === value} onChange={() => setMode(value)} />
-            <span><b>{DEMO_PRESETS[value].label}</b><small>{DEMO_PRESETS[value].request.rate_ladder.join(', ')} RPS · {DEMO_PRESETS[value].request.duration} per rung</small></span>
-          </label>)}
-        </fieldset>
-        <div className="demo-buttons">
-          <button type="button" className="button" disabled={!configured || busy} onClick={() => void start()}><PlayIcon />{switching ? 'Switching…' : starting ? 'Starting…' : 'Start load test'}</button>
-          {running && observed?.own && <button type="button" className="button danger" disabled={stopping} onClick={() => void stop()}><StopIcon />{stopping ? 'Stopping…' : 'Stop'}</button>}
-        </div>
-      </div>
-    </header>
-
-    {isMock && <p className="monitor-banner" role="note"><strong>SYNTHETIC — not benchmark evidence.</strong> Mock mode runs a compressed fake ladder and generated series; no k6, runner or Prometheus is involved.</p>}
-    {dbSwitch
-      ? <p className="muted demo-caveat">Each start first restores Host A to the matching database: Before uses snapshot <code>{DEMO_PRESETS['1'].snapshot}</code> (A0, bloated), After uses <code>{DEMO_PRESETS['2'].snapshot}</code> (A11). Then a 30 s warm-up runs and is discarded, and the ladder starts.</p>
-      : <p className="muted demo-caveat">The Host A switch is off (DEMO_DB_SWITCH=off): the mode sets the X-DB-Mode header only, and whatever schema state Host A holds is what gets measured.</p>}
-    {switching && switchState && switchActive(switchState) && <div className="demo-notice" role="status">
-      <b>{switchText(switchState)}</b> {switchState.since && clock(now - seconds(switchState.since)!)}
-      {switchState.phase === 'restoring' && switchState.detail && <div><code>{switchState.detail}</code></div>}
-    </div>}
-    {config.error != null && <p className="demo-alert" role="alert">{errorMessage(config.error)}</p>}
-    {config.data && !configured && <p className="demo-alert" role="alert">Load-test control is not configured. Set K6_RUNNER_HMAC_KEY (and RUNNER_URL if the runner is not on localhost:7070) in loadtest/.env or web/.env.local, then restart the dev server.</p>}
-    {actionError != null && <p className="demo-alert" role="alert">{errorMessage(actionError)}</p>}
-    {notice && <p className="demo-notice" role="status">{notice}</p>}
-
-    {observed && <section className="demo-run" aria-label="Run facts">
-      <dl className="demo-facts">
-        <div><dt>Run</dt><dd><code>{observed.id}</code></dd></div>
-        <div><dt>Status</dt><dd data-status={run?.status}>{record.error ? errorMessage(record.error) : run?.status ?? 'Loading…'}</dd></div>
-        {run && <>
-          <div><dt>Preset</dt><dd>{run.request.preset} · {run.request.mode_or_step}</dd></div>
-          <div><dt>Ladder</dt><dd>{run.request.rate_ladder.join(', ')} RPS × {run.request.duration}</dd></div>
-          <div><dt>Rung</dt><dd>{rung !== null ? `${rung + 1}/${windows.length} · ${windows[rung].target} RPS` : running ? 'Starting' : '—'}</dd></div>
-          <div><dt>Elapsed</dt><dd>{startedAt !== null ? clock((finishedAt ?? now) - startedAt) : '—'}</dd></div>
-        </>}
-        <div><dt>k6 RPS</dt><dd>{sample ? formatRps(sample) : '—'}</dd></div>
-        <div><dt>k6 p95 (client)</dt><dd>{sample ? formatP95(sample) : '—'}</dd></div>
-        <div><dt>k6 errors</dt><dd>{sample ? formatErrorRate(sample) : '—'}</dd></div>
-      </dl>
-      {streamError != null && <p className="demo-alert" role="alert">Metric stream interrupted: {errorMessage(streamError)}</p>}
-      {readings.length > 0 && <RungStrip readings={readings} current={rung} />}
-      {gateRung && (gateRung.verdict === 'measuring' || gateRung.verdict === 'pass' || gateRung.verdict === 'fail' || gateRung.verdict === 'no-data') && <p className="demo-gate" data-verdict={gateRung.verdict}>
-        ADR-0030 gate (server p95 &lt; 200 ms at 1,000 RPS, errors &lt; 1%; p99 &lt; 400 ms in the gate report): <b>{{ measuring: 'measuring', pass: 'PASS', fail: 'FAIL', 'no-data': 'NO DATA' }[gateRung.verdict]}</b>
-      </p>}
-      {verdictSeries.error != null && <p className="muted">Rung verdicts need Prometheus: {errorMessage(verdictSeries.error)}</p>}
-      {run && run.status !== 'running' && <div className="demo-after">
-        <h2>Evidence</h2>
-        {facts.length > 0 && <dl className="demo-facts">{facts.map(fact => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>}
-        <ul>
-          <li>Runner record: <code>results/{run.request.mode_or_step}/{run.id}.json</code>{run.status === 'cancelled' && ' (cancelled: not valid evidence)'}</li>
-          {verdictSeries.data && <li><button type="button" className="button secondary compact" onClick={() => downloadSnapshot(run, verdictSeries.data.start, verdictSeries.data.end, { rps: verdictSeries.data.rps, p95: verdictSeries.data.p95, errors: verdictSeries.data.errors })}>
-            <DownloadIcon />Prometheus snapshot (JSON)</button></li>}
-          {grafanaLink && <li><a href={grafanaLink} target="_blank" rel="noopener noreferrer">This run in Grafana ↗</a></li>}
-        </ul>
-        <p className="muted">Live verdicts are a reading for the room. The gate evidence is the stored run from <code>loadtest/run-step.sh</code> (#24).</p>
-      </div>}
-    </section>}
-
-    <div className="demo-panes">
-      <section aria-label="Grafana dashboard panels">
-        <header className="demo-pane-head">
-          <h2>Grafana · {grafana.title}</h2>
-          {grafanaLink && <a href={grafanaLink} target="_blank" rel="noopener noreferrer">Open in Grafana ↗</a>}
-        </header>
-        <p className="muted demo-pane-note">The dashboard's own panels and PromQL (1 m windows). Grafana refuses to be framed, so they are drawn here from the same Prometheus.</p>
-        {GRAFANA_PANELS.map(id => {
-          const panel = grafana.panels.find(item => item.id === id) as QueryPanel;
-          return <div key={id} className="demo-panel" style={{ '--h': PANEL_HEIGHT } as CSSProperties}>
-            <QueryPanelView dashboard={grafana} placed={placePanel(panel)} panel={panel} rangeSeconds={RANGE_SECONDS} refreshMs={REFRESH_MS} live={false} stepSeconds={STEP_SECONDS} />
-          </div>;
-        })}
-      </section>
-      <section aria-label="Raw Prometheus queries">
-        <header className="demo-pane-head"><h2>Prometheus · raw queries</h2></header>
-        <p className="muted demo-pane-note">Exactly what is measured: the API's <code>http_request_duration_seconds</code>, 10 s windows (scraped every 2 s); cAdvisor and postgres_exporter, 30 s windows.</p>
-        {demo.panels.map(item => {
-          const panel = item as QueryPanel;
-          return <div key={panel.id} className="demo-raw">
-            <div className="demo-panel" style={{ '--h': PANEL_HEIGHT } as CSSProperties}>
-              <QueryPanelView dashboard={demo} placed={placePanel(panel)} panel={panel} rangeSeconds={RANGE_SECONDS} refreshMs={REFRESH_MS} live={false} stepSeconds={STEP_SECONDS} />
-            </div>
-            {panel.targets.filter(target => !/^[\d.]+$/.test(target.expr)).map(target => <pre key={target.refId} className="demo-promql">{target.expr}</pre>)}
-          </div>;
-        })}
-      </section>
+  const controls = <div className="flex min-w-0 max-w-full flex-wrap items-end gap-4">
+    <fieldset className="group m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0 disabled:opacity-45" disabled={busy}>
+      <legend className={`mb-1 text-xs leading-4 font-medium ${colors.muted}`}>Database</legend>
+      {(['1', '2'] as const).map(value => <label key={value}
+        className={`flex min-w-0 flex-1 basis-[220px] cursor-pointer items-start gap-2 rounded-lg border p-2 group-disabled:cursor-not-allowed ${colors.border} ${mode === value ? colors.selected : colors.canvas} ${colors.hoverSurface} ${transition}`}>
+        <input type="radio" name="demo-mode" value={value} checked={mode === value} onChange={() => setMode(value)} className={`mt-1 size-4 shrink-0 cursor-pointer accent-current disabled:cursor-not-allowed ${colors.accentText}`} />
+        <span className="grid min-w-0 gap-1">
+          <b className={`text-[13px] leading-4 font-semibold ${colors.ink}`}>{DEMO_PRESETS[value].label}</b>
+          <small className={`flex flex-wrap gap-x-3 gap-y-1 text-xs leading-4 tabular-nums ${colors.muted}`}>
+            <span>{DEMO_PRESETS[value].request.rate_ladder.join(', ')} RPS</span>
+            <span>{DEMO_PRESETS[value].request.duration} per rung</span>
+          </small>
+        </span>
+      </label>)}
+    </fieldset>
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className={`${ui.button} ${button}`} disabled={!configured || busy} onClick={() => void start()}>
+        <PlayIcon aria-hidden="true" />{switching ? 'Switching…' : starting ? 'Starting…' : 'Start load test'}
+      </button>
+      {running && observed?.own && <button type="button" className={`${ui.dangerButton} ${colors.hover} ${button}`} disabled={stopping} onClick={() => void stop()}>
+        <StopIcon aria-hidden="true" />{stopping ? 'Stopping…' : 'Stop'}
+      </button>}
     </div>
-  </main>;
+  </div>;
+
+  return <AdminLayout title="Live load test" synthetic={isMock} actions={controls}>
+    <div className="grid min-w-0 gap-4">
+      <details>
+        <summary className={contextToggle}><ChevronDownIcon aria-hidden="true" />Run context</summary>
+        <div className={`grid max-w-[75ch] gap-2 px-2 pt-2 text-xs leading-5 ${colors.muted}`}>
+          {dbSwitch
+            ? <p className="m-0">Each start first restores Host A to the matching database: Before uses snapshot <code>{DEMO_PRESETS['1'].snapshot}</code> (A0, bloated), After uses <code>{DEMO_PRESETS['2'].snapshot}</code> (A11). A 30 s warm-up runs and is discarded, then the ladder starts.</p>
+            : <p className="m-0">The Host A switch is off (<code>DEMO_DB_SWITCH=off</code>): mode sets <code>X-DB-Mode</code> only and does not change Host A's schema.</p>}
+          <p className="m-0">k6 sends traffic from this laptop to Host A. The UI is outside the measured path.</p>
+          <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">{HOST_A_SPEC.split(' · ').map(part => <li key={part}>{part}</li>)}</ul>
+        </div>
+      </details>
+      {switching && switchState && switchActive(switchState) && <div className={noticeStyle} role="status">
+        <b>{switchText(switchState)}</b> <span className="tabular-nums">{switchState.since && clock(now - Date.parse(switchState.since) / 1000)}</span>
+        {switchState.phase === 'restoring' && switchState.detail && <div className="mt-1"><code className={mono}>{switchState.detail}</code></div>}
+      </div>}
+      {config.error != null && <p className={alert} role="alert">{errorMessage(config.error)}</p>}
+      {config.data && !configured && <p className={alert} role="alert">Load-test control is not configured. Set K6_RUNNER_HMAC_KEY (and RUNNER_URL if the runner is not on localhost:7070) in loadtest/.env or web/.env.local, then restart the dev server.</p>}
+      {actionError != null && <p className={alert} role="alert">{errorMessage(actionError)}</p>}
+      {notice && <p className={noticeStyle} role="status">{notice}</p>}
+
+      {observed && <section className={`grid gap-3 ${adminUi.well} ${adminUi.wellPad}`} aria-label="Run facts">
+        <dl className={factsStyle}>
+          <div><dt className={factLabel}>Run</dt><dd><code className="text-xs">{observed.id}</code></dd></div>
+          <div><dt className={factLabel}>Status</dt><dd data-status={run?.status} className={record.error ? colors.danger : statusColor(run?.status)}>
+            {record.error ? <span role="alert">{errorMessage(record.error)}</span> : run?.status ?? 'Loading…'}
+          </dd></div>
+          {run && <>
+            <div><dt className={factLabel}>Preset</dt><dd className="flex flex-wrap gap-x-3"><span>{run.request.preset}</span><span>{run.request.mode_or_step}</span></dd></div>
+            <div><dt className={factLabel}>Ladder</dt><dd>{run.request.rate_ladder.join(', ')} RPS × {run.request.duration}</dd></div>
+            <div><dt className={factLabel}>Rung</dt><dd>{rung !== null ? `${rung + 1}/${windows.length} (${windows[rung].target} RPS)` : running ? 'Starting' : '-'}</dd></div>
+            <div><dt className={factLabel}>Elapsed</dt><dd>{startedAt !== null ? clock((finishedAt ?? now) - startedAt) : '-'}</dd></div>
+          </>}
+          <div><dt className={factLabel}>k6 RPS</dt><dd>{sample ? formatRps(sample) : '-'}</dd></div>
+          <div><dt className={factLabel}>k6 p95 (client)</dt><dd>{sample ? formatP95(sample) : '-'}</dd></div>
+          <div><dt className={factLabel}>k6 errors</dt><dd>{sample ? formatErrorRate(sample) : '-'}</dd></div>
+        </dl>
+        {streamError != null && <p className={alert} role="alert">Metric stream interrupted: {errorMessage(streamError)}</p>}
+        {readings.length > 0 && <RungStrip readings={readings} current={rung} />}
+        {gateRung && (gateRung.verdict === 'measuring' || gateRung.verdict === 'pass' || gateRung.verdict === 'fail' || gateRung.verdict === 'no-data') && <p className={`m-0 text-sm leading-5 ${colors.text}`} data-verdict={gateRung.verdict}>
+          ADR-0030 gate (server p95 &lt; 200 ms at 1,000 RPS, errors &lt; 1%; p99 &lt; 400 ms in the gate report): <b className={gateRung.verdict === 'pass' ? colors.success : gateRung.verdict === 'measuring' ? colors.text : colors.danger}>{{ measuring: 'measuring', pass: 'PASS', fail: 'FAIL', 'no-data': 'NO DATA' }[gateRung.verdict]}</b>
+        </p>}
+        {verdictSeries.error != null && <p className={alert} role="alert">Rung verdicts need Prometheus: {errorMessage(verdictSeries.error)}</p>}
+        {run && run.status !== 'running' && <div className={`grid gap-2 border-t pt-3 ${colors.border}`}>
+          <h2 className={adminUi.sectionTitle}>Evidence</h2>
+          {facts.length > 0 && <dl className={factsStyle}>{facts.map(fact => <div key={fact.label}><dt className={factLabel}>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>}
+          <ul className={`m-0 grid list-none justify-items-start gap-2 p-0 text-sm leading-5 ${colors.text}`}>
+            <li className="min-w-0 max-w-full [overflow-wrap:anywhere]">Runner record: <code className="text-xs">results/{run.request.mode_or_step}/{run.id}.json</code>{run.status === 'cancelled' && <span className={colors.warning}> (cancelled: not valid evidence)</span>}</li>
+            {verdictSeries.data && <li><button type="button" className={`${ui.secondaryButton} ${button}`} onClick={() => downloadSnapshot(run, verdictSeries.data.start, verdictSeries.data.end, { rps: verdictSeries.data.rps, p95: verdictSeries.data.p95, errors: verdictSeries.data.errors })}>
+              <DownloadIcon aria-hidden="true" />Prometheus snapshot (JSON)
+            </button></li>}
+            {grafanaLink && <li><a href={grafanaLink} target="_blank" rel="noopener noreferrer" className={link}>This run in Grafana<OpenInNewWindowIcon aria-hidden="true" /></a></li>}
+          </ul>
+          <p className={`m-0 max-w-[75ch] text-xs leading-5 ${colors.muted}`}>Live verdicts are not gate evidence. Use the stored run from <code>loadtest/run-step.sh</code> (#24).</p>
+        </div>}
+      </section>}
+
+      <div className="grid min-w-0 grid-cols-2 items-start gap-4 @max-[900px]/admin-body:grid-cols-[minmax(0,1fr)]">
+        <section className={pane} aria-label="Grafana dashboard panels">
+          <header className={paneHead}>
+            <h2 className={adminUi.sectionTitle}>Grafana · {grafana.title}</h2>
+            {grafanaLink && <a href={grafanaLink} target="_blank" rel="noopener noreferrer" className={link}>Open in Grafana<OpenInNewWindowIcon aria-hidden="true" /></a>}
+          </header>
+          {GRAFANA_PANELS.map(id => {
+            const panel = grafana.panels.find(item => item.id === id) as QueryPanel;
+            return <div key={id} className={panelBox}>
+              <QueryPanelView dashboard={grafana} placed={placePanel(panel)} panel={panel} rangeSeconds={RANGE_SECONDS} refreshMs={REFRESH_MS} live={false} stepSeconds={STEP_SECONDS} />
+            </div>;
+          })}
+        </section>
+        <section className={pane} aria-label="Raw Prometheus queries">
+          <header className={paneHead}><h2 className={adminUi.sectionTitle}>Prometheus · raw queries</h2></header>
+          {demo.panels.map(item => {
+            const panel = item as QueryPanel;
+            return <div key={panel.id} className="grid min-w-0 gap-1">
+              <div className={panelBox}>
+                <QueryPanelView dashboard={demo} placed={placePanel(panel)} panel={panel} rangeSeconds={RANGE_SECONDS} refreshMs={REFRESH_MS} live={false} stepSeconds={STEP_SECONDS} />
+              </div>
+              {panel.targets.filter(target => !/^[\d.]+$/.test(target.expr)).map(target => <pre key={target.refId} className={rawQuery} tabIndex={0}>{target.expr}</pre>)}
+            </div>;
+          })}
+        </section>
+      </div>
+    </div>
+  </AdminLayout>;
 }

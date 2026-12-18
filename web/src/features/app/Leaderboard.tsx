@@ -5,10 +5,23 @@ import { scopeKey } from '../../lib/http';
 import type { Server } from '../../lib/models';
 import { Avatar } from '../../components/Avatar';
 import { ErrorState, LoadingRows } from '../../components/ui';
+import { colors, ui } from '../../lib/styles';
 import { useWorkspace } from '../../lib/workspace';
 import { fetchLeaderboard } from './api';
 import { MatchSimulator } from './MatchSimulator';
-import './match.css';
+
+/**
+ * A members list docked at 240px on wide screens; below 1180px it floats over the chat, under the desktop title bar.
+ * Enters with a 200ms fade-slide.
+ */
+const drawer = `flex min-h-0 w-60 flex-col border-l min-[821px]:border-t ${colors.surface} ${colors.border} transition-[opacity,translate] duration-200 ease-out starting:translate-x-4 starting:opacity-0 motion-reduce:duration-0 no-motion:duration-0 [&[hidden]]:hidden max-[1179px]:fixed max-[821px]:top-0 min-[821px]:max-[1179px]:top-[30px] max-[1179px]:bottom-0 max-[1179px]:right-0 max-[1179px]:z-30 max-[1179px]:w-[min(320px,88vw)] max-[1179px]:shadow-[-8px_0_24px_rgba(0,0,0,0.64)] light:max-[1179px]:shadow-[-8px_0_24px_rgba(0,0,0,0.44)]`;
+const head = `flex h-12 flex-none items-center justify-between gap-2 border-b pr-2 pl-4 ${colors.border}`;
+const title = `m-0 truncate text-[13px] leading-5 font-medium ${colors.muted}`;
+/** The document-level button radius outranks a plain utility, so the 8px scale needs the important flag. */
+const iconButton = `${ui.iconButton} rounded-lg!`;
+const row = `m-0 grid min-h-[42px] grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-[3px] ${colors.text}`;
+const figures = `text-[12px] leading-4 tabular-nums ${colors.muted}`;
+const scroller = '[scrollbar-color:#3f4148_transparent] light:[scrollbar-color:#e2e2e5_transparent] night:[scrollbar-color:#272d3d_transparent] onyx:[scrollbar-color:#1f1f25_transparent]';
 
 export function LeaderboardDrawer({ server, open, onClose }: { server: Server; open: boolean; onClose: () => void }) {
   const { scope, user } = useWorkspace();
@@ -20,30 +33,30 @@ export function LeaderboardDrawer({ server, open, onClose }: { server: Server; o
   });
   const players = board.data?.data.players ?? [];
 
-  return <aside className="ws-drawer match-members" id="leaderboard-drawer" aria-labelledby="leaderboard-title" hidden={!open}>
-    <div className="ws-drawer-head match-members-head">
-      <h2 id="leaderboard-title">Leaderboard{players.length > 0 && <span className="mono"> — {players.length}</span>}</h2>
-      <div className="ws-drawer-tools">
-        <button type="button" className="icon-button" aria-label="Refresh leaderboard" title="Refresh" onClick={() => void board.refetch()} disabled={board.isFetching}><ReloadIcon /></button>
-        <button type="button" className="icon-button ws-drawer-close" aria-label="Close leaderboard" title="Close" onClick={onClose}><Cross2Icon /></button>
+  return <aside className={drawer} id="leaderboard-drawer" aria-labelledby="leaderboard-title" hidden={!open}>
+    <div className={head}>
+      <h2 id="leaderboard-title" className={title}>Leaderboard{players.length > 0 && <span className="tabular-nums"> — {players.length}</span>}</h2>
+      <div className="flex gap-0.5">
+        <button type="button" className={iconButton} aria-label="Refresh leaderboard" title="Refresh" onClick={() => void board.refetch()} disabled={board.isFetching}><ReloadIcon /></button>
+        <button type="button" className={`${iconButton} min-[1180px]:hidden`} aria-label="Close leaderboard" title="Close" onClick={onClose}><Cross2Icon /></button>
       </div>
     </div>
-    <div className="ws-drawer-body">
+    <div className={`min-h-0 flex-1 overflow-y-auto p-2 ${scroller}`}>
       {board.isPending ? <LoadingRows label="Loading leaderboard" />
         : board.isError ? <ErrorState error={board.error} title="Leaderboard unavailable" onRetry={() => void board.refetch()} />
-        : players.length === 0 ? <div className="empty-state compact-empty"><h3>No ranked players yet</h3><p>Ranks appear after members have a rating in this server.</p></div>
-        : <ol className="ws-board" aria-label={`Top ${players.length} players in ${server.name}`}>
-          {players.map(player => <motion.li key={player.id} layout className="match-member" data-me={player.id === user.id}>
-            <Avatar name={player.name} id={player.id} />
-            <span className="match-member-text">
-              <span className="match-member-name">{player.name}{player.id === user.id && <small>You</small>}</span>
-              <span className="mono match-member-mmr">{player.mmr} MMR</span>
+        : players.length === 0 ? <div className={`px-2 py-6 text-center text-[13px] ${colors.muted}`}><h3 className={colors.ink}>No ranked players yet</h3><p>Ranks appear after members have a rating in this server.</p></div>
+        : <ol className="m-0 grid list-none gap-0.5 p-0" aria-label={`Top ${players.length} players in ${server.name}`}>
+          {players.map(player => <motion.li key={player.id} layout className={`${row} ${player.id === user.id ? colors.selected : colors.hoverSurface}`} data-me={player.id === user.id}>
+            <Avatar name={player.name} id={player.id} size="sm" />
+            <span className="grid min-w-0">
+              <span className={`truncate text-[15px] leading-5 font-medium ${colors.ink}`} data-player-name>{player.name}{player.id === user.id && <small className={`ml-2 text-[11px] font-medium ${colors.accentText}`}>You</small>}</span>
+              <span className={figures}>{player.mmr} MMR</span>
             </span>
-            <span className="mono match-member-rank" aria-label={`Rank ${player.rank}`}>#{player.rank}</span>
+            <span className={`text-right ${figures}`} aria-label={`Rank ${player.rank}`}>#{player.rank}</span>
           </motion.li>)}
         </ol>}
     </div>
-    <div className="ws-drawer-foot">
+    <div className={`flex-none border-t p-2 ${colors.border}`}>
       <MatchSimulator key={`${scope.userId}:${scope.mode}:${server.id}`} serverId={server.id} serverName={server.name} players={players} disabled={board.isPending || board.isError} />
     </div>
   </aside>;
