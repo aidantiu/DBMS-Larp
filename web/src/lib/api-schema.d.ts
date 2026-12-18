@@ -280,6 +280,11 @@ export interface paths {
          *     always ROLLBACK after EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON).
          *     Admin demo route, limited to five requests per minute. Identity headers
          *     do not provide production authorization; the tailnet remains the boundary.
+         *     Requests must also carry the operator gateway's X-Timestamp, X-Nonce and
+         *     X-Signature headers in the runner's three-header format, signed with
+         *     EXPLAIN_HMAC_KEY (not the runner key). Every signature failure, including
+         *     a reused nonce, returns the same 401. Without EXPLAIN_HMAC_KEY the API
+         *     answers 503.
          */
         post: operations["explainQuery"];
         delete?: never;
@@ -1018,6 +1023,13 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            /** @description Request body exceeds 1 MiB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description The five-requests-per-minute admin limit was exceeded. */
             429: {
                 headers: {
