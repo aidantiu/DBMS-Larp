@@ -405,6 +405,119 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/demo-runner/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether load-test control is configured on this server
+         * @description The /demo page's runner routes (#58). Every /demo-runner route accepts
+         *     only a loopback client on a loopback Host (localhost, 127.0.0.1, [::1]),
+         *     refuses cross-site Fetch Metadata, and requires POSTs to carry JSON and an
+         *     Origin equal to the page. The server holds K6_RUNNER_HMAC_KEY and signs
+         *     each upstream runner request with a fresh nonce.
+         */
+        get: operations["demoConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/demo-runner/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start one of the two rehearsed demo presets
+         * @description The browser names a mode only. Mode 2 sends mixed-traffic, mode2,
+         *     ladder 100,200,400,600,800,1000, 60s per rung; Mode 1 sends
+         *     mixed-traffic, mode1, ladder 25,50,100,200, 60s per rung
+         *     (web/src/features/demo/presets.ts). Not retried automatically.
+         */
+        post: operations["demoStartRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/demo-runner/runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque runner-generated ID, not a database Snowflake. */
+                id: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        /** Read any run record, including runs not started from the demo */
+        get: operations["demoGetRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/demo-runner/runs/{id}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque runner-generated ID, not a database Snowflake. */
+                id: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Pass the runner's client-side k6 SSE stream through unbuffered
+         * @description Closing the page closes the upstream stream, not the run.
+         */
+        get: operations["demoRunStream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/demo-runner/runs/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque runner-generated ID, not a database Snowflake. */
+                id: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop an active run early (runner POST /runs/{id}/cancel)
+         * @description The page offers Stop only for runs it started itself.
+         */
+        post: operations["demoCancelRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -516,7 +629,7 @@ export interface components {
         RunRecord: {
             id: components["schemas"]["RunId"];
             /** @enum {string} */
-            status: "running" | "passed" | "failed" | "error";
+            status: "running" | "passed" | "failed" | "error" | "cancelled";
             /** Format: date-time */
             started_at: string;
             /** Format: date-time */
@@ -549,6 +662,15 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["Message"];
+            };
+        };
+        /** @description Cancellation requested; the record is still running until k6 exits. */
+        202: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["RunRecord"];
             };
         };
         /** @description Another run is active; id identifies that run. */
@@ -740,6 +862,18 @@ export interface components {
                  *     data: {"metrics":{}}
                  */
                 "text/event-stream": string;
+            };
+        };
+        /** @description The run already finished; status is its final status. */
+        "409-2": {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    error: string;
+                    status: string;
+                };
             };
         };
     };
@@ -1173,7 +1307,7 @@ export interface operations {
     monitoringQuery: {
         parameters: {
             query: {
-                dashboard: "dbms-host-a";
+                dashboard: "dbms-host-a" | "dbms-demo";
                 panel: number;
                 /** @description Target refId within the panel. */
                 ref: string;
@@ -1220,6 +1354,110 @@ export interface operations {
             404: components["responses"]["MonitoringFailure"];
             503: components["responses"]["MonitoringFailure"];
             default: components["responses"]["MonitoringFailure"];
+        };
+    };
+    demoConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configuration state; never the key or runner address. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        runner_configured: boolean;
+                    };
+                };
+            };
+            403: components["responses"]["Failure"];
+        };
+    };
+    demoStartRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    mode: "1" | "2";
+                };
+            };
+        };
+        responses: {
+            201: components["responses"]["201-2"];
+            409: components["responses"]["409"];
+            /** @description K6_RUNNER_HMAC_KEY is not configured on this server. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Failure"];
+        };
+    };
+    demoGetRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque runner-generated ID, not a database Snowflake. */
+                id: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["200-8"];
+            400: components["responses"]["Failure"];
+            default: components["responses"]["Failure"];
+        };
+    };
+    demoRunStream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque runner-generated ID, not a database Snowflake. */
+                id: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["200-9"];
+            400: components["responses"]["Failure"];
+            default: components["responses"]["Failure"];
+        };
+    };
+    demoCancelRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque runner-generated ID, not a database Snowflake. */
+                id: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["202"];
+            409: components["responses"]["409-2"];
+            default: components["responses"]["Failure"];
         };
     };
 }
