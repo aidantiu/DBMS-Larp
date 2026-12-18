@@ -1,0 +1,35 @@
+{
+    "auditor_source_sha256":  "28bba38efeaadd9eae06792a1974968eb2662e2de4ff587b71a0af58dbd1bec4",
+    "govulncheck":  "no vulnerabilities found",
+    "redis_source_sha256":  "8abd0a6e0af80b27df490c738a653950ed3c2ad88889073de0aa02a637494df6",
+    "base_importer_commit":  "09e0f39",
+    "tests":  [
+                  {
+                      "Test":  "TestLoadOracleKeepsOnlyCompleteGames",
+                      "Elapsed":  0
+                  },
+                  {
+                      "Test":  "TestLoadOracleRejectsOtherFiles",
+                      "Elapsed":  0
+                  },
+                  {
+                      "Test":  "TestRunWithOracle",
+                      "Elapsed":  0.02
+                  },
+                  {
+                      "Test":  "TestRedisSQLBootstrapAndK6Export",
+                      "Elapsed":  4.13
+                  },
+                  {
+                      "Test":  "TestRankRebuildAtomicPublishAndNumericTies",
+                      "Elapsed":  0.01
+                  },
+                  {
+                      "Test":  "TestRankEmptySnapshotAndKeyBoundary",
+                      "Elapsed":  0
+                  }
+              ],
+    "platform":  "go1.27.5 windows/amd64; native tests",
+    "skipped_tests":  0,
+    "vet_passed":  true
+}

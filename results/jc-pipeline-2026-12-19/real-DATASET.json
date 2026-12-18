@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "kind": "real-import",
+  "tables": {
+    "channels": {
+      "rows": 98,
+      "sha256": "5bddc9a58f0eabf234fd34fd053a2d710ed426142300eca1ce247be0fcbf46f0"
+    },
+    "match_players": {
+      "rows": 86190,
+      "sha256": "906a5893fdb33c643336502a8c076b3c82dab97b12afb0836932edbeec1507b0"
+    },
+    "matches": {
+      "rows": 8619,
+      "sha256": "60fba8aea2032c69aeae13271ebd0a54c1fff33031cc88ae1fe66e7d7abcdf12"
+    },
+    "matches_raw": {
+      "rows": 8619,
+      "sha256": "1604b51147cde968a17025e2727845866cf9f21ca1157c85ee8a4f336dae138f"
+    },
+    "messages": {
+      "rows": 8619,
+      "sha256": "1e73aed4a07c2d80865361118d80f138f45d4baeeb8af31121a206ce569a3993"
+    },
+    "messages_raw": {
+      "rows": 8619,
+      "sha256": "47bb92ea62abd5655fac3c805d52ca7e5fdebca79d771bd283451eabf7a5c1f6"
+    },
+    "player_ratings": {
+      "rows": 4425,
+      "sha256": "4ac246c13371642a6ac09bf162d977ba15e95a4a0b581320283aba2c636a52d4"
+    },
+    "player_stats_raw": {
+      "rows": 4425,
+      "sha256": "0ba1e5c32dd88837084bd9420e14d047c9e19f2ab5d27cae0d10d30f6fda216c"
+    },
+    "server_members": {
+      "rows": 4425,
+      "sha256": "8a808381d7c65f7b39855e7a18a38e14c00c4a200ca7bf630be673eaa7dda474"
+    },
+    "servers": {
+      "rows": 49,
+      "sha256": "ef48dfd00b7fbbe773aa413434c756e6d2c8ff22ba75c02ce1a9131307deef41"
+    },
+    "users": {
+      "rows": 2837,
+      "sha256": "2409fe70fd53379ab7c89e91694261a1e60128075ee914d1562b49a4e5cebd47"
+    }
+  },
+  "sources": [
+    {
+      "file": "leaguepedia-api.json",
+      "source": "leaguepedia",
+      "url": "https://lol.fandom.com/api.php?action=query\u0026meta=siteinfo\u0026siprop=general%7Crightsinfo\u0026format=json",
+      "registered_at_utc": "2026-12-18T17:52:22Z",
+      "sha256": "84f0a4892e05285148dba81a2a4b24d95b8692fde9c11608eca858aa23d32cbf",
+      "bytes": 2904,
+      "license_note": "Leaguepedia siteinfo rights evidence: CC BY-SA 3.0, https://www.fandom.com/licensing"
+    },
+    {
+      "file": "leaguepedia-players.json",
+      "source": "leaguepedia",
+      "url": "https://lol.fandom.com/api.php?action=cargoquery\u0026format=json\u0026tables=Players\u0026fields=OverviewPage,ID,Name\u0026limit=500\u0026order_by=OverviewPage",
+      "registered_at_utc": "2026-12-18T17:52:22Z",
+      "sha256": "ddc80c316a592a1acfa4169942afafbbbed156655843e20a019ff7da46ad1824",
+      "bytes": 38803,
+      "license_note": "Leaguepedia contributors, CC BY-SA 3.0 per cached siteinfo rightsinfo; bounded 500-row player snapshot."
+    },
+    {
+      "file": "leaguepedia-rosters-2024.json",
+      "source": "leaguepedia",
+      "url": "https://lol.fandom.com/api.php?action=cargoquery\u0026format=json\u0026tables=TournamentRosters\u0026fields=OverviewPage,Team,RosterLinks,IsComplete\u0026where=OverviewPage%20LIKE%20%27%252024%25%27\u0026limit=500\u0026order_by=OverviewPage,Team",
+      "registered_at_utc": "2026-12-18T17:52:22Z",
+      "sha256": "31a4a305f7d9a1841a21e4427b4e4cdd9ca607e9ddd5b17ee35e88b5e9377fd3",
+      "bytes": 114260,
+      "license_note": "Leaguepedia contributors, CC BY-SA 3.0; bounded 500-row roster snapshot matching 2024 in page name, not exhaustive."
+    },
+    {
+      "file": "leaguepedia-tournaments-2024.json",
+      "source": "leaguepedia",
+      "url": "https://lol.fandom.com/api.php?action=cargoquery\u0026format=json\u0026tables=Tournaments\u0026fields=Name,League,DateStart\u0026where=DateStart%3E%3D%272024-01-01%27%20AND%20DateStart%3C%272025-01-01%27\u0026limit=500\u0026order_by=DateStart,Name",
+      "registered_at_utc": "2026-12-18T17:52:22Z",
+      "sha256": "867659b00233a5dd480052cd3bcdfcbfbed468e279eef98c0d2050e5b735f7a2",
+      "bytes": 67393,
+      "license_note": "Leaguepedia contributors, CC BY-SA 3.0; bounded 500-row 2024 tournament snapshot, not exhaustive."
+    },
+    {
+      "file": "oracle-2024.csv",
+      "source": "oracles_elixir",
+      "url": "https://drive.google.com/file/d/1IjIEhLc9n8eLKeY-yh_YigKVWbhgGBsN/view",
+      "registered_at_utc": "2026-12-18T17:52:22Z",
+      "sha256": "3aa59cc69eeeed7dbcb36f39178f5fb99b79178afecaf37d4537bdaec3a434f6",
+      "bytes": 79289854,
+      "license_note": "Oracle Elixir / Tim Sevenhuysen; official downloads link; project non-commercial research only, credit required; no broader redistribution licence verified."
+    }
+  ],
+  "real_games": 8619,
+  "synthetic_games": 0,
+  "real_users": 2837,
+  "real_servers": 49,
+  "generated_messages": 8619,
+  "import_audit": {
+    "input_rows": 122580,
+    "team_rows_ignored": 20430,
+    "rows_without_game_id": 0,
+    "source_games_seen": 10215,
+    "accepted_games": 8619,
+    "rejected_games_by_reason": {
+      "incomplete_source_game": 1388,
+      "invalid_teams_or_winner": 1,
+      "missing_stable_player_id": 207
+    },
+    "real_players": 2837,
+    "source_teams": 455,
+    "real_leagues": 49,
+    "date_start": "2024-01-05T14:08:39Z",
+    "date_end": "2024-12-08T09:03:13Z",
+    "stable_players_with_multiple_handles": 0,
+    "cached_leaguepedia_player_rows": 500,
+    "leaguepedia_identity_fallbacks": 0,
+    "independent_reference_games_checked": 8619,
+    "deterministic_reference_sample_size": 1000,
+    "reference_sample_sha256": "121bb3cda60399d69df1dc0e3eed92bdc420ad50d87abc461f41f495311e44e2"
+  }
+}

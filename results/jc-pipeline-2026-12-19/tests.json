@@ -1,0 +1,110 @@
+{
+    "repeated_real_import":  "all 11 CSV SHA-256 values identical; identity correction also leaves all 11 unchanged",
+    "base_commit":  "c6cdd43",
+    "vet_passed":  true,
+    "go_version":  "go1.27.5 windows/amd64",
+    "source_code":  [
+                        {
+                            "sha256":  "c08a835bff8477d9edadd3b6184715a2f73e09c42568444180122dd9195a2b0c",
+                            "file":  "seeder/compose.go"
+                        },
+                        {
+                            "sha256":  "185471e40070b6d0c864bd3c7f4a4f4e9362d65f1fa43ed87189dd21c74ad295",
+                            "file":  "seeder/import.go"
+                        },
+                        {
+                            "sha256":  "68b3bee6295f75a78ccbebfc10dd92371f61ad3f597b51296b0ced79d9e6ba85",
+                            "file":  "seeder/load.go"
+                        },
+                        {
+                            "sha256":  "27a2b783f6fc7b2c8147efb4d714a07b83876e1ba746de988ca6205e89f169b6",
+                            "file":  "seeder/load_test.go"
+                        },
+                        {
+                            "sha256":  "aa9caac5a926f2ae5b13f4a5e17cf839d7d80b35650012bd228c11c40ca06b4c",
+                            "file":  "seeder/main.go"
+                        },
+                        {
+                            "sha256":  "0be5db8d0989c776737ae30972188c496732590057b4d9572bf7f17014dc28b9",
+                            "file":  "seeder/pipeline.go"
+                        },
+                        {
+                            "sha256":  "07da8ef76d065ebbad98c20cd714808cf8289b590e15e6010c9618f0e26262b7",
+                            "file":  "seeder/pipeline_test.go"
+                        },
+                        {
+                            "sha256":  "8abd0a6e0af80b27df490c738a653950ed3c2ad88889073de0aa02a637494df6",
+                            "file":  "seeder/redis.go"
+                        },
+                        {
+                            "sha256":  "344e3563ab666c4b0e1d7e1df30a47d98a702ebf9b72d0cbf20008aea93a364a",
+                            "file":  "seeder/redis_test.go"
+                        },
+                        {
+                            "sha256":  "28bba38efeaadd9eae06792a1974968eb2662e2de4ff587b71a0af58dbd1bec4",
+                            "file":  "seeder/tools/check-redis/main.go"
+                        },
+                        {
+                            "sha256":  "ed48c16ef884ac42f26165a94eb565b15aa5d52c6196994da758a9963f8f770a",
+                            "file":  "seeder/words.go"
+                        }
+                    ],
+    "race_detector":  "not run on Windows; Linux seeder CI supplies race coverage",
+    "skipped_tests":  0,
+    "govulncheck":  "no vulnerabilities found",
+    "tests":  [
+                  {
+                      "Test":  "TestLoadBothSchemasAndRedisSync",
+                      "Elapsed":  11.23
+                  },
+                  {
+                      "Test":  "TestImportDeterminismAndReplay",
+                      "Elapsed":  0.04
+                  },
+                  {
+                      "Test":  "TestImportExclusions/incomplete",
+                      "Elapsed":  0.02
+                  },
+                  {
+                      "Test":  "TestImportExclusions/duplicate",
+                      "Elapsed":  0.03
+                  },
+                  {
+                      "Test":  "TestImportExclusions/missing_identity",
+                      "Elapsed":  0.02
+                  },
+                  {
+                      "Test":  "TestImportExclusions/old_date",
+                      "Elapsed":  0.03
+                  },
+                  {
+                      "Test":  "TestImportExclusions",
+                      "Elapsed":  0.1
+                  },
+                  {
+                      "Test":  "TestSourceTamperAndAPIError",
+                      "Elapsed":  0.01
+                  },
+                  {
+                      "Test":  "TestComposeTargetsAndProvenance",
+                      "Elapsed":  0.16
+                  },
+                  {
+                      "Test":  "TestAmbiguousLeaguepediaHandle",
+                      "Elapsed":  0
+                  },
+                  {
+                      "Test":  "TestMissingOracleIDReusesKnownPageIdentity",
+                      "Elapsed":  0.03
+                  },
+                  {
+                      "Test":  "TestRankRebuildAtomicPublishAndNumericTies",
+                      "Elapsed":  0
+                  },
+                  {
+                      "Test":  "TestRankEmptySnapshotAndKeyBoundary",
+                      "Elapsed":  0
+                  }
+              ],
+    "implementation":  "takeover branch; see source SHA-256 below and PR head"
+}

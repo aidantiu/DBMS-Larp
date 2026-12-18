@@ -78,6 +78,13 @@ type seed struct {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "redis-sync" {
+		if err := redisCommand(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "seeder:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) < 2 || os.Args[1] != "gen" {
 		fmt.Fprintln(os.Stderr, "usage: seeder gen --seed N --out DIR [--scale F] [--oracle CSV[,CSV...]]")
 		os.Exit(2)

@@ -1,0 +1,78 @@
+{
+    "users":  [
+                  {
+                      "rows":  2837,
+                      "is_synthetic":  false
+                  },
+                  {
+                      "rows":  97163,
+                      "is_synthetic":  true
+                  }
+              ],
+    "matches":  [
+                    {
+                        "rows":  8619,
+                        "source":  "oracles_elixir",
+                        "is_synthetic":  false
+                    },
+                    {
+                        "rows":  491381,
+                        "source":  "synthetic",
+                        "is_synthetic":  true
+                    }
+                ],
+    "ratings":  804696,
+    "servers":  [
+                    {
+                        "rows":  49,
+                        "is_synthetic":  false
+                    },
+                    {
+                        "rows":  951,
+                        "is_synthetic":  true
+                    }
+                ],
+    "raw_tables":  [
+                       {
+                           "relname":  "matches_raw",
+                           "dead_pct":  0.00,
+                           "n_dead_tup":  0,
+                           "n_live_tup":  500008,
+                           "total_bytes":  685703168
+                       },
+                       {
+                           "relname":  "messages_raw",
+                           "dead_pct":  33.26,
+                           "n_dead_tup":  1792189,
+                           "n_live_tup":  3596208,
+                           "total_bytes":  1145749504
+                       },
+                       {
+                           "relname":  "player_stats_raw",
+                           "dead_pct":  74.76,
+                           "n_dead_tup":  2405039,
+                           "n_live_tup":  812045,
+                           "total_bytes":  304676864
+                       }
+                   ],
+    "ledger_rows":  500000,
+    "live_messages":  3599385,
+    "match_players":  5000000,
+    "database_bytes":  3894056627,
+    "postgres_version":  "PostgreSQL 17.12 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+    "local_load_seconds":  1891.379,
+    "local_bloat_seconds":  741.406,
+    "paired_validation_passed":  true,
+    "environment":  "Isolated local Docker PostgreSQL, Windows clients; not Host A",
+    "post_bloat_validation_settings":  {
+                                           "work_mem":  "32MB",
+                                           "parallel_workers":  "0",
+                                           "temp_tablespaces":  "jc_pipeline_sort"
+                                       },
+    "settings_after_cleanup":  {
+                                   "work_mem":  "4MB",
+                                   "parallel_workers":  "2",
+                                   "temp_tablespaces":  ""
+                               },
+    "temporary_tablespace_dropped":  true
+}

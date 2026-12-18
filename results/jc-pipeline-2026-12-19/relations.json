@@ -1,0 +1,109 @@
+{
+    "value":  [
+                  {
+                      "table":  "ablation_state",
+                      "heap_bytes":  8192,
+                      "index_bytes":  16384,
+                      "total_bytes":  32768,
+                      "estimated_dead_rows":  0,
+                      "estimated_live_rows":  1
+                  },
+                  {
+                      "table":  "channels",
+                      "heap_bytes":  581632,
+                      "index_bytes":  557056,
+                      "total_bytes":  1179648,
+                      "estimated_dead_rows":  0,
+                      "estimated_live_rows":  9522
+                  },
+                  {
+                      "table":  "match_ingestions",
+                      "heap_bytes":  50642944,
+                      "index_bytes":  44974080,
+                      "total_bytes":  95666176,
+                      "estimated_dead_rows":  0,
+                      "estimated_live_rows":  500000
+                  },
+                  {
+                      "table":  "match_players",
+                      "heap_bytes":  301178880,
+                      "index_bytes":  271679488,
+                      "total_bytes":  572973056,
+                      "estimated_dead_rows":  0,
+                      "estimated_live_rows":  4999991
+                  },
+                  {
+                      "table":  "matches",
+                      "heap_bytes":  50798592,
+                      "index_bytes":  68714496,
+                      "total_bytes":  119562240,
+                      "estimated_dead_rows":  0,
+                      "estimated_live_rows":  500000
+                  },
+                  {
+                      "table":  "matches_raw",
+                      "heap_bytes":  685506560,
+                      "index_bytes":  0,
+                      "total_bytes":  685703168,
+                      "estimated_dead_rows":  0,
+                      "estimated_live_rows":  500008
+                  },
+                  {
+                      "table":  "messages",
+                      "heap_bytes":  817004544,
+                      "index_bytes":  0,
+                      "total_bytes":  817266688,
+                      "estimated_dead_rows":  0,
+                      "estimated_live_rows":  3605009
+                  },
+                  {
+                      "table":  "messages_raw",
+                      "heap_bytes":  1145438208,
+                      "index_bytes":  0,
+                      "total_bytes":  1145749504,
+                      "estimated_dead_rows":  1792189,
+                      "estimated_live_rows":  3596208
+                  },
+                  {
+                      "table":  "player_ratings",
+                      "heap_bytes":  41992192,
+                      "index_bytes":  25411584,
+                      "total_bytes":  67444736,
+                      "estimated_dead_rows":  0,
+                      "estimated_live_rows":  804696
+                  },
+                  {
+                      "table":  "player_stats_raw",
+                      "heap_bytes":  304570368,
+                      "index_bytes":  0,
+                      "total_bytes":  304676864,
+                      "estimated_dead_rows":  2405039,
+                      "estimated_live_rows":  812045
+                  },
+                  {
+                      "table":  "server_members",
+                      "heap_bytes":  41992192,
+                      "index_bytes":  25411584,
+                      "total_bytes":  67444736,
+                      "estimated_dead_rows":  0,
+                      "estimated_live_rows":  804696
+                  },
+                  {
+                      "table":  "servers",
+                      "heap_bytes":  65536,
+                      "index_bytes":  40960,
+                      "total_bytes":  147456,
+                      "estimated_dead_rows":  0,
+                      "estimated_live_rows":  1000
+                  },
+                  {
+                      "table":  "users",
+                      "heap_bytes":  5742592,
+                      "index_bytes":  2260992,
+                      "total_bytes":  8044544,
+                      "estimated_dead_rows":  0,
+                      "estimated_live_rows":  100000
+                  }
+              ],
+    "Count":  13
+}
