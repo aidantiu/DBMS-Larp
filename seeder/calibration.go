@@ -299,6 +299,10 @@ func (e *empiricalBootstrap) save(rating []map[int32]int) error {
 			generatedRatings = append(generatedRatings, v)
 		}
 	}
+	allGenerated := slices.Clone(generatedRatings)
+	for i := 0; i < inactive; i++ {
+		allGenerated = append(allGenerated, 1500)
+	}
 	sources := []map[string]any{}
 	for _, path := range append(append([]string{}, g.cfg.oracle...), g.cfg.leaguepedia...) {
 		h, err := sourceHash(path)
@@ -311,7 +315,7 @@ func (e *empiricalBootstrap) save(rating []map[int32]int) error {
 		"accepted_real_games": len(d.games), "real_players": len(d.players), "real_leagues": len(d.leagues), "rejected_games": d.rejected, "outside_window": d.outRange, "leaguepedia_fallback_rows": d.fallbackRows, "players_with_multiple_handles": d.aliasChanges,
 		"blocks_started": e.started, "blocks_completed": e.completed, "partial_terminal_blocks": e.started - e.completed, "single_game_fallback_blocks": e.singleFallback, "reused_member_assignments": e.reused, "generated_matches": len(e.durations), "generated_inactive_memberships": inactive,
 		"source_duration_seconds": numericSummary(sourceDurations), "generated_duration_seconds": numericSummary(e.durations), "duration_ks_distance": durationKS(sourceDurations, e.durations),
-		"source_active_rating": numericSummary(sourceRatings), "generated_active_rating": numericSummary(generatedRatings), "source_player_streaks": sourcePlayers.summary(), "source_team_streaks": sourceTeams.summary(), "generated_player_streaks": e.players.summary(), "generated_team_streaks_within_blocks": e.teams.summary(),
+		"source_active_rating": numericSummary(sourceRatings), "generated_active_rating": numericSummary(generatedRatings), "generated_all_rating": numericSummary(allGenerated), "source_player_streaks": sourcePlayers.summary(), "source_team_streaks": sourceTeams.summary(), "generated_player_streaks": e.players.summary(), "generated_team_streaks_within_blocks": e.teams.summary(),
 		"limitations": "First blocks reproduce source Elo trajectories for fresh mapped users. Truncation, member reuse and different match/member density change final marginal distributions. All ratings start at 1500 and replay shared Elo; no rating reset or injected starting spread. Streak terminal runs are right-censored, including block boundaries. No claim of exact marginal fit or independent match samples."}
 	b, err := json.MarshalIndent(data, "", "  ")
 	if err != nil {
