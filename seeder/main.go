@@ -49,6 +49,7 @@ type config struct {
 	membershipSkew, channelSkew, vocabSkew float64
 	start, end                             time.Time
 	oracle                                 []string
+	leaguepedia                            []string
 }
 
 type server struct {
@@ -94,6 +95,7 @@ func main() {
 	out := fs.String("out", "seed-out", "output directory for CSV files")
 	scale := fs.Float64("scale", 1, "volume multiplier (1 = spec seed volumes)")
 	oracle := fs.String("oracle", "", "comma-separated Oracle's Elixir match data CSVs (real leagues, players, games)")
+	pages := fs.String("leaguepedia", "", "optional comma-separated cached Leaguepedia Players JSON files")
 	_ = fs.Parse(os.Args[2:])
 
 	n := func(v int) int { return max(1, int(math.Round(float64(v)**scale))) }
@@ -108,6 +110,9 @@ func main() {
 	if *oracle != "" {
 		cfg.oracle = strings.Split(*oracle, ",")
 	}
+	if *pages != "" {
+		cfg.leaguepedia = strings.Split(*pages, ",")
+	}
 	if err := run(cfg); err != nil {
 		fmt.Fprintln(os.Stderr, "seeder:", err)
 		os.Exit(1)
@@ -121,7 +126,7 @@ func run(cfg config) error {
 	g := &seed{cfg: cfg, r: rand.New(rand.NewPCG(cfg.seed, 0x5eed))}
 	g.vocab = vocabulary(cfg.vocab)
 	if len(cfg.oracle) > 0 {
-		d, err := loadOracle(cfg.oracle, cfg.start, cfg.end)
+		d, err := loadOracleWithPages(cfg.oracle, cfg.start, cfg.end, cfg.leaguepedia)
 		if err != nil {
 			return err
 		}
