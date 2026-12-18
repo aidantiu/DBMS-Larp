@@ -1,0 +1,54 @@
+.demo-controls { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.demo-modes { display: flex; gap: 8px; margin: 0; padding: 0; border: 0; }
+.demo-modes legend { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.demo-modes label { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.demo-modes label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.demo-modes span { display: grid; gap: 2px; }
+.demo-modes b { font-size: 13px; font-weight: 600; color: var(--ink); }
+.demo-modes small { font-size: 12px; color: var(--muted); }
+.demo-modes:disabled label { cursor: default; opacity: .7; }
+.demo-buttons { display: flex; gap: 8px; }
+
+.demo-caveat { margin: 0; font-size: 13px; }
+.demo-alert, .demo-notice { margin: 0; padding: 10px 14px; border-radius: var(--radius); font-size: 13px; }
+.demo-alert { border: 1px solid var(--danger); background: var(--danger-soft); color: var(--danger); }
+.demo-notice { border: 1px solid var(--line); background: var(--composer); color: var(--text); }
+
+.demo-run { display: grid; gap: 12px; padding: 14px 16px; background: var(--sidebar); border: 1px solid var(--line); border-radius: 4px; }
+.demo-facts { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
+.demo-facts div { display: grid; gap: 2px; }
+.demo-facts dt { font-size: 12px; color: var(--muted); }
+.demo-facts dd { margin: 0; font-size: 15px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.demo-facts dd[data-status='passed'] { color: var(--success); }
+.demo-facts dd[data-status='failed'], .demo-facts dd[data-status='error'] { color: var(--danger); }
+.demo-facts dd[data-status='cancelled'] { color: var(--warning); }
+
+.demo-rungs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.demo-rung { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--composer); }
+.demo-rung[aria-current='step'] { border-color: var(--accent); }
+.demo-rung-target { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.demo-rung-badge { justify-self: start; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--muted); background: var(--hover); }
+.demo-rung[data-verdict='pass'] .demo-rung-badge { color: var(--success); background: var(--success-soft); }
+.demo-rung[data-verdict='fail'] .demo-rung-badge { color: var(--danger); background: var(--danger-soft); }
+.demo-rung[data-verdict='measuring'] .demo-rung-badge { color: var(--accent-text); background: var(--accent-soft); }
+.demo-rung-values { font-size: 12px; color: var(--text); font-variant-numeric: tabular-nums; }
+.demo-gate { margin: 0; font-size: 14px; }
+.demo-gate[data-verdict='pass'] b { color: var(--success); }
+.demo-gate[data-verdict='fail'] b, .demo-gate[data-verdict='no-data'] b { color: var(--danger); }
+
+.demo-after { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.demo-after h2 { margin: 0; font-size: 15px; }
+.demo-after ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; }
+
+.demo-panes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.demo-panes > section { display: grid; gap: 8px; min-width: 0; }
+.demo-pane-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.demo-pane-head h2 { margin: 0; font-size: 15px; color: var(--ink); }
+.demo-pane-note { margin: 0; font-size: 12px; }
+.demo-panel { height: calc(var(--h) * 1px); min-width: 0; }
+.demo-raw { display: grid; gap: 4px; }
+.demo-promql { margin: 0; padding: 6px 8px; font: 12px/1.5 var(--font-mono); color: var(--ink); background: var(--composer); border: 1px solid var(--line); border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media (max-width: 1100px) {
+  .demo-panes { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,6 +1,6 @@
 ---
 owner: Aidan
-status: Proposed
+status: Accepted
 spec_version: 2
 last_updated: 2026-12-18
 id: ADR-0027
@@ -90,6 +90,8 @@ Timestamp-only signature deduplication would reject legitimate identical GETs ma
 The runner section of `api/openapi.yaml` describes the implemented three-header protocol. The gateway's browser contract never exposes either upstream signing format.
 
 ## Gateway decision requested
+
+**Decision (2026-12-18): Accepted by Aidan (ADR approver).** Joshua may implement the gateway as specified. Xian's detailed security review of the session/CSRF/Origin/Host and signing boundary was not separately recorded; the approver accepted the design on the existing scoped sign-off in #42.
 
 This is the remaining design review for [integration task #27](https://github.com/aidantiu/DBMS-Larp/issues/27), not a request to repeat the completed endpoint reviews.
 

@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom';
-import { BarChartIcon } from '@radix-ui/react-icons';
+import { BarChartIcon, PlayIcon } from '@radix-ui/react-icons';
 import { useWorkspace } from '../../lib/workspace';
 import { SettingsButton, WorkspaceBackLink } from '../../components/SettingsDialog';
 import { PlanInspector } from './PlanInspector';
 import { RunConsole } from './RunConsole';
 import './admin.css';
 
-function grafanaUrl(): URL | null {
+export function grafanaUrl(): URL | null {
   const raw = (import.meta.env.VITE_GRAFANA_URL as string | undefined)?.trim();
   if (!raw) return null;
   try {
@@ -37,6 +37,7 @@ export function AdminPanel() {
       <div className="admin-header-main"><WorkspaceBackLink /><div><h1>Benchmark console</h1>
         <p className="muted">Query plans and load runs.</p></div></div>
       <div className="admin-header-actions">
+        <Link to="/demo" className="button secondary compact"><PlayIcon />Live load test</Link>
         <Link to="/admin/metrics" className="button secondary compact"><BarChartIcon />Monitoring dashboards</Link>
         <SettingsButton />
       </div>

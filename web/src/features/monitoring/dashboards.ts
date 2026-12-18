@@ -167,6 +167,35 @@ export const DASHBOARDS: readonly Dashboard[] = [{
       description: 'Same axes (0 to 1,200 RPS).', repeat: 'step', maxPerRow: 4,
       targets: [{ refId: 'A', expr: `sum(rate(http_request_duration_seconds_count{${API},step="$step"}[1m]))`, legendFormat: 'rps' }] },
   ],
+}, {
+  // The /demo page's raw Prometheus pane (#58): 30 s windows so a 60 s rung shows within it.
+  uid: 'dbms-demo',
+  title: 'DBMS / Demo (raw Prometheus)',
+  from: 'now-15m',
+  refresh: '5s',
+  variables: [],
+  panels: [
+    { id: 1, type: 'timeseries', title: 'Server RPS', gridPos: { x: 0, y: 0, w: 12, h: 6 }, unit: 'reqps', min: 0,
+      targets: [
+        { refId: 'A', expr: `sum(rate(http_request_duration_seconds_count{${API}}[30s]))`, legendFormat: 'rps' },
+        { refId: 'B', expr: '1000', legendFormat: 'gate 1,000 RPS' },
+      ] },
+    { id: 2, type: 'timeseries', title: 'Server p95 / p99', gridPos: { x: 12, y: 0, w: 12, h: 6 }, unit: 's', min: 0,
+      targets: [
+        { refId: 'A', expr: `histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{${API}}[30s])))`, legendFormat: 'p95' },
+        { refId: 'B', expr: `histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{${API}}[30s])))`, legendFormat: 'p99' },
+        { refId: 'C', expr: '0.1', legendFormat: 'gate 100 ms' },
+      ] },
+    { id: 3, type: 'timeseries', title: 'Error ratio (5xx / all)', gridPos: { x: 0, y: 6, w: 12, h: 6 }, unit: 'percentunit', min: 0,
+      targets: [{ refId: 'A', legendFormat: 'errors',
+        expr: `sum(rate(http_request_duration_seconds_count{${API},status=~"5.."}[30s])) / clamp_min(sum(rate(http_request_duration_seconds_count{${API}}[30s])), 1e-9)` }] },
+    { id: 4, type: 'timeseries', title: 'CPU per container (cores)', gridPos: { x: 12, y: 6, w: 12, h: 6 }, unit: 'none', min: 0,
+      targets: [{ refId: 'A', expr: `sum by (name) (rate(container_cpu_usage_seconds_total{${SUT},cpu="total"}[30s]))`, legendFormat: '{{name}}' }] },
+    { id: 5, type: 'timeseries', title: 'Postgres transactions per second', gridPos: { x: 0, y: 12, w: 12, h: 6 }, unit: 'ops', min: 0,
+      targets: [{ refId: 'A', expr: `sum(rate(pg_stat_database_xact_commit{${PG}}[30s])) + sum(rate(pg_stat_database_xact_rollback{${PG}}[30s]))`, legendFormat: 'transactions/s' }] },
+    { id: 6, type: 'timeseries', title: 'Postgres deadlocks (since stats reset)', gridPos: { x: 12, y: 12, w: 12, h: 6 }, unit: 'short', min: 0,
+      targets: [{ refId: 'A', expr: `sum(pg_stat_database_deadlocks{${PG}})`, legendFormat: 'deadlocks' }] },
+  ],
 }];
 
 export function dashboardByUid(uid: string | null | undefined): Dashboard | undefined {

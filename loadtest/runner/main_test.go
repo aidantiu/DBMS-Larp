@@ -41,7 +41,8 @@ for a in "$@"; do
   esac
 done
 echo "$@" > "$FAKE_ARGS"
-sleep "${FAKE_DELAY:-1}"
+# In the background so SIGINT (cancel) ends the shell at once instead of after the sleep.
+sleep "${FAKE_DELAY:-1}" & wait $!
 p() { echo "{\"type\":\"Point\",\"metric\":\"$1\",\"data\":{\"time\":\"2026-01-01T00:00:0$2Z\",\"value\":$3,\"tags\":{}}}" >> "$out"; }
 for s in 1 2 3; do
   p http_reqs $s 1; p http_reqs $s 1
@@ -300,6 +301,36 @@ func TestStreamAndResults(t *testing.T) {
 	if !strings.HasPrefix(string(all), "event: done") {
 		t.Errorf("late stream: %s", all)
 	}
+}
+
+func TestCancelStopsRun(t *testing.T) {
+	e := setup(t)
+	t.Setenv("FAKE_DELAY", "30")
+	id := e.start(t, goodBody)
+	resp := e.do(t, "POST", "/runs/"+id+"/cancel", "", nil)
+	closeBody(resp)
+	if resp.StatusCode != 202 {
+		t.Fatalf("cancel: got %d", resp.StatusCode)
+	}
+	rec := e.waitDone(t, id)
+	if rec.Status != "cancelled" || rec.FinishedAt == nil {
+		t.Fatalf("%+v", rec)
+	}
+	if _, err := os.Stat(filepath.Join(e.results, "mode1", id+".json")); err != nil {
+		t.Errorf("result file: %v", err)
+	}
+	resp = e.do(t, "POST", "/runs/"+id+"/cancel", "", nil)
+	closeBody(resp)
+	if resp.StatusCode != 409 {
+		t.Errorf("second cancel: got %d", resp.StatusCode)
+	}
+	resp = e.do(t, "POST", "/runs/missing/cancel", "", nil)
+	closeBody(resp)
+	if resp.StatusCode != 404 {
+		t.Errorf("unknown run: got %d", resp.StatusCode)
+	}
+	t.Setenv("FAKE_DELAY", "0")
+	e.waitDone(t, e.start(t, goodBody)) // the slot is free again
 }
 
 func TestFailedOnThresholdExit(t *testing.T) {

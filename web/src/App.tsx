@@ -5,6 +5,7 @@ import { ChatBubbleIcon } from '@radix-ui/react-icons';
 import { AppPanel } from './features/app/AppPanel';
 import { AdminPanel } from './features/admin/AdminPanel';
 import { MonitoringPage } from './features/monitoring/MonitoringPage';
+import { DemoPage } from './features/demo/DemoPage';
 import { apiRequest, getOperatorSession, type RequestScope } from './lib/http';
 import { isId, type Mode, type User } from './lib/models';
 import { WorkspaceProvider } from './lib/workspace';
@@ -37,11 +38,13 @@ function ConnectIdentity({ isMock, onConnect }: { isMock: boolean; onConnect: (i
   </section>;
 }
 
-export function App({ isMock }: { isMock: boolean }) {
-  // Monitoring needs no operator session or demo identity, so it can be shared as a link.
+export function App({ isMock, workspaceMock }: { isMock: boolean; workspaceMock: boolean }) {
+  // Monitoring needs no operator session or demo identity, so it can be shared as a link. The live
+  // demo needs neither: its runner routes accept only loopback clients (server/demoRunner.ts).
   return <Routes>
     <Route path="/admin/metrics" element={<MonitoringPage isMock={isMock} />} />
-    <Route path="*" element={<Workspace isMock={isMock} />} />
+    <Route path="/demo" element={<DemoPage isMock={isMock} />} />
+    <Route path="*" element={<Workspace isMock={workspaceMock} />} />
   </Routes>;
 }
 

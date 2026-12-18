@@ -1,14 +1,19 @@
 import type { CSSProperties } from 'react';
 import { keepPreviousData, useQueries, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeftIcon, ReloadIcon } from '@radix-ui/react-icons';
+import { ArrowLeftIcon, PlayIcon, ReloadIcon } from '@radix-ui/react-icons';
 import { ALL, DASHBOARDS, interpolate, interpolateTitle, type Dashboard, type GridPos, type Panel, type QueryPanel, type Variable, type VariableValues } from './dashboards';
 import { LIVE, queryStep, RANGES, REFRESH, seriesName } from './format';
 import { queryTarget, variableValues } from './api';
 import { InstantTable, NoData, PanelFrame, StatValues, TimeseriesChart, seriesColor, type NamedSeries, type TimeRange } from './Panels';
 import './monitoring.css';
 
-interface Placed { key: string; panel: Panel; title: string; gridPos: GridPos; values: VariableValues; emptyRepeat: boolean }
+export interface Placed { key: string; panel: Panel; title: string; gridPos: GridPos; values: VariableValues; emptyRepeat: boolean }
+
+/** A panel as authored, unrepeated: its own title, grid position and the given variable values. */
+export function placePanel(panel: Panel, values: VariableValues = {}): Placed {
+  return { key: String(panel.id), panel, title: interpolateTitle(panel.title, values), gridPos: panel.gridPos, values, emptyRepeat: false };
+}
 
 /** Grafana's repeat layout: copies go left to right, `max(24 / n, 24 / maxPerRow)` wide, and push later panels down. */
 function layout(dashboard: Dashboard, values: VariableValues, repeatValues: Readonly<Record<string, readonly string[]>>): Placed[] {
@@ -20,7 +25,7 @@ function layout(dashboard: Dashboard, values: VariableValues, repeatValues: Read
     const base = { ...panel.gridPos, y: panel.gridPos.y + shift };
     const repeat = panel.type !== 'row' ? panel.repeat : undefined;
     if (!repeat) {
-      placed.push({ key: String(panel.id), panel, title: interpolateTitle(panel.title, values), gridPos: base, values, emptyRepeat: false });
+      placed.push({ ...placePanel(panel, values), gridPos: base });
       continue;
     }
     const copies = repeatValues[repeat] ?? [];
@@ -47,8 +52,10 @@ function selectedValues(params: URLSearchParams, variables: readonly Variable[])
   return Object.fromEntries(variables.map(variable => [variable.name, params.getAll(`var-${variable.name}`).filter(value => value !== ALL)]));
 }
 
-function QueryPanelView({ dashboard, placed, panel, rangeSeconds, refreshMs, live }: {
+export function QueryPanelView({ dashboard, placed, panel, rangeSeconds, refreshMs, live, stepSeconds }: {
   dashboard: Dashboard; placed: Placed; panel: QueryPanel; rangeSeconds: number; refreshMs: number; live: boolean;
+  /** Fixed resolution, overriding the Grafana-like step from range and width. */
+  stepSeconds?: number;
 }) {
   const queries = panel.targets.map(target => {
     try {
@@ -59,7 +66,7 @@ function QueryPanelView({ dashboard, placed, panel, rangeSeconds, refreshMs, liv
   });
   // Grafana's maxDataPoints is the panel width in pixels; this approximates it from the grid.
   // Real time drops the 15 s floor to the API's 2 s scrape interval.
-  const step = live ? LIVE.stepSeconds : queryStep(rangeSeconds, Math.round((placed.gridPos.w / 24) * 1280));
+  const step = stepSeconds ?? (live ? LIVE.stepSeconds : queryStep(rangeSeconds, Math.round((placed.gridPos.w / 24) * 1280)));
   const results = useQueries({
     queries: panel.targets.map(target => ({
       queryKey: ['monitoring', dashboard.uid, panel.id, target.refId, placed.values, rangeSeconds, step],
@@ -167,6 +174,7 @@ export function MonitoringPage({ isMock }: { isMock: boolean }) {
         <button type="button" className="button secondary compact" onClick={() => void queryClient.invalidateQueries({ queryKey: ['monitoring'] })}>
           <ReloadIcon />Refresh
         </button>
+        <Link to="/demo" className="button compact"><PlayIcon />Live load test</Link>
       </div>
     </header>
     {isMock && <p className="monitor-banner" role="note"><strong>SYNTHETIC — not benchmark evidence.</strong> Mock mode serves generated series; no Prometheus is read.</p>}

@@ -15,7 +15,7 @@ against Host A. Stdlib-only Go module; start with `go run .` in this directory.
 | `K6_SCRIPTS_DIR` | `../k6` | Directory holding `<preset>.js` |
 | `RESULTS_DIR` | `../../results` | Results root; output goes to `<RESULTS_DIR>/<mode_or_step>/<run-id>.json` |
 
-k6 is killed on SIGINT/SIGTERM.
+On SIGINT/SIGTERM the runner interrupts k6 (SIGINT, then SIGKILL after 10 s) and exits once it has stopped.
 
 ## Authentication
 
@@ -54,8 +54,11 @@ curl -i -X POST http://localhost:7070/runs \
   (`duration` is per ladder rung). `preset` must match `^[a-z0-9-]+$` and exist as
   `<K6_SCRIPTS_DIR>/<preset>.js`; `mode_or_step` is `mode1|mode2|mode3` or `A<n>[b]`;
   each rung is 1..5000. Returns 201 `{"id"}`, 400 on invalid input, 409 while a run is active.
-- `GET /runs/{id}` — `{id, status: running|passed|failed|error, started_at, finished_at, request, summary}`.
-  `failed` = k6 exit 99 (thresholds); `error` = any other non-zero exit.
+- `GET /runs/{id}` — `{id, status: running|passed|failed|error|cancelled, started_at, finished_at, request, summary}`.
+  `failed` = k6 exit 99 (thresholds); `error` = any other non-zero exit; `cancelled` = stopped by `POST /runs/{id}/cancel`.
+- `POST /runs/{id}/cancel` — empty body. Sends k6 SIGINT (SIGKILL after 10 s) so it still writes its summary;
+  the run ends `cancelled`, its result file is still written, and it is never valid evidence. 202 with the
+  record, 409 if the run already finished, 404 if unknown.
 - `GET /runs/{id}/stream` — Server-Sent Events, one
   `data: {"t":<unix>,"rps":..,"p95_ms":..,"error_rate":..}` per second, then `event: done`
   carrying the summary. Late clients get events from now on; finished runs get `done` immediately.
