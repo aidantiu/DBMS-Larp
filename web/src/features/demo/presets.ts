@@ -4,28 +4,54 @@
 
 export type DemoMode = '1' | '2';
 
+export type DemoSnapshot = 'baseline' | 'prepared-A11';
+
 export interface DemoPreset {
   mode: DemoMode;
   label: string;
   /** What the database is on Host A during this run. */
   database: string;
+  /** Host A snapshot (loadtest/demo-snapshots.sh) restored before the run, so the physical state matches the mode (#64). */
+  snapshot: DemoSnapshot;
   request: { preset: 'mixed-traffic'; mode_or_step: 'mode1' | 'mode2'; rate_ladder: number[]; duration: string };
   holdSeconds: number;
 }
 
 export const DEMO_PRESETS: Readonly<Record<DemoMode, DemoPreset>> = {
-  '2': {
-    mode: '2', label: 'Mode 2 · optimized (A11)', database: 'Normalized tables, indexes, FTS, partitions, rank buckets, connection pool',
-    request: { preset: 'mixed-traffic', mode_or_step: 'mode2', rate_ladder: [100, 200, 400, 600, 800, 1000], duration: '60s' },
-    holdSeconds: 60,
-  },
   '1': {
     // Mode 1 is expected to break early, so its ladder stops at 200 RPS.
-    mode: '1', label: 'Mode 1 · baseline (A0)', database: 'Raw denormalized tables with seeded dead tuples, no indexes, connection per request',
-    request: { preset: 'mixed-traffic', mode_or_step: 'mode1', rate_ladder: [25, 50, 100, 200], duration: '60s' },
-    holdSeconds: 60,
+    mode: '1', label: 'Before optimization · Mode 1 (A0, bloated)', database: 'Raw denormalized tables with seeded dead tuples, no indexes, connection per request',
+    snapshot: 'baseline',
+    request: { preset: 'mixed-traffic', mode_or_step: 'mode1', rate_ladder: [25, 50, 100, 200], duration: '30s' },
+    holdSeconds: 30,
+  },
+  '2': {
+    mode: '2', label: 'After optimization · Mode 2 (A11)', database: 'Normalized tables, indexes, FTS, partitions, rank buckets, connection pool',
+    snapshot: 'prepared-A11',
+    request: { preset: 'mixed-traffic', mode_or_step: 'mode2', rate_ladder: [100, 200, 400, 600, 800, 1000], duration: '30s' },
+    holdSeconds: 30,
   },
 };
+
+/** Discarded warm-up after a restore: 30 s at a quarter of the first rung, as run-step.sh does (60 s there). */
+export function warmUpRequest(preset: DemoPreset): DemoPreset['request'] {
+  return { ...preset.request, rate_ladder: [Math.max(1, Math.floor(preset.request.rate_ladder[0] / 4))], duration: '30s' };
+}
+
+/** Server-side Before / After switch progress (server/hostSwitch.ts). */
+export type SwitchPhase = 'idle' | 'restoring' | 'warming' | 'starting' | 'started' | 'failed';
+
+export interface SwitchState {
+  phase: SwitchPhase;
+  mode: DemoMode | null;
+  snapshot: string | null;
+  /** When the current phase began (ISO). */
+  since: string | null;
+  run_id: string | null;
+  /** Last line the restore printed, e.g. a Tailscale SSH check URL to approve. */
+  detail: string | null;
+  error: string | null;
+}
 
 export function isDemoMode(value: unknown): value is DemoMode {
   return value === '1' || value === '2';

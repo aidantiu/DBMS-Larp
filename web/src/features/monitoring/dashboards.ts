@@ -168,7 +168,8 @@ export const DASHBOARDS: readonly Dashboard[] = [{
       targets: [{ refId: 'A', expr: `sum(rate(http_request_duration_seconds_count{${API},step="$step"}[1m]))`, legendFormat: 'rps' }] },
   ],
 }, {
-  // The /demo page's raw Prometheus pane (#58): 30 s windows so a 60 s rung shows within it.
+  // The /demo page's raw Prometheus pane (#58). The API is scraped every 2 s, so its panels use 10 s
+  // windows: a 30 s rung settles within it. cAdvisor (5 s) and postgres_exporter (10 s) keep 30 s.
   uid: 'dbms-demo',
   title: 'DBMS / Demo (raw Prometheus)',
   from: 'now-15m',
@@ -177,19 +178,19 @@ export const DASHBOARDS: readonly Dashboard[] = [{
   panels: [
     { id: 1, type: 'timeseries', title: 'Server RPS', gridPos: { x: 0, y: 0, w: 12, h: 6 }, unit: 'reqps', min: 0,
       targets: [
-        { refId: 'A', expr: `sum(rate(http_request_duration_seconds_count{${API}}[30s]))`, legendFormat: 'rps' },
+        { refId: 'A', expr: `sum(rate(http_request_duration_seconds_count{${API}}[10s]))`, legendFormat: 'rps' },
         { refId: 'B', expr: '1000', legendFormat: 'gate 1,000 RPS' },
       ] },
     { id: 2, type: 'timeseries', title: 'Server p95 / p99', gridPos: { x: 12, y: 0, w: 12, h: 6 }, unit: 's', min: 0,
       targets: [
-        { refId: 'A', expr: `histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{${API}}[30s])))`, legendFormat: 'p95' },
-        { refId: 'B', expr: `histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{${API}}[30s])))`, legendFormat: 'p99' },
+        { refId: 'A', expr: `histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{${API}}[10s])))`, legendFormat: 'p95' },
+        { refId: 'B', expr: `histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{${API}}[10s])))`, legendFormat: 'p99' },
         { refId: 'C', expr: '0.2', legendFormat: 'SLO p95 200 ms' },
         { refId: 'D', expr: '0.4', legendFormat: 'SLO p99 400 ms' },
       ] },
     { id: 3, type: 'timeseries', title: 'Error ratio (5xx / all)', gridPos: { x: 0, y: 6, w: 12, h: 6 }, unit: 'percentunit', min: 0,
       targets: [{ refId: 'A', legendFormat: 'errors',
-        expr: `(sum(rate(http_request_duration_seconds_count{${API},status=~"5.."}[30s])) or vector(0)) / clamp_min(sum(rate(http_request_duration_seconds_count{${API}}[30s])), 1e-9)` }] },
+        expr: `(sum(rate(http_request_duration_seconds_count{${API},status=~"5.."}[10s])) or vector(0)) / clamp_min(sum(rate(http_request_duration_seconds_count{${API}}[10s])), 1e-9)` }] },
     { id: 4, type: 'timeseries', title: 'CPU per container (cores)', gridPos: { x: 12, y: 6, w: 12, h: 6 }, unit: 'none', min: 0,
       targets: [{ refId: 'A', expr: `sum by (name) (rate(container_cpu_usage_seconds_total{${SUT},cpu="total"}[30s]))`, legendFormat: '{{name}}' }] },
     { id: 5, type: 'timeseries', title: 'Postgres transactions per second', gridPos: { x: 0, y: 12, w: 12, h: 6 }, unit: 'ops', min: 0,

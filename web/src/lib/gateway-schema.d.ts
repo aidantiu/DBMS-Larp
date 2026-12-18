@@ -440,12 +440,40 @@ export interface paths {
         put?: never;
         /**
          * Start one of the two rehearsed demo presets
-         * @description The browser names a mode only. Mode 2 sends mixed-traffic, mode2,
-         *     ladder 100,200,400,600,800,1000, 60s per rung; Mode 1 sends
-         *     mixed-traffic, mode1, ladder 25,50,100,200, 60s per rung
+         * @description The browser names a mode only. Mode 2 (After) sends mixed-traffic, mode2,
+         *     ladder 100,200,400,600,800,1000, 30s per rung; Mode 1 (Before) sends
+         *     mixed-traffic, mode1, ladder 25,50,100,200, 30s per rung
          *     (web/src/features/demo/presets.ts). Not retried automatically.
+         *
+         *     With the Host A switch on (db_switch), the server answers 202 at once
+         *     and, in the background, restores Host A to the mode's snapshot
+         *     (Before: baseline, After: prepared-A11) with loadtest/pg-snapshot.sh,
+         *     runs a discarded 30 s warm-up, then starts the ladder. Follow it with
+         *     GET /demo-runner/switch. 409 while a switch, run-step.sh or
+         *     run-ablation.sh is using Host A.
          */
         post: operations["demoStartRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/demo-runner/switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Progress of the Before / After database switch on Host A
+         * @description restoring → warming → starting → started (run_id set), or failed
+         *     (error set). Kept in the demo server's memory; idle after a restart.
+         */
+        get: operations["demoSwitch"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -522,6 +550,24 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        DemoSwitch: {
+            /** @enum {string} */
+            phase: "idle" | "restoring" | "warming" | "starting" | "started" | "failed";
+            /** @enum {string|null} */
+            mode: "1" | "2" | null;
+            /** @description baseline (Before) or prepared-A11 (After). */
+            snapshot: string | null;
+            /**
+             * Format: date-time
+             * @description When the current phase began.
+             */
+            since: string | null;
+            /** @description The measured run, once started. */
+            run_id: string | null;
+            /** @description Last line the restore printed, such as a Tailscale SSH check URL to approve. */
+            detail: string | null;
+            error: string | null;
+        };
         Error: {
             /** @description Human-readable failure; do not expose secrets or SQL parameters. */
             error: string;
@@ -1373,6 +1419,11 @@ export interface operations {
                 content: {
                     "application/json": {
                         runner_configured: boolean;
+                        /**
+                         * @description Whether a start first restores Host A to the mode's snapshot (#64).
+                         *     Off with DEMO_DB_SWITCH=off.
+                         */
+                        db_switch: boolean;
                     };
                 };
             };
@@ -1396,9 +1447,48 @@ export interface operations {
         };
         responses: {
             201: components["responses"]["201-2"];
+            /** @description The Host A switch started; the body is its state. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoSwitch"];
+                };
+            };
             409: components["responses"]["409"];
             /** @description K6_RUNNER_HMAC_KEY is not configured on this server. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Failure"];
+        };
+    };
+    demoSwitch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current switch state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoSwitch"];
+                };
+            };
+            /** @description The switch is off (DEMO_DB_SWITCH=off). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

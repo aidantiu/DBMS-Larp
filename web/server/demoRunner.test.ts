@@ -18,7 +18,7 @@ describe('demo runner proxy', () => {
     const [target, init] = fetchImpl.mock.calls[0];
     expect(target).toBe('http://runner.test:7070/runs');
     const body = String(init?.body);
-    expect(JSON.parse(body)).toEqual({ preset: 'mixed-traffic', mode_or_step: 'mode1', rate_ladder: [25, 50, 100, 200], duration: '60s' });
+    expect(JSON.parse(body)).toEqual({ preset: 'mixed-traffic', mode_or_step: 'mode1', rate_ladder: [25, 50, 100, 200], duration: '30s' });
     const headers = init?.headers as Record<string, string>;
     expect(headers['X-Nonce']).toMatch(/^[0-9a-f]{32}$/);
     const expected = createHmac('sha256', 'k').update(`${headers['X-Timestamp']}\n${headers['X-Nonce']}\nPOST\n/runs\n${body}`).digest('hex');
@@ -70,7 +70,7 @@ describe('demo runner proxy', () => {
 
   it('reports a missing key as unconfigured and a wrong key as a 502', async () => {
     expect(runnerFromEnv({ RUNNER_URL: 'http://x' })).toBeNull();
-    expect(await handleDemo('GET', url('/demo-runner/config'), page, '127.0.0.1', '', null)).toEqual({ status: 200, body: { runner_configured: false } });
+    expect(await handleDemo('GET', url('/demo-runner/config'), page, '127.0.0.1', '', null)).toEqual({ status: 200, body: { runner_configured: false, db_switch: false } });
     expect((await handleDemo('POST', url('/demo-runner/runs'), page, '127.0.0.1', '{"mode":"2"}', null))?.status).toBe(503);
     const wrongKey = await handleDemo('GET', url('/demo-runner/runs/abc'), page, '127.0.0.1', '', runner, fakeRunner(401, { error: 'unauthorized' }));
     expect(wrongKey?.status).toBe(502);

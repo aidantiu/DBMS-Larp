@@ -11,8 +11,8 @@ import { dashboardByUid, type QueryPanel } from '../monitoring/dashboards';
 import { formatUnit } from '../monitoring/format';
 import { placePanel, QueryPanelView } from '../monitoring/MonitoringPage';
 import { queryTarget } from '../monitoring/api';
-import { cancelDemoRun, getDemoConfig, getDemoRun, startDemoRun, streamDemoRun } from './api';
-import { DEMO_PRESETS, GATE, HOST_A_SPEC, type DemoMode } from './presets';
+import { cancelDemoRun, getDemoConfig, getDemoRun, getDemoSwitch, startDemoRun, streamDemoRun } from './api';
+import { DEMO_PRESETS, GATE, HOST_A_SPEC, warmUpRequest, type DemoMode, type SwitchState } from './presets';
 import { currentRung, readRung, rungWindows, type RungReading } from './rungs';
 import '../monitoring/monitoring.css';
 import './demo.css';
@@ -46,6 +46,16 @@ function useNow(active: boolean): number {
 }
 
 const seconds = (iso: string | null | undefined) => iso ? Date.parse(iso) / 1000 : null;
+
+const SWITCH_POLL_MS = 1000;
+const switchActive = (state: SwitchState | undefined) => state?.phase === 'restoring' || state?.phase === 'warming' || state?.phase === 'starting';
+
+function switchText(state: SwitchState): string {
+  const preset = state.mode ? DEMO_PRESETS[state.mode] : null;
+  if (state.phase === 'restoring') return `Restoring snapshot ${state.snapshot} on Host A (Postgres and the API restart)…`;
+  if (state.phase === 'warming') return `Warming up ${preset ? warmUpRequest(preset).rate_ladder[0] : '?'} RPS for 30 s (discarded)…`;
+  return 'Starting the ladder…';
+}
 
 function clock(total: number): string {
   const whole = Math.max(0, Math.floor(total));
@@ -118,6 +128,7 @@ export function DemoPage({ isMock }: { isMock: boolean }) {
   const [mode, setMode] = useState<DemoMode>('2');
   const [observed, setObserved] = useState<Observed | null>(storedRun);
   const [starting, setStarting] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<unknown>(null);
@@ -132,9 +143,32 @@ export function DemoPage({ isMock }: { isMock: boolean }) {
     refetchInterval: query => query.state.data?.status === 'running' ? REFRESH_MS : false,
     retry: false,
   });
+  const dbSwitch = config.data?.db_switch === true;
+  const hostSwitch = useQuery({
+    queryKey: ['demo', 'switch'],
+    queryFn: ({ signal }) => getDemoSwitch(signal),
+    enabled: dbSwitch,
+    refetchInterval: query => switching || switchActive(query.state.data) ? SWITCH_POLL_MS : false,
+    retry: false,
+  });
+  const switchState = hostSwitch.data;
   const run = record.data;
   const running = run?.status === 'running';
-  const now = useNow(running);
+  const now = useNow(running || switching);
+
+  // Follow a switch this page started, or one already under way when the page (re)loaded.
+  useEffect(() => {
+    if (!switchState) return;
+    if (switchActive(switchState)) { setSwitching(true); return; }
+    if (!switching) return;
+    setSwitching(false);
+    if (switchState.phase === 'started' && switchState.run_id) {
+      queryClient.removeQueries({ queryKey: ['demo', 'run', switchState.run_id] });
+      setObserved({ id: switchState.run_id, own: true });
+    } else if (switchState.phase === 'failed') {
+      setActionError(new Error(switchState.error ?? 'The Host A switch failed.'));
+    }
+  }, [switchState, switching, queryClient]);
 
   useEffect(() => {
     if (observed) sessionStorage.setItem(STORAGE_KEY, JSON.stringify(observed));
@@ -181,10 +215,15 @@ export function DemoPage({ isMock }: { isMock: boolean }) {
     setNotice(null);
     setSample(null);
     try {
-      const { id } = await startDemoRun(mode);
+      const started = await startDemoRun(mode);
+      if ('phase' in started) {
+        queryClient.setQueryData(['demo', 'switch'], started);
+        setSwitching(true);
+        return;
+      }
       // A restarted runner forgets old IDs; never show a cached record or error for a new run.
-      queryClient.removeQueries({ queryKey: ['demo', 'run', id] });
-      setObserved({ id, own: true });
+      queryClient.removeQueries({ queryKey: ['demo', 'run', started.id] });
+      setObserved({ id: started.id, own: true });
     } catch (error) {
       const active = error instanceof ApiError && error.status === 409 ? activeRunIdFromBody(error.body) : null;
       if (active) {
@@ -214,7 +253,7 @@ export function DemoPage({ isMock }: { isMock: boolean }) {
   }
 
   const configured = config.data?.runner_configured === true;
-  const busy = starting || running;
+  const busy = starting || running || switching;
   const grafana = dashboardByUid('dbms-host-a')!;
   const demo = dashboardByUid('dbms-demo')!;
   const grafanaLink = startedAt !== null ? grafanaRangeLink(startedAt - 60, running ? null : (finishedAt ?? null)) : grafanaRangeLink(now - RANGE_SECONDS, null);
@@ -229,21 +268,27 @@ export function DemoPage({ isMock }: { isMock: boolean }) {
       </div>
       <div className="demo-controls">
         <fieldset className="demo-modes" disabled={busy}>
-          <legend>Request mode</legend>
-          {(['2', '1'] as const).map(value => <label key={value}>
+          <legend>Database</legend>
+          {(['1', '2'] as const).map(value => <label key={value}>
             <input type="radio" name="demo-mode" value={value} checked={mode === value} onChange={() => setMode(value)} />
             <span><b>{DEMO_PRESETS[value].label}</b><small>{DEMO_PRESETS[value].request.rate_ladder.join(', ')} RPS · {DEMO_PRESETS[value].request.duration} per rung</small></span>
           </label>)}
         </fieldset>
         <div className="demo-buttons">
-          <button type="button" className="button" disabled={!configured || busy} onClick={() => void start()}><PlayIcon />{starting ? 'Starting…' : 'Start load test'}</button>
+          <button type="button" className="button" disabled={!configured || busy} onClick={() => void start()}><PlayIcon />{switching ? 'Switching…' : starting ? 'Starting…' : 'Start load test'}</button>
           {running && observed?.own && <button type="button" className="button danger" disabled={stopping} onClick={() => void stop()}><StopIcon />{stopping ? 'Stopping…' : 'Stop'}</button>}
         </div>
       </div>
     </header>
 
     {isMock && <p className="monitor-banner" role="note"><strong>SYNTHETIC — not benchmark evidence.</strong> Mock mode runs a compressed fake ladder and generated series; no k6, runner or Prometheus is involved.</p>}
-    <p className="muted demo-caveat">The mode sets the X-DB-Mode header only. Whatever schema state Host A holds is what gets measured: prepare it with <code>loadtest/run-step.sh</code> or a snapshot restore first.</p>
+    {dbSwitch
+      ? <p className="muted demo-caveat">Each start first restores Host A to the matching database: Before uses snapshot <code>{DEMO_PRESETS['1'].snapshot}</code> (A0, bloated), After uses <code>{DEMO_PRESETS['2'].snapshot}</code> (A11). Then a 30 s warm-up runs and is discarded, and the ladder starts.</p>
+      : <p className="muted demo-caveat">The Host A switch is off (DEMO_DB_SWITCH=off): the mode sets the X-DB-Mode header only, and whatever schema state Host A holds is what gets measured.</p>}
+    {switching && switchState && switchActive(switchState) && <div className="demo-notice" role="status">
+      <b>{switchText(switchState)}</b> {switchState.since && clock(now - seconds(switchState.since)!)}
+      {switchState.phase === 'restoring' && switchState.detail && <div><code>{switchState.detail}</code></div>}
+    </div>}
     {config.error != null && <p className="demo-alert" role="alert">{errorMessage(config.error)}</p>}
     {config.data && !configured && <p className="demo-alert" role="alert">Load-test control is not configured. Set K6_RUNNER_HMAC_KEY (and RUNNER_URL if the runner is not on localhost:7070) in loadtest/.env or web/.env.local, then restart the dev server.</p>}
     {actionError != null && <p className="demo-alert" role="alert">{errorMessage(actionError)}</p>}
@@ -298,7 +343,7 @@ export function DemoPage({ isMock }: { isMock: boolean }) {
       </section>
       <section aria-label="Raw Prometheus queries">
         <header className="demo-pane-head"><h2>Prometheus · raw queries</h2></header>
-        <p className="muted demo-pane-note">Exactly what is measured: the API's <code>http_request_duration_seconds</code>, cAdvisor and postgres_exporter, 30 s windows.</p>
+        <p className="muted demo-pane-note">Exactly what is measured: the API's <code>http_request_duration_seconds</code>, 10 s windows (scraped every 2 s); cAdvisor and postgres_exporter, 30 s windows.</p>
         {demo.panels.map(item => {
           const panel = item as QueryPanel;
           return <div key={panel.id} className="demo-raw">

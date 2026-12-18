@@ -1,6 +1,6 @@
 import { ApiError, readRunStream } from '../../lib/http';
 import type { RunEvent, RunRecord } from '../../lib/models';
-import type { DemoMode } from './presets';
+import type { DemoMode, SwitchState } from './presets';
 
 // Same-origin demo routes (server/demoRunner.ts). The browser names a mode; the server holds the
 // runner key and builds the request body.
@@ -26,8 +26,10 @@ async function send<T>(path: string, init: { method?: 'GET' | 'POST'; signal?: A
 
 const runPath = (id: string) => `/demo-runner/runs/${encodeURIComponent(id)}`;
 
-export const getDemoConfig = (signal?: AbortSignal) => send<{ runner_configured: boolean }>('/demo-runner/config', { signal });
-export const startDemoRun = (mode: DemoMode) => send<{ id: string }>('/demo-runner/runs', { method: 'POST', body: { mode } });
+export const getDemoConfig = (signal?: AbortSignal) => send<{ runner_configured: boolean; db_switch: boolean }>('/demo-runner/config', { signal });
+/** With the Host A switch on, the server answers 202 and the switch state; without it, the runner's `{id}`. */
+export const startDemoRun = (mode: DemoMode) => send<{ id: string } | SwitchState>('/demo-runner/runs', { method: 'POST', body: { mode } });
+export const getDemoSwitch = (signal?: AbortSignal) => send<SwitchState>('/demo-runner/switch', { signal });
 export const getDemoRun = (id: string, signal?: AbortSignal) => send<RunRecord>(runPath(id), { signal });
 export const cancelDemoRun = (id: string) => send<RunRecord>(`${runPath(id)}/cancel`, { method: 'POST' });
 
