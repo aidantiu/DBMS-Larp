@@ -360,6 +360,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitoring/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run one dashboard panel query against Prometheus
+         * @description Resolves dashboard/panel/ref to the registry PromQL, interpolates the
+         *     dashboard variables (regex matchers: values regex- and string-escaped,
+         *     All is `.*`; exact matchers: exactly one value) and calls Prometheus
+         *     `query_range`, or `query` at `end` for instant (table) targets. The
+         *     Prometheus JSON answer and status are forwarded unchanged. Ranges are
+         *     limited to 7 days and 11,000 points.
+         */
+        get: operations["monitoringQuery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitoring/labels/{variable}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the values of one dashboard variable
+         * @description Calls Prometheus `/api/v1/label/<label>/values` with the variable's fixed series selector (Grafana label_values).
+         */
+        get: operations["monitoringVariableValues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -515,6 +560,39 @@ export interface components {
                 "application/json": {
                     error: string;
                     id: components["schemas"]["RunId"];
+                };
+            };
+        };
+        /** @description Prometheus HTTP API answer, forwarded unchanged (`data` is a matrix, vector, scalar or label-value list). */
+        Prometheus: {
+            headers: {
+                "Cache-Control"?: "no-store";
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @constant */
+                    status: "success";
+                    data: unknown;
+                };
+            };
+        };
+        /**
+         * @description Prometheus-style error. 400 for a query outside the registry, a bad
+         *     variable value or range; 403 for a cross-site request; 404 for an
+         *     unknown dashboard, panel route or variable; 502 when Prometheus or the
+         *     Grafana datasource proxy is unreachable or rejects the server's
+         *     credentials; 503 when no upstream is configured; 504 on timeout.
+         */
+        MonitoringFailure: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @constant */
+                    status: "error";
+                    error: string;
                 };
             };
         };
@@ -1090,6 +1168,58 @@ export interface operations {
             200: components["responses"]["200-9"];
             400: components["responses"]["Failure"];
             default: components["responses"]["Failure"];
+        };
+    };
+    monitoringQuery: {
+        parameters: {
+            query: {
+                dashboard: "dbms-host-a";
+                panel: number;
+                /** @description Target refId within the panel. */
+                ref: string;
+                /** @description Unix seconds. */
+                start: number;
+                /** @description Unix seconds after start. */
+                end: number;
+                /** @description Resolution in seconds (at least 1); ignored for instant targets. */
+                step: number;
+                /** @description Repeatable dashboard variable value (`var-<name>`, as in Grafana URLs); absent or `$__all` means All. */
+                "var-mode"?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Prometheus"];
+            400: components["responses"]["MonitoringFailure"];
+            403: components["responses"]["MonitoringFailure"];
+            404: components["responses"]["MonitoringFailure"];
+            503: components["responses"]["MonitoringFailure"];
+            default: components["responses"]["MonitoringFailure"];
+        };
+    };
+    monitoringVariableValues: {
+        parameters: {
+            query: {
+                dashboard: "dbms-host-a";
+                start: number;
+                end: number;
+            };
+            header?: never;
+            path: {
+                variable: "mode" | "route" | "step";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Prometheus"];
+            400: components["responses"]["MonitoringFailure"];
+            404: components["responses"]["MonitoringFailure"];
+            503: components["responses"]["MonitoringFailure"];
+            default: components["responses"]["MonitoringFailure"];
         };
     };
 }
