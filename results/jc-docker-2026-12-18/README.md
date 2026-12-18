@@ -59,3 +59,5 @@ The SQL suite creates/drops `jc_sql_test_*` databases; API integration tests use
 ## Remaining acceptance
 
 This is synthetic fixture correctness evidence. Ethan's approved paired seed/provenance/IDs, full-seed sizes and bloat, physical baseline restore, full-size A6/A8 timings, throughput/latency gates and partition/bucket cost conclusions remain pending. Aidan owns Host A operations; its amended policy is off by default. Issues #13/#20 remain open, and the deep-history exercise still needs peer acceptance. Jerico's final measured analysis depends on the real runs.
+
+Subsequent 18 December update: Aidan loaded the full-size synthetic fallback in #61 and closed #13. #20 can proceed once the actual run bundles are shared. The [current handoff](../../docs/reviews/2026-12-18-full-seed-evidence-handoff.md) records that change; this directory preserves the earlier fixture run and its original scope.
