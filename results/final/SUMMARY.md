@@ -47,7 +47,7 @@ Knee per step (highest rung passing p95 < 200 ms): A0–A7 below 100 RPS; A8, A8
 | 800 | 357 | 9,337 | 12,677 | 0% | FAIL |
 | 1000 | 212 | 5,977 | 11,957 | 0% | FAIL |
 
-Knee = 300 RPS (A11 without pool 16 + gzip: 200). 1,000 RPS not reached, so the ADR-0030 fallback applies: gate = 70% × 300 = **210 RPS**.
+Knee = 300 RPS. A11 without pool 16 and gzip reached 200; both changed together, so neither is credited alone. 1,000 RPS not reached, so the ADR-0030 fallback applies: gate = 70% × 300 = **210 RPS**.
 
 ## Gate (A11 + pool 16 + gzip, 210 RPS, 5 min, fresh snapshot each run)
 
