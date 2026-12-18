@@ -16,8 +16,8 @@ export function currentRung(windows: readonly RungWindow[], now: number): number
   return rung ? rung.index : null;
 }
 
-/** The 30 s rate windows need this long into a rung before they describe only that rung. */
-export const SETTLE_SECONDS = 30;
+/** The 10 s rate windows (dbms-demo panels 1–3), plus k6 start-up and scrape lag, need this long into a rung before they describe only that rung. */
+export const SETTLE_SECONDS = 15;
 
 export type Verdict = 'waiting' | 'measuring' | 'pass' | 'fail' | 'no-data' | 'stopped' | 'not-run';
 

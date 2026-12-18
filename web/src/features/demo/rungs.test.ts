@@ -25,11 +25,11 @@ describe('ladder rungs', () => {
     expect(readRung(windows[1], series, start + 200)).toMatchObject({ verdict: 'fail', rps: 700 });
   });
 
-  it('ignores the first 30 s and the boundary sample that belongs to the next rung', () => {
+  it('ignores the first 15 s and the boundary sample that belongs to the next rung', () => {
     // A ramp-in spike before settling and a slow sample exactly at the boundary must not fail rung 1.
     const series = {
       rps: flat(() => 100),
-      p95: flat(time => time < start + 30 || time === start + 60 ? 2 : 0.05),
+      p95: flat(time => time < start + 15 || time === start + 60 ? 2 : 0.05),
       errors: flat(() => 0),
     };
     expect(readRung(windows[0], series, start + 200).verdict).toBe('pass');

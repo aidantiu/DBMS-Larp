@@ -1,9 +1,11 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import type { Plugin } from 'vite';
 import { DEMO_PRESETS, isDemoMode } from '../src/features/demo/presets.ts';
+import { HostSwitch, hostAFromEnv, otherHostAUsers, sshRestore } from './hostSwitch.ts';
 
 // Fixed-route runner control for the /demo page (#58), served by the Vite dev and preview
 // servers on Aidan's laptop until the ADR-0027 gateway takes over. The browser chooses one of
@@ -91,7 +93,8 @@ async function json(response: Response): Promise<DemoResult> {
 
 /**
  * GET  /demo-runner/config
- * POST /demo-runner/runs              {"mode":"1"|"2"}
+ * POST /demo-runner/runs              {"mode":"1"|"2"}: with a Host A switch, 202 and the switch state
+ * GET  /demo-runner/switch            restore → warm-up → ladder progress (#64)
  * GET  /demo-runner/runs/{id}
  * GET  /demo-runner/runs/{id}/stream  (SSE, passed through unbuffered)
  * POST /demo-runner/runs/{id}/cancel
@@ -99,14 +102,14 @@ async function json(response: Response): Promise<DemoResult> {
  */
 export async function handleDemo(
   method: string, url: URL, headers: Headers, remoteAddress: string | undefined, body: string,
-  runner: Runner | null, fetchImpl: typeof fetch = fetch,
+  runner: Runner | null, fetchImpl: typeof fetch = fetch, hostSwitch: HostSwitch | null = null,
 ): Promise<DemoResult | null> {
   if (!url.pathname.startsWith('/demo-runner/')) return null;
   try {
     guard(method, headers, remoteAddress);
     if (url.pathname === '/demo-runner/config') {
       if (method !== 'GET') throw new Rejected(405, 'Read-only route.');
-      return { status: 200, body: { runner_configured: runner !== null } };
+      return { status: 200, body: { runner_configured: runner !== null, db_switch: runner !== null && hostSwitch !== null } };
     }
     if (!runner) return fail(503, 'Load-test control is not configured. Set K6_RUNNER_HMAC_KEY (and RUNNER_URL if not localhost:7070) in loadtest/.env or web/.env.local, and restart.');
 
@@ -115,7 +118,14 @@ export async function handleDemo(
       let mode: unknown;
       try { mode = (JSON.parse(body) as { mode?: unknown }).mode; } catch { throw new Rejected(400, 'Send {"mode":"1"} or {"mode":"2"}.'); }
       if (!isDemoMode(mode)) throw new Rejected(400, 'mode must be "1" or "2".');
+      if (hostSwitch) return await hostSwitch.begin(mode);
       return await json(await call(runner, 'POST', '/runs', JSON.stringify(DEMO_PRESETS[mode].request), fetchImpl));
+    }
+
+    if (url.pathname === '/demo-runner/switch') {
+      if (method !== 'GET') throw new Rejected(405, 'Read-only route.');
+      if (!hostSwitch) throw new Rejected(404, 'The Host A database switch is off (DEMO_DB_SWITCH=off).');
+      return { status: 200, body: hostSwitch.current() };
     }
 
     const match = /^\/demo-runner\/runs\/([^/]+)(\/stream|\/cancel)?$/.exec(url.pathname);
@@ -153,12 +163,12 @@ function readBody(req: IncomingMessage): Promise<string> {
   return promise;
 }
 
-function middleware(runner: Runner | null) {
+function middleware(runner: Runner | null, hostSwitch: HostSwitch | null) {
   return (req: IncomingMessage, res: ServerResponse, next: (error?: unknown) => void) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     if (!url.pathname.startsWith('/demo-runner/')) { next(); return; }
     readBody(req)
-      .then(body => handleDemo(req.method ?? 'GET', url, req.headers, req.socket.remoteAddress, body, runner))
+      .then(body => handleDemo(req.method ?? 'GET', url, req.headers, req.socket.remoteAddress, body, runner, fetch, hostSwitch))
       .catch((error: unknown) => {
         if (error instanceof Rejected) return fail(error.status, error.message);
         throw error;
@@ -187,9 +197,17 @@ function middleware(runner: Runner | null) {
 /** Serves the demo runner routes from `vite` and `vite preview`. */
 export function demoRunner(env: Env): Plugin {
   const runner = runnerFromEnv(env);
+  const host = hostAFromEnv(env);
+  const hostSwitch = runner && host ? new HostSwitch({
+    restore: sshRestore(host),
+    busy: otherHostAUsers,
+    startRun: async body => await json(await call(runner, 'POST', '/runs', JSON.stringify(body), fetch)) as { status: number; body: unknown },
+    getRun: async id => await json(await call(runner, 'GET', `/runs/${id}`, '', fetch)) as { status: number; body: unknown },
+    sleep: ms => sleep(ms),
+  }) : null;
   return {
     name: 'dbms-demo-runner',
-    configureServer(server) { server.middlewares.use(middleware(runner)); },
-    configurePreviewServer(server) { server.middlewares.use(middleware(runner)); },
+    configureServer(server) { server.middlewares.use(middleware(runner, hostSwitch)); },
+    configurePreviewServer(server) { server.middlewares.use(middleware(runner, hostSwitch)); },
   };
 }

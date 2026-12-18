@@ -519,10 +519,15 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [runner_configured]
+                required: [runner_configured, db_switch]
                 properties:
                   runner_configured:
                     type: boolean
+                  db_switch:
+                    type: boolean
+                    description: |
+                      Whether a start first restores Host A to the mode's snapshot (#64).
+                      Off with DEMO_DB_SWITCH=off.
         '403':
           $ref: '#/components/responses/Failure'
   /demo-runner/runs:
@@ -531,10 +536,17 @@ paths:
       tags: [Demo runner]
       summary: Start one of the two rehearsed demo presets
       description: |
-        The browser names a mode only. Mode 2 sends mixed-traffic, mode2,
-        ladder 100,200,400,600,800,1000, 60s per rung; Mode 1 sends
-        mixed-traffic, mode1, ladder 25,50,100,200, 60s per rung
+        The browser names a mode only. Mode 2 (After) sends mixed-traffic, mode2,
+        ladder 100,200,400,600,800,1000, 30s per rung; Mode 1 (Before) sends
+        mixed-traffic, mode1, ladder 25,50,100,200, 30s per rung
         (web/src/features/demo/presets.ts). Not retried automatically.
+
+        With the Host A switch on (db_switch), the server answers 202 at once
+        and, in the background, restores Host A to the mode's snapshot
+        (Before: baseline, After: prepared-A11) with loadtest/pg-snapshot.sh,
+        runs a discarded 30 s warm-up, then starts the ladder. Follow it with
+        GET /demo-runner/switch. 409 while a switch, run-step.sh or
+        run-ablation.sh is using Host A.
       security: []
       requestBody:
         required: true
@@ -551,10 +563,40 @@ paths:
       responses:
         '201':
           $ref: 'openapi.yaml#/paths/~1runs/post/responses/201'
+        '202':
+          description: The Host A switch started; the body is its state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoSwitch'
         '409':
           $ref: 'openapi.yaml#/paths/~1runs/post/responses/409'
         '503':
           description: K6_RUNNER_HMAC_KEY is not configured on this server.
+          content:
+            application/json:
+              schema:
+                $ref: 'openapi.yaml#/components/schemas/Error'
+        default:
+          $ref: '#/components/responses/Failure'
+  /demo-runner/switch:
+    get:
+      operationId: demoSwitch
+      tags: [Demo runner]
+      summary: Progress of the Before / After database switch on Host A
+      description: |
+        restoring → warming → starting → started (run_id set), or failed
+        (error set). Kept in the demo server's memory; idle after a restart.
+      security: []
+      responses:
+        '200':
+          description: Current switch state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoSwitch'
+        '404':
+          description: The switch is off (DEMO_DB_SWITCH=off).
           content:
             application/json:
               schema:
@@ -630,6 +672,32 @@ components:
       description: Session-bound CSRF token returned only by a trusted same-origin GET /session.
     DemoUserId:
       $ref: 'openapi.yaml#/components/securitySchemes/DemoUserId'
+  schemas:
+    DemoSwitch:
+      type: object
+      required: [phase, mode, snapshot, since, run_id, detail, error]
+      properties:
+        phase:
+          type: string
+          enum: [idle, restoring, warming, starting, started, failed]
+        mode:
+          type: [string, 'null']
+          enum: ['1', '2', null]
+        snapshot:
+          type: [string, 'null']
+          description: baseline (Before) or prepared-A11 (After).
+        since:
+          type: [string, 'null']
+          format: date-time
+          description: When the current phase began.
+        run_id:
+          type: [string, 'null']
+          description: The measured run, once started.
+        detail:
+          type: [string, 'null']
+          description: Last line the restore printed, such as a Tailscale SSH check URL to approve.
+        error:
+          type: [string, 'null']
   responses:
     Prometheus:
       description: Prometheus HTTP API answer, forwarded unchanged (`data` is a matrix, vector, scalar or label-value list).
