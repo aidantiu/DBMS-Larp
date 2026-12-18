@@ -224,7 +224,7 @@ test('/admin links to the Grafana-identical monitoring dashboards with each pane
     .toContainText('sum(rate(http_request_duration_seconds_count{job="dbms-api",mode=~".*",step=~".*",route=~".*"}[1m]))');
 
   // Variables are interpolated into the query the proxy runs.
-  await page.locator('.monitor-variable summary').filter({ hasText: 'mode' }).click();
+  await page.locator('[data-monitor-variable] summary').filter({ hasText: 'mode' }).click();
   const query = page.waitForRequest(request => new URL(request.url()).pathname === '/monitoring/query' && new URL(request.url()).searchParams.getAll('var-mode').includes('2'));
   // The URL update runs in a transition, so assert the settled state instead of using check().
   await page.getByRole('checkbox', { name: '2', exact: true }).click();

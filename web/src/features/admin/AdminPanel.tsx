@@ -5,6 +5,7 @@ import { SettingsButton, WorkspaceBackLink } from '../../components/SettingsDial
 import { PlanInspector } from './PlanInspector';
 import { RunConsole } from './RunConsole';
 import { admin } from './adminStyles';
+import { ui } from '../../lib/styles';
 
 function grafanaUrl(): URL | null {
   const raw = (import.meta.env.VITE_GRAFANA_URL as string | undefined)?.trim();
@@ -32,12 +33,12 @@ export function AdminPanel() {
   const { scope, isMock, configuredModes } = useWorkspace();
   // Keying by user remounts both tools, which cancels their client streams and requests and clears
   // results so nothing from one demo identity is shown under another.
-  return <main className="admin-page">
-    <header className="admin-header">
-      <div className="admin-header-main"><WorkspaceBackLink /><div><h1>Benchmark console</h1>
-        <p className="muted">Query plans and load runs.</p></div></div>
-      <div className="admin-header-actions">
-        <Link to="/admin/metrics" className="button secondary compact"><BarChartIcon />Monitoring dashboards</Link>
+  return <main className={admin.page}>
+    <header className={`${admin.header} max-[760px]:flex-col`}>
+      <div className={admin.headerMain}><WorkspaceBackLink /><div><h1 className={admin.pageTitle}>Benchmark console</h1>
+        <p className={admin.pageSubtitle}>Query plans and load runs.</p></div></div>
+      <div className="flex items-center gap-2">
+        <Link to="/admin/metrics" className={`${ui.secondaryButton} ${ui.compact}`}><BarChartIcon />Monitoring dashboards</Link>
         <SettingsButton />
       </div>
     </header>
