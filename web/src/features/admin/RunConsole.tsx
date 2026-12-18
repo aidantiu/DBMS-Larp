@@ -4,8 +4,8 @@ import { ReloadIcon, StopIcon } from '@radix-ui/react-icons';
 import { ApiError, errorMessage, runnerRequest, streamRun, type RequestScope } from '../../lib/http';
 import { MODE_LABELS, runnerMode, type RunEvent, type RunRecord, type RunRequest } from '../../lib/models';
 import { ErrorState, LoadingRows } from '../../components/ui';
-import { colors } from '../../lib/styles';
-import { admin, badge } from './adminStyles';
+import { adminUi } from './AdminLayout';
+import { admin, tag } from './adminStyles';
 import {
   PRESETS, activeRunIdFromBody, formatErrorRate, formatP95, formatRps, isSyntheticSummary,
   parseRunId, presetById, runModeLabel, validateRunForm, type PresetId, type RunFormErrors,
@@ -254,109 +254,119 @@ export function RunConsole({ scope, isMock }: { scope: RequestScope; isMock: boo
   const summary = record?.summary ?? view?.doneSummary;
   const watching = view !== null && (view.connection === 'streaming' || view.connection === 'connecting');
   const canReconnect = view !== null && !finished && (view.connection === 'interrupted' || view.connection === 'stopped');
-  const synthetic = isMock || isSyntheticSummary(summary);
-  const ladderTop = Math.max(...(validateRunForm({ ladder, hold }).ladder ?? [0]));
+  const syntheticSummary = isSyntheticSummary(summary);
+  const stale = view !== null && view.sample !== null && (view.connection === 'interrupted' || view.connection === 'stopped');
+  const requestPreset = view?.request ? presetById(view.request.preset) : undefined;
   const modeNow = MODE_LABELS[scope.mode];
   const runMode = view ? runModeLabel(view.request?.mode_or_step) : null;
   const modeChanged = view?.request && view.request.mode_or_step !== runnerMode(scope.mode);
 
-  return <section className={admin.panel} aria-labelledby="runner-title">
-    <div className={admin.panelHead}>
-      <h2 id="runner-title" className={admin.panelTitle}>Load runner</h2>
-      {synthetic && <span className={badge('synthetic')} data-tone="synthetic">Synthetic mock run, not benchmark evidence</span>}
-    </div>
-    <p className={admin.panelCopy}>Client-side k6 metrics. The server-side gate is measured separately. Selecting a mode never applies migrations.</p>
+  return <section className={adminUi.section} aria-labelledby="runner-title">
+    <h2 id="runner-title" className={adminUi.sectionTitle}>Load runner</h2>
+    <div className={admin.tool}>
+      <div className={admin.inputs}>
+        <form className={admin.fields} onSubmit={event => void submit(event)} noValidate>
+          <label className={admin.label}>Preset
+            <select className={admin.select} value={presetId} onChange={event => changePreset(event.target.value as PresetId)}>
+              {PRESETS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+            </select>
+          </label>
+          <div className={admin.field}>
+            <label className={admin.label}>Rate ladder ({preset.unit})
+              <input value={ladder} onChange={event => setLadder(event.target.value)} className={admin.input} autoComplete="off" spellCheck={false}
+                aria-invalid={errors.ladder ? true : undefined} aria-describedby={errors.ladder ? 'ladder-error' : undefined} />
+            </label>
+            {errors.ladder && <p id="ladder-error" className={admin.fieldError} role="alert">{errors.ladder}</p>}
+          </div>
+          <div className={admin.field}>
+            <label className={admin.label}>Hold per step
+              <input value={hold} onChange={event => setHold(event.target.value)} className={admin.input} autoComplete="off" spellCheck={false}
+                aria-invalid={errors.hold ? true : undefined} aria-describedby={errors.hold ? 'hold-error' : undefined} />
+            </label>
+            {errors.hold && <p id="hold-error" className={admin.fieldError} role="alert">{errors.hold}</p>}
+          </div>
+          <div className={admin.readout}><span id="run-mode-label">Request mode</span>
+            <output aria-labelledby="run-mode-label" className={admin.readoutValue}>{modeNow}</output>
+          </div>
+          <button className={admin.primary} type="submit" disabled={start.phase === 'starting' || watching}>
+            {start.phase === 'starting' ? 'Starting run…' : isMock ? 'Simulate load run' : 'Start load run'}
+          </button>
+        </form>
 
-    <form className={admin.runForm} onSubmit={event => void submit(event)} noValidate>
-      <label className={admin.field}>Preset
-        <select className={admin.select} value={presetId} onChange={event => changePreset(event.target.value as PresetId)}>
-          {PRESETS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-        </select>
-      </label>
-      <label className={admin.field}>Rate ladder ({preset.unit})
-        <input value={ladder} onChange={event => setLadder(event.target.value)} className={admin.input} autoComplete="off" spellCheck={false}
-          aria-invalid={errors.ladder ? true : undefined} aria-describedby={errors.ladder ? 'ladder-error' : 'preset-hint'} />
-      </label>
-      <label className={admin.field}>Hold per step
-        <input value={hold} onChange={event => setHold(event.target.value)} className={admin.input} autoComplete="off" spellCheck={false}
-          aria-invalid={errors.hold ? true : undefined} aria-describedby={errors.hold ? 'hold-error' : undefined} />
-      </label>
-      <div className={admin.field}><span id="run-mode-label">Request mode</span>
-        <output aria-labelledby="run-mode-label" className={admin.readonlyValue}>{modeNow}</output>
-      </div>
-      <button className={admin.formButton} type="submit" disabled={start.phase === 'starting' || watching}>
-        {start.phase === 'starting' ? 'Starting run…' : isMock ? 'Simulate load run' : 'Start load run'}
-      </button>
-    </form>
-    {errors.ladder && <p id="ladder-error" className={admin.fieldError} role="alert">{errors.ladder}</p>}
-    {errors.hold && <p id="hold-error" className={admin.fieldError} role="alert">{errors.hold}</p>}
-    <p id="preset-hint" className={admin.hintMuted}>
-      ADR-0025 default for {preset.label.toLowerCase()}: {preset.adrRate.toLocaleString('en-US')} {preset.unit} ({preset.adrConstant}). {preset.target}
-      {ladderTop > preset.adrRate && ` The top rung of ${ladderTop.toLocaleString('en-US')} exceeds that default.`}
-      {watching && ' A run is being watched; wait for it to finish before starting another.'}
-    </p>
-
-    {start.phase === 'conflict' && <div className={admin.alert} role="alert">
-      <strong>A run is already active.</strong>
-      <p className={admin.alertCopy}>The runner allows one run at a time, so nothing was started.
-        {start.activeId ? <> The active run is <code>{start.activeId}</code>.</> : ' The reply did not name the active run; enter its run ID below.'}</p>
-      {start.activeId && <button type="button" className={admin.alertButton} onClick={() => void observe(start.activeId!)}>Observe existing run</button>}
-    </div>}
-    {start.phase === 'rejected' && <ErrorState error={start.error} title="The runner rejected this run" />}
-    {start.phase === 'ambiguous' && <div className={admin.alert} role="alert">
-      <strong>The start request did not finish cleanly.</strong>
-      <p className={admin.alertCopy}>{errorMessage(start.error)} A run may have started. It was not retried. If you have its run ID, observe it below; otherwise starting again is safe, because the runner refuses a second active run and names the existing one.</p>
-    </div>}
-
-    <form className={admin.lookup} onSubmit={submitLookup} noValidate>
-      <label className={admin.lookupField}>Observe a run by ID
-        <input value={lookupId} onChange={event => { setLookupId(event.target.value); setLookupError(''); }} className={admin.codeInput} autoComplete="off" spellCheck={false}
-          placeholder="20261215T120000Z-000001" aria-invalid={lookupError ? true : undefined} aria-describedby={lookupError ? 'lookup-error' : undefined} />
-      </label>
-      <button type="submit" className={admin.lookupButton}>Observe run</button>
-    </form>
-    {lookupError && <p id="lookup-error" className={admin.fieldError} role="alert">{lookupError}</p>}
-    {urlRun && !view && parseRunId(urlRun) !== urlRun && <p className={admin.fieldError} role="alert">The run ID in the address is not valid. Enter a run ID above.</p>}
-
-    <div className={admin.runState}>
-      {view ? <>
-        <div className={admin.runLine}>
-          <span className={admin.runId}>{view.id}</span>
-          <span>{runMode}</span>
-          {view.request && <span>{presetById(view.request.preset)?.label ?? view.request.preset} · {view.request.rate_ladder.join(', ')} {presetById(view.request.preset)?.unit ?? 'RPS'} · {view.request.duration} per step</span>}
-          {record && <span className={badge(record.status)} data-tone={record.status}>{record.status}</span>}
-        </div>
-        {modeChanged && <p className={admin.hintMuted}>This run keeps its original mode. The workspace selector is now {modeNow}.</p>}
-        <p className={admin.status} role="status">{describeStatus(view)}</p>
-        {view.reading && !record && <LoadingRows label="Reading run status" />}
-        <dl className={admin.metrics}>
-          <div><dt className={admin.metricLabel}>Requests / second</dt><dd className={view.sample ? admin.metricValue : admin.metricWaiting} data-waiting={!view.sample}>{view.sample ? formatRps(view.sample) : 'Waiting'}</dd></div>
-          <div><dt className={admin.metricLabel}>Client p95</dt><dd className={view.sample ? admin.metricValue : admin.metricWaiting} data-waiting={!view.sample}>{view.sample ? formatP95(view.sample) : 'Waiting'}</dd></div>
-          <div><dt className={admin.metricLabel}>Error rate</dt><dd className={view.sample ? admin.metricValue : admin.metricWaiting} data-waiting={!view.sample}>{view.sample ? formatErrorRate(view.sample) : 'Waiting'}</dd></div>
-        </dl>
-        <p className={view.sample !== null && (view.connection === 'interrupted' || view.connection === 'stopped') ? admin.hintStale : admin.hintMuted} data-stale={view.sample !== null && (view.connection === 'interrupted' || view.connection === 'stopped')}>
-          {sampleCaption(view)}
-        </p>
-        {view.notice && <p className={admin.hint} role="status">{view.notice}</p>}
-        {view.streamError != null && <div className={admin.stateAlert}><ErrorState error={view.streamError} title="Metric stream interrupted" /></div>}
-        {view.statusError != null && <div className={admin.stateAlert}><ErrorState error={view.statusError} title="Could not read run status" onRetry={() => void checkStatus(view.id)} /></div>}
-        <div className={admin.actions}>
-          <button type="button" className={admin.secondaryCompact} onClick={() => void checkStatus(view.id)} disabled={view.reading}><ReloadIcon />Check status</button>
-          {canReconnect && <button type="button" className={admin.secondaryCompact} onClick={() => void stream(view.id)}>Reconnect stream</button>}
-          {watching && <button type="button" className={admin.secondaryCompact} onClick={() => stopWatching(view.id)}><StopIcon />Stop watching</button>}
-          <button type="button" className={admin.quietCompact} onClick={forget}>Forget run</button>
-        </div>
-        {(finished || (view.connection === 'closed' && summary !== undefined)) && <div className={admin.final}>
-          <h3 className={admin.finalTitle}>Final {record ? `status: ${record.status}` : 'summary (status not confirmed)'}</h3>
-          {record && <p className={admin.hintMuted}>Started {new Date(record.started_at).toLocaleString()}{record.finished_at ? ` · finished ${new Date(record.finished_at).toLocaleString()}` : ''}</p>}
-          {synthetic && <p className={admin.hint}>Synthetic summary from a draft fixture. No k6 process ran and this is not benchmark evidence.</p>}
-          {summary !== undefined && summary !== null && <pre className={admin.pre} tabIndex={0} aria-label="Run summary">{JSON.stringify(summary, null, 2)}</pre>}
-          {(summary === undefined || summary === null) && <p className={colors.muted}>The runner returned no summary.</p>}
+        {start.phase === 'conflict' && <div className={admin.alert} role="alert">
+          <strong className={admin.alertTitle}>A run is already active.</strong>
+          <p className={admin.alertCopy}>The runner allows one run at a time, so nothing was started.
+            {start.activeId ? <> The active run is <code>{start.activeId}</code>.</> : ' The reply did not name the active run; enter its run ID below.'}</p>
+          {start.activeId && <button type="button" className={admin.alertButton} onClick={() => void observe(start.activeId!)}>Observe existing run</button>}
         </div>}
-      </> : <div className={admin.empty}>
-        <h3 className={admin.emptyTitle}>No run observed</h3>
-        <p className={admin.emptyCopy}>Start a run above, or enter the ID of a run that is already active. Metrics appear here as the runner reports them.</p>
-      </div>}
+        {start.phase === 'rejected' && <div className={admin.error}><ErrorState error={start.error} title="The runner rejected this run" /></div>}
+        {start.phase === 'ambiguous' && <div className={admin.alert} role="alert">
+          <strong className={admin.alertTitle}>The start request did not finish cleanly.</strong>
+          <p className={admin.alertCopy}>{errorMessage(start.error)} A run may have started. It was not retried. If you have its run ID, observe it below; otherwise starting again is safe, because the runner refuses a second active run and names the existing one.</p>
+        </div>}
+
+        <form className={admin.lookup} onSubmit={submitLookup} noValidate>
+          <label className={admin.label}>Observe a run by ID
+            <input value={lookupId} onChange={event => { setLookupId(event.target.value); setLookupError(''); }} className={admin.codeInput} autoComplete="off" spellCheck={false}
+              placeholder="20261215T120000Z-000001" aria-invalid={lookupError ? true : undefined} aria-describedby={lookupError ? 'lookup-error' : undefined} />
+          </label>
+          <button type="submit" className={admin.lookupButton}>Observe run</button>
+          {lookupError && <p id="lookup-error" className={`${admin.fieldError} ${admin.fullRow}`} role="alert">{lookupError}</p>}
+          {urlRun && !view && parseRunId(urlRun) !== urlRun && <p className={`${admin.fieldError} ${admin.fullRow}`} role="alert">The run ID in the address is not valid. Enter a run ID above.</p>}
+        </form>
+      </div>
+
+      <div className={adminUi.well}>
+        {view ? <>
+          <div className={`${adminUi.wellPad} ${admin.stack}`}>
+            <div className={admin.runLine}>
+              <span className={admin.runId}>{view.id}</span>
+              <span>{runMode}</span>
+              {view.request && <>
+                <span>{requestPreset?.label ?? view.request.preset}</span>
+                <span>{view.request.rate_ladder.join(', ')} {requestPreset?.unit ?? 'RPS'}</span>
+                <span>{view.request.duration} per step</span>
+              </>}
+              {record && <span className={`${tag(record.status)} ${admin.end}`} data-tone={record.status}>{record.status}</span>}
+            </div>
+            {modeChanged && <p className={admin.note}>This run keeps its original mode. The workspace selector is now {modeNow}.</p>}
+            <p className={admin.status} role="status">{describeStatus(view)}</p>
+            {view.reading && !record && <LoadingRows label="Reading run status" className="p-0" />}
+            <div className={admin.pair}>
+              <dl className={admin.metrics}>
+                <div><dt className={admin.metricLabel}>Requests / second</dt><dd className={view.sample ? admin.metricValue : admin.metricWaiting} data-waiting={!view.sample}>{view.sample ? formatRps(view.sample) : 'Waiting'}</dd></div>
+                <div><dt className={admin.metricLabel}>Client p95</dt><dd className={view.sample ? admin.metricValue : admin.metricWaiting} data-waiting={!view.sample}>{view.sample ? formatP95(view.sample) : 'Waiting'}</dd></div>
+                <div><dt className={admin.metricLabel}>Error rate</dt><dd className={view.sample ? admin.metricValue : admin.metricWaiting} data-waiting={!view.sample}>{view.sample ? formatErrorRate(view.sample) : 'Waiting'}</dd></div>
+              </dl>
+              <p className={stale ? admin.noteWarn : admin.note} data-stale={stale}>{sampleCaption(view)}</p>
+            </div>
+            {view.notice && <p className={admin.status} role="status">{view.notice}</p>}
+            {view.streamError != null && <div className={admin.error}><ErrorState error={view.streamError} title="Metric stream interrupted" /></div>}
+            {view.statusError != null && <div className={admin.error}><ErrorState error={view.statusError} title="Could not read run status" onRetry={() => void checkStatus(view.id)} /></div>}
+            <div className={admin.actions}>
+              <button type="button" className={admin.secondary} onClick={() => void checkStatus(view.id)} disabled={view.reading}><ReloadIcon />Check status</button>
+              {canReconnect && <button type="button" className={admin.secondary} onClick={() => void stream(view.id)}>Reconnect stream</button>}
+              {watching && <button type="button" className={admin.secondary} onClick={() => stopWatching(view.id)}><StopIcon />Stop watching</button>}
+              <button type="button" className={admin.quiet} onClick={forget}>Forget run</button>
+            </div>
+          </div>
+          {(finished || (view.connection === 'closed' && summary !== undefined)) && <div className={admin.final}>
+            <div className={admin.blockHead}>
+              <h3 className={admin.blockTitle}>Final {record ? `status: ${record.status}` : 'summary (status not confirmed)'}</h3>
+              {syntheticSummary && <span className={tag('synthetic')} data-tone="synthetic">Synthetic</span>}
+            </div>
+            {record && <p className={admin.meta}>
+              <span>Started {new Date(record.started_at).toLocaleString()}</span>
+              {record.finished_at && <span>Finished {new Date(record.finished_at).toLocaleString()}</span>}
+            </p>}
+            {summary !== undefined && summary !== null
+              ? <pre className={admin.summary} tabIndex={0} aria-label="Run summary">{JSON.stringify(summary, null, 2)}</pre>
+              : <p className={admin.muted}>The runner returned no summary.</p>}
+          </div>}
+        </> : <div className={adminUi.wellPad}>
+          <h3 className={admin.emptyTitle}>No run observed</h3>
+        </div>}
+      </div>
     </div>
   </section>;
 }
