@@ -11,8 +11,8 @@ import { colors, transition, ui } from '../../lib/styles';
 
 const toolbarField = `flex min-w-0 max-w-full items-center gap-2 text-xs font-medium whitespace-nowrap ${colors.muted}`;
 const toolbarSelect = `${ui.control} h-8! min-h-8! w-auto! min-w-0 max-w-full cursor-pointer rounded-lg! px-3! py-0! text-[13px]! disabled:cursor-not-allowed disabled:opacity-45 not-disabled:hover:border-[#adb0ba] light:not-disabled:hover:border-[#62646d] night:not-disabled:hover:border-[#a0a9bf] onyx:not-disabled:hover:border-[#a1a1ac] not-disabled:active:opacity-90 ${transition}`;
-const refreshButton = `${ui.secondaryButton} h-8! min-h-8! cursor-pointer rounded-lg! px-3! py-0! text-[13px]! [&_svg]:size-4! active:scale-[0.98] motion-reduce:active:scale-100 no-motion:active:scale-100`;
-const variableSummary = `flex h-8 max-w-full cursor-pointer list-none items-center gap-2 rounded-lg border px-3 text-[13px] select-none ${colors.border} ${colors.composer} ${colors.hoverSurface} hover:border-[#adb0ba] light:hover:border-[#62646d] night:hover:border-[#a0a9bf] onyx:hover:border-[#a1a1ac] active:scale-[0.98] motion-reduce:active:scale-100 no-motion:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#a4adff] light:focus-visible:outline-[#4752c4] night:focus-visible:outline-[#abb4ff] onyx:focus-visible:outline-[#a9b1ff] ${transition} [&::-webkit-details-marker]:hidden`;
+const refreshButton = `${ui.secondaryButton} h-8! min-h-8! cursor-pointer rounded-lg! px-3! py-0! text-[13px]! [&_svg]:size-4!`;
+const variableSummary = `flex h-8 max-w-full cursor-pointer list-none items-center gap-2 rounded-lg border px-3 text-[13px] select-none ${colors.border} ${colors.composer} ${colors.hoverSurface} hover:border-[#adb0ba] light:hover:border-[#62646d] night:hover:border-[#a0a9bf] onyx:hover:border-[#a1a1ac] active:translate-y-px motion-reduce:active:translate-y-0 no-motion:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#a4adff] light:focus-visible:outline-[#4752c4] night:focus-visible:outline-[#abb4ff] onyx:focus-visible:outline-[#a9b1ff] ${transition} [&::-webkit-details-marker]:hidden`;
 
 interface Placed { key: string; panel: Panel; title: string; gridPos: GridPos; values: VariableValues; emptyRepeat: boolean }
 
@@ -107,13 +107,13 @@ function VariablePicker({ dashboard, variable, options, selected, onChange }: {
 }) {
   const all = selected.length === 0;
   const optionLabel = `flex min-h-8 cursor-pointer items-center gap-2 rounded-lg px-2 text-[13px] whitespace-nowrap ${colors.text} ${colors.hoverSurface} ${transition}`;
-  return <details data-monitor-variable className="group relative max-w-full">
+  return <details data-monitor-variable className="group static max-w-full">
     <summary className={variableSummary}>
       <span className={`font-normal ${colors.muted}`}>{variable.label}</span>
       <span className={`max-w-[32ch] truncate font-medium ${colors.ink}`}>{all ? 'All' : selected.join(' + ')}</span>
       <ChevronDownIcon aria-hidden="true" className={`size-4 shrink-0 transition-transform duration-200 motion-reduce:duration-0 no-motion:duration-0 group-open:rotate-180 ${colors.muted}`} />
     </summary>
-    <fieldset aria-label={`${variable.label} values`} className={`absolute top-[calc(100%+4px)] left-0 z-20 m-0 grid max-h-80 min-w-56 max-w-[calc(100vw-32px)] gap-1 overflow-auto rounded-lg border p-2 shadow-[0_12px_32px_rgb(0_0_0/.28)] light:shadow-[0_12px_32px_rgb(15_17_23/.12)] ${colors.border} ${colors.menu}`}>
+    <fieldset aria-label={`${variable.label} values`} className={`absolute top-[calc(100%+4px)] left-0 z-20 m-0 grid max-h-80 w-56 max-w-full min-w-0 gap-1 overflow-auto rounded-lg border p-2 shadow-[0_12px_32px_rgb(0_0_0/.28)] light:shadow-[0_12px_32px_rgb(15_17_23/.12)] ${colors.border} ${colors.menu}`}>
       <label className={optionLabel}><input type="checkbox" className="cursor-pointer accent-[#5865f2]" checked={all} onChange={() => onChange([])} />All</label>
       {options === undefined ? <span className={`px-2 py-1 text-[13px] ${colors.muted}`}>Loading values…</span>
         : options.length === 0 ? <span className={`px-2 py-1 text-[13px] ${colors.muted}`}>No values in {dashboard.title}</span>
@@ -163,7 +163,7 @@ export function MonitoringPage({ isMock }: { isMock: boolean }) {
     </label>
     <label className={toolbarField}>Auto refresh
       {live
-        ? <select className={toolbarSelect} value="live" disabled title="Real time polls every 2 s"><option value="live">2s (real time)</option></select>
+        ? <select className={toolbarSelect} value="live" disabled><option value="live">2s (real time)</option></select>
         : <select className={toolbarSelect} value={refresh.value} onChange={event => update(next => next.set('refresh', event.target.value))}>
           {REFRESH.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>}
@@ -175,17 +175,17 @@ export function MonitoringPage({ isMock }: { isMock: boolean }) {
 
   return <AdminLayout title={dashboard.title} synthetic={isMock} actions={actions}>
     <div className="grid min-w-0 gap-3">
-      {dashboard.variables.length > 0 && <div className="flex flex-wrap items-center gap-2">
+      {dashboard.variables.length > 0 && <div className="relative flex flex-wrap items-center gap-2">
         {dashboard.variables.map((variable, index) => <VariablePicker key={variable.name} dashboard={dashboard} variable={variable}
           options={options[index].data} selected={values[variable.name]}
           onChange={next => update(search => { search.delete(`var-${variable.name}`); next.forEach(value => search.append(`var-${variable.name}`, value)); })} />)}
         {labelError != null && <span className={`text-xs ${colors.danger}`} role="alert">Could not load variable values.</span>}
       </div>}
-      <div className="grid auto-rows-[30px] grid-cols-[repeat(24,minmax(0,1fr))] gap-2 max-[900px]:grid-cols-[minmax(0,1fr)]">
+      <div className="grid auto-rows-[30px] grid-cols-[repeat(24,minmax(0,1fr))] gap-2 @max-[900px]/admin-body:grid-cols-[minmax(0,1fr)]">
         {placed.map(item => {
-          // Grafana's grid: 24 columns, 30 px rows, 8 px gutters. Below 900 px only the starts are reset, so the row span (height) persists.
+          // Grafana's grid: 24 columns, 30 px rows, 8 px gutters. Below 900 px content width only the starts are reset, so the row span (height) persists.
           const style: CSSProperties = { gridColumn: `${item.gridPos.x + 1} / span ${item.gridPos.w}`, gridRow: `${item.gridPos.y + 1} / span ${item.gridPos.h}` };
-          const placement = 'min-h-0 min-w-0 max-[900px]:col-start-1! max-[900px]:col-end-2! max-[900px]:row-start-auto!';
+          const placement = 'min-h-0 min-w-0 @max-[900px]/admin-body:col-start-1! @max-[900px]/admin-body:col-end-2! @max-[900px]/admin-body:row-start-auto!';
           if (item.panel.type === 'row') return <h2 key={item.key} className={`${placement} self-end ${adminUi.sectionTitle}`} style={style}>{item.title}</h2>;
           return <div key={item.key} className={placement} style={style}>
             <QueryPanelView dashboard={dashboard} placed={item} panel={item.panel} rangeSeconds={from.seconds} refreshMs={refreshMs} live={live} />

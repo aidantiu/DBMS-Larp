@@ -11,7 +11,7 @@ const mutedStroke = 'stroke-[#adb0ba] light:stroke-[#62646d] night:stroke-[#a0a9
 const mutedFill = 'fill-[#adb0ba] light:fill-[#62646d] night:fill-[#a0a9bf] onyx:fill-[#a1a1ac]';
 const accentBorderTop = 'border-t-[#a4adff] light:border-t-[#4752c4] night:border-t-[#abb4ff] onyx:border-t-[#a9b1ff]';
 const iconBadge = `inline-flex items-center justify-center border-0 bg-transparent p-0 [&_svg]:size-4 [&_svg]:shrink-0 ${colors.muted}`;
-const queryToggle = `ml-auto inline-grid size-6 shrink-0 cursor-pointer place-items-center rounded-lg border-0 bg-transparent p-0 [&_svg]:size-4 [&_svg]:shrink-0 disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.95] motion-reduce:active:scale-100 no-motion:active:scale-100 ${colors.hoverSurface} ${colors.muted} ${transition}
+const queryToggle = `ml-auto inline-grid size-6 shrink-0 cursor-pointer place-items-center rounded-lg border-0 bg-transparent p-0 [&_svg]:size-4 [&_svg]:shrink-0 disabled:cursor-not-allowed disabled:opacity-45 ${colors.hoverSurface} ${colors.muted} ${transition}
   hover:text-[#f2f3f5] light:hover:text-[#202127] night:hover:text-[#eff1fa] onyx:hover:text-[#f4f4f7]
   aria-pressed:text-[#f2f3f5] light:aria-pressed:text-[#202127] night:aria-pressed:text-[#eff1fa] onyx:aria-pressed:text-[#f4f4f7]
   aria-pressed:bg-[#404249] light:aria-pressed:bg-[#dddde0] night:aria-pressed:bg-[#30374a] onyx:aria-pressed:bg-[#2c2c33]`;
@@ -63,7 +63,7 @@ export function PanelFrame({ title, description, queries, error, loading, childr
       {error != null && <span className={`inline-flex items-center justify-center border-0 bg-transparent p-0 [&_svg]:size-4 [&_svg]:shrink-0 ${colors.danger}`} data-tone="error" title={errorMessage(error)} aria-label={`Query error: ${errorMessage(error)}`} role="img"><ExclamationTriangleIcon aria-hidden="true" /></span>}
       {loading && <span className={`size-3 animate-spin rounded-full border-2 [animation-duration:900ms] motion-reduce:animate-none no-motion:animate-none ${colors.border} ${accentBorderTop}`} role="status" aria-label="Loading panel" />}
       <button type="button" className={queryToggle} aria-pressed={showQuery} aria-label={`PromQL for ${title}`}
-        title="Show the PromQL this panel runs" onClick={() => setShowQuery(value => !value)}><CodeIcon aria-hidden="true" /></button>
+        onClick={() => setShowQuery(value => !value)}><CodeIcon aria-hidden="true" /></button>
     </header>
     <div className="relative flex min-h-0 flex-1 flex-col px-2 pb-2">
       {children}
@@ -195,7 +195,7 @@ export function TimeseriesChart({ series, range, unit, min, max }: {
         const peak = maxValue(item.points);
         const dim = hidden.has(item.name) ? 'opacity-45' : '';
         return <tr key={item.name} data-hidden={hidden.has(item.name)} className={`${colors.hoverSurface} ${transition}`}>
-          <th className={`${legendCell} w-full text-left font-normal`} scope="row"><button type="button" className={`inline-flex max-w-full cursor-pointer items-center gap-2 overflow-hidden border-0 bg-transparent p-0 text-left text-ellipsis hover:text-[#f2f3f5] light:hover:text-[#202127] night:hover:text-[#eff1fa] onyx:hover:text-[#f4f4f7] active:opacity-80 ${colors.text} ${dim} ${transition}`} onClick={() => toggle(item.name)} title="Click to show only this series; click again to show all">
+          <th className={`${legendCell} w-full text-left font-normal`} scope="row"><button type="button" className={`inline-flex max-w-full cursor-pointer items-center gap-2 overflow-hidden border-0 bg-transparent p-0 text-left text-ellipsis hover:text-[#f2f3f5] light:hover:text-[#202127] night:hover:text-[#eff1fa] onyx:hover:text-[#f4f4f7] active:opacity-80 ${colors.text} ${dim} ${transition}`} onClick={() => toggle(item.name)}>
             <i className="inline-block h-[3px] w-2.5 flex-none rounded-[2px]" style={{ background: item.color }} />{item.name}</button></th>
           <td className={`${legendCell} text-right font-normal ${colors.text} ${dim}`}>{last === null ? '-' : formatUnit(last, unit)}</td>
           <td className={`${legendCell} text-right font-normal ${colors.text} ${dim}`}>{peak === null ? '-' : formatUnit(peak, unit)}</td>
