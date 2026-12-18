@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { apiRequest, type ApiResponse, type RequestScope } from '../../lib/http';
 import { MODE_LABELS, type ExplainPlan, type Mode } from '../../lib/models';
 import { ErrorState, LoadingRows, TimingBadge } from '../../components/ui';
+import { adminUi } from './AdminLayout';
+import { admin, tag } from './adminStyles';
 import { parseExplainParams, parseQueryName, planIsSynthetic, planTimings } from './explain';
 
 type Side = 'left' | 'right';
@@ -24,27 +26,33 @@ function ms(value: number | null): string {
   return value === null ? 'not reported' : `${value.toFixed(1)} ms`;
 }
 
-function PlanCard({ title, result, current, isMock }: { title: string; result: SideResult; current: string; isMock: boolean }) {
+function PlanCard({ title, result, current }: { title: string; result: SideResult; current: string }) {
   const submission = result.submission;
   const headingId = `plan-${title.toLowerCase()}`;
   const response = result.response;
   const timings = response ? planTimings(response.data) : null;
-  const synthetic = isMock || (response !== undefined && planIsSynthetic(response.data));
+  const synthetic = response !== undefined && planIsSynthetic(response.data);
   const differs = submission !== null && `${submission.queryName} ${submission.params}` !== current;
-  return <article className="admin-plan" aria-labelledby={headingId} aria-busy={result.phase === 'loading'}>
-    <h3 id={headingId}>{submission ? MODE_LABELS[submission.mode] : `${title} plan`}</h3>
-    {submission && <p className="admin-hint muted mono">{submission.queryName}({submission.params.slice(1, -1)}) · mode {submission.mode}</p>}
-    {differs && <p className="admin-hint">The inputs above changed after this plan was requested.</p>}
-    {result.phase === 'idle' && <p className="muted">Compare plans to see this side's EXPLAIN output.</p>}
-    {result.phase === 'loading' && <LoadingRows label={`Requesting ${title.toLowerCase()} plan`} />}
-    {result.phase === 'error' && <ErrorState error={result.error} title="Plan request failed" />}
+  return <article className={admin.plan} aria-labelledby={headingId} aria-busy={result.phase === 'loading'}>
+    <div className={admin.blockHead}>
+      <h3 id={headingId} className={admin.blockTitle}>{submission ? MODE_LABELS[submission.mode] : `${title} plan`}</h3>
+      {synthetic && <span className={tag('synthetic')} data-tone="synthetic">Synthetic</span>}
+    </div>
+    {result.phase === 'idle' && <p className={admin.muted}>No plan</p>}
+    {submission && <div className={admin.pair}>
+      <p className={admin.planMode}>{title} plan</p>
+      <p className={admin.planCall}>{submission.queryName}({submission.params.slice(1, -1)})</p>
+    </div>}
+    {differs && <p className={admin.noteWarn}>The inputs above changed after this plan was requested.</p>}
+    {result.phase === 'loading' && <LoadingRows label={`Requesting ${title.toLowerCase()} plan`} className="p-0" />}
+    {result.phase === 'error' && <div className={admin.error}><ErrorState error={result.error} title="Plan request failed" /></div>}
     {result.phase === 'done' && response && <>
-      <div className="admin-plan-timings">
+      <div className={admin.planTimings}>
+        <span>Planning {ms(timings!.planningMs)}</span>
+        <span>Execution {ms(timings!.executionMs)}</span>
         <TimingBadge response={response} />
-        <span className="mono">Planning {ms(timings!.planningMs)} · Execution {ms(timings!.executionMs)}</span>
       </div>
-      <pre className="admin-pre" tabIndex={0} aria-label={`${title} raw plan`}>{JSON.stringify(response.data, null, 2)}</pre>
-      {synthetic && <p className="admin-hint muted mono">Synthetic draft plan, not benchmark evidence.</p>}
+      <pre className={admin.planRaw} tabIndex={0} aria-label={`${title} raw plan`}>{JSON.stringify(response.data, null, 2)}</pre>
     </>}
   </article>;
 }
@@ -110,48 +118,44 @@ export function PlanInspector({ scope, configuredModes, isMock }: { scope: Reque
   const current = `${queryName.trim()} ${parsedNow.ok ? JSON.stringify(parsedNow.params) : paramsText}`;
   const busy = results.left.phase === 'loading' || results.right.phase === 'loading';
 
-  return <section className="admin-inspector" aria-labelledby="inspector-title">
-    <div className="admin-panel-head">
-      <div>
-        <h2 id="inspector-title">Plan inspector</h2>
-        <p className="muted">Compare EXPLAIN (ANALYZE, BUFFERS) output for one named query in two modes. Each side names its own mode. Each comparison sends two requests; the draft contract limits admin EXPLAIN to five per minute.</p>
+  return <section className={adminUi.section} aria-labelledby="inspector-title">
+    <h2 id="inspector-title" className={adminUi.sectionTitle}>Plan inspector</h2>
+    <div className={admin.tool}>
+      <form className={admin.fields} onSubmit={submit} noValidate>
+        <div className={admin.field}>
+          <label className={admin.label}>Query name
+            <input list="draft-query-names" value={queryName} onChange={event => setQueryName(event.target.value)} className={admin.codeInput} autoComplete="off" spellCheck={false}
+              aria-invalid={errors.query ? true : undefined} aria-describedby={errors.query ? 'query-error' : undefined} />
+            <datalist id="draft-query-names">{DRAFT_QUERY_NAMES.map(name => <option key={name} value={name} />)}</datalist>
+          </label>
+          {errors.query && <p id="query-error" className={admin.fieldError} role="alert">{errors.query}</p>}
+        </div>
+        <div className={admin.field}>
+          <label className={admin.label}>Parameters (JSON array)
+            <input value={paramsText} onChange={event => setParamsText(event.target.value)} className={admin.codeInput} autoComplete="off" spellCheck={false}
+              placeholder='["1789000000000000030", 50]' aria-invalid={errors.params ? true : undefined} aria-describedby={errors.params ? 'params-error' : undefined} />
+          </label>
+          {errors.params && <p id="params-error" className={admin.fieldError} role="alert">{errors.params}</p>}
+        </div>
+        <label className={admin.label}>Left mode
+          <select className={admin.select} value={selected.left ?? ''} onChange={event => setLeftMode(event.target.value as Mode)}>
+            {selected.left === null && <option value="">Choose a mode</option>}
+            {configuredModes.map(mode => <option key={mode} value={mode}>{MODE_LABELS[mode]}</option>)}
+          </select>
+        </label>
+        <label className={admin.label}>Right mode
+          <select className={admin.select} value={selected.right ?? ''} onChange={event => setRightMode(event.target.value as Mode)}>
+            {selected.right === null && <option value="">Choose a mode</option>}
+            {configuredModes.map(mode => <option key={mode} value={mode}>{MODE_LABELS[mode]}</option>)}
+          </select>
+        </label>
+        {errors.modes && <p className={`${admin.fieldError} ${admin.fullRow}`} role="alert">{errors.modes}</p>}
+        <button className={admin.primary} type="submit" disabled={busy}>{busy ? 'Comparing…' : 'Compare plans'}</button>
+      </form>
+      <div className={`${adminUi.well} ${admin.plans}`}>
+        <PlanCard title="Left" result={results.left} current={current} />
+        <PlanCard title="Right" result={results.right} current={current} />
       </div>
-      {isMock && <span className="admin-badge" data-tone="synthetic">Synthetic plans, not benchmark evidence</span>}
-    </div>
-    <form className="admin-explain-form" onSubmit={submit} noValidate>
-      <label className="field">Query name
-        <input list="draft-query-names" value={queryName} onChange={event => setQueryName(event.target.value)} className="mono" autoComplete="off" spellCheck={false}
-          aria-invalid={errors.query ? true : undefined} aria-describedby={errors.query ? 'query-error' : 'query-hint'} />
-        <datalist id="draft-query-names">{DRAFT_QUERY_NAMES.map(name => <option key={name} value={name} />)}</datalist>
-      </label>
-      <label className="field">Parameters (JSON array)
-        <input value={paramsText} onChange={event => setParamsText(event.target.value)} className="mono" autoComplete="off" spellCheck={false}
-          placeholder='["1789000000000000030", 50]' aria-invalid={errors.params ? true : undefined} aria-describedby={errors.params ? 'params-error' : undefined} />
-      </label>
-      <label className="field">Left mode
-        <select value={selected.left ?? ''} onChange={event => setLeftMode(event.target.value as Mode)}>
-          {selected.left === null && <option value="">Choose a mode</option>}
-          {configuredModes.map(mode => <option key={mode} value={mode}>{MODE_LABELS[mode]}</option>)}
-        </select>
-      </label>
-      <label className="field">Right mode
-        <select value={selected.right ?? ''} onChange={event => setRightMode(event.target.value as Mode)}>
-          {selected.right === null && <option value="">Choose a mode</option>}
-          {configuredModes.map(mode => <option key={mode} value={mode}>{MODE_LABELS[mode]}</option>)}
-        </select>
-      </label>
-      <button className="button" type="submit" disabled={busy}>{busy ? 'Comparing…' : 'Compare plans'}</button>
-    </form>
-    {errors.query && <p id="query-error" className="field-error" role="alert">{errors.query}</p>}
-    {errors.params && <p id="params-error" className="field-error" role="alert">{errors.params}</p>}
-    {errors.modes && <p className="field-error" role="alert">{errors.modes}</p>}
-    <p id="query-hint" className="admin-hint muted">
-      Suggested names channel_page, player_rank and server_leaderboard are draft fixture names, not a confirmed production allowlist. The server decides which names it accepts.
-      Quote database IDs as strings.
-    </p>
-    <div className="admin-plans">
-      <PlanCard title="Left" result={results.left} current={current} isMock={isMock} />
-      <PlanCard title="Right" result={results.right} current={current} isMock={isMock} />
     </div>
   </section>;
 }

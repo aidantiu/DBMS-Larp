@@ -30,7 +30,7 @@ describe('LeaderboardDrawer', () => {
     </PreferencesProvider></QueryClientProvider>);
     const user = userEvent.setup();
     const list = async () => within(await screen.findByRole('list', { name: /players in LCK community/ })).getAllByRole('listitem');
-    const order = (rows: HTMLElement[]) => rows.map(row => `${row.querySelector('.match-member-name')?.textContent}:${within(row).getByLabelText(/^Rank/).getAttribute('aria-label')}`);
+    const order = (rows: HTMLElement[]) => rows.map(row => `${row.querySelector('[data-player-name]')?.textContent}:${within(row).getByLabelText(/^Rank/).getAttribute('aria-label')}`);
 
     expect(order(await list())).toEqual(['FakerYou:Rank 1', 'Chovy:Rank 2', 'Zeus:Rank 3']);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Play match' })).toBeEnabled());

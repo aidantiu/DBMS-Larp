@@ -165,6 +165,11 @@ export async function streamRun(scope: RequestScope, runId: string, onMetric: (e
     credentials: 'same-origin', cache: 'no-store', signal,
     headers: { Accept: 'text/event-stream', 'X-Operator-CSRF': scope.csrfToken },
   });
+  return readRunStream(response, onMetric);
+}
+
+/** Reads a runner metric stream to its `done` event and returns the summary it carries. */
+export async function readRunStream(response: Response, onMetric: (event: RunEvent) => void): Promise<unknown> {
   if (!response.ok) await decode<never>(response);
   if (!response.headers.get('content-type')?.includes('text/event-stream') || !response.body) {
     throw new Error('The runner did not return a metric stream.');

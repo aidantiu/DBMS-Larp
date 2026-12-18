@@ -135,19 +135,27 @@ test('the runner can disconnect, reconnect and recover a completed run without a
   const starts: Request[] = [];
   page.on('request', request => { if (new URL(request.url()).pathname === '/runner/runs' && request.method() === 'POST') starts.push(request); });
   await page.getByRole('button', { name: 'Simulate load run', exact: true }).click();
-  await expect(page.locator('.admin-metrics div').filter({ hasText: 'Client p95' }).locator('dd')).toHaveText(/^\d+\.\d ms$/);
+  const runner = page.getByRole('region', { name: 'Load runner', exact: true });
+  await expect(runner.getByRole('term').filter({ hasText: /^Client p95$/ }).locator('..').getByRole('definition')).toHaveText(/^\d+\.\d ms$/);
   await page.getByRole('button', { name: 'Stop watching', exact: true }).click();
-  await expect(page.locator('.admin-status')).toContainText('Not watching');
+  await expect(runner.getByRole('status').filter({ hasText: 'Not watching' })).toContainText('Not watching');
   await expect(page.locator('[data-stale="true"]')).toContainText('Stale');
 
   await selectMode(page, 'A3');
-  await expect(page.locator('.admin-run-line')).toContainText('Mode 2');
+  await expect(runner.getByText('Mode 2 · Tuned SQL', { exact: true })).toBeVisible();
   await expect(page.getByText('This run keeps its original mode.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Reconnect stream', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Final status: passed' })).toBeVisible();
   const id = new URL(page.url()).searchParams.get('run');
   expect(id).toMatch(/^\d{8}T\d{6}Z-[a-f0-9]{6}$/);
   await expect(page.getByLabel('Run summary')).toContainText('"synthetic": true');
+
+  const adminNavigation = page.getByRole('navigation', { name: 'Admin', exact: true });
+  await adminNavigation.getByRole('link', { name: 'Monitoring', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'DBMS / Host A', level: 1 })).toBeVisible();
+  await adminNavigation.getByRole('link', { name: 'Benchmark console', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Final status: passed' })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('run')).toBe(id);
 
   await openWithSettingsLink(page, 'Workspace');
   await expect(channelHeading(page)).toBeVisible();
@@ -210,10 +218,17 @@ test('invalid deep links remain explicit errors instead of selecting a different
 
 test('/admin links to the Grafana-identical monitoring dashboards with each panel\'s PromQL', async ({ page }) => {
   await connect(page, '/admin');
-  await page.getByRole('link', { name: 'Monitoring dashboards', exact: true }).click();
+  const navigation = page.getByRole('navigation', { name: 'Admin', exact: true });
+  const consoleLink = navigation.getByRole('link', { name: 'Benchmark console', exact: true });
+  const monitoringLink = navigation.getByRole('link', { name: 'Monitoring', exact: true });
+  await expect(consoleLink).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByText(/No Grafana link configured|VITE_GRAFANA_URL|Real integration and approvals|Suggested names|ADR-0025 default/)).toHaveCount(0);
+  await monitoringLink.click();
   await expect(page).toHaveURL(/\/admin\/metrics$/);
+  await expect(monitoringLink).toHaveAttribute('aria-current', 'page');
+  await expect(consoleLink).not.toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('heading', { name: 'DBMS / Host A', level: 1 })).toBeVisible();
-  await expect(page.getByRole('note')).toContainText('SYNTHETIC');
+  await expect(page.getByRole('note')).toContainText('Synthetic, not benchmark evidence.');
 
   const rps = page.getByRole('region', { name: 'Requests per second (total)', exact: true });
   await expect(rps.getByRole('img', { name: 'Time series chart' }).locator('path')).not.toHaveCount(0);
@@ -223,7 +238,7 @@ test('/admin links to the Grafana-identical monitoring dashboards with each pane
     .toContainText('sum(rate(http_request_duration_seconds_count{job="dbms-api",mode=~".*",step=~".*",route=~".*"}[1m]))');
 
   // Variables are interpolated into the query the proxy runs.
-  await page.locator('.monitor-variable summary').filter({ hasText: 'mode' }).click();
+  await page.locator('[data-monitor-variable] summary').filter({ hasText: 'mode' }).click();
   const query = page.waitForRequest(request => new URL(request.url()).pathname === '/monitoring/query' && new URL(request.url()).searchParams.getAll('var-mode').includes('2'));
   // The URL update runs in a transition, so assert the settled state instead of using check().
   await page.getByRole('checkbox', { name: '2', exact: true }).click();
@@ -235,11 +250,24 @@ test('/admin links to the Grafana-identical monitoring dashboards with each pane
   await page.getByRole('combobox', { name: /^Time range/ }).selectOption('now-1h');
   await expect(page).toHaveURL(/from=now-1h/);
   for (const step of ['A0', 'A11']) {
-    await expect(page.getByRole('region', { name: `p95: ${step}`, exact: true }).getByRole('row', { name: /^gate 100 ms/ })).toContainText('100 ms');
+    await expect(page.getByRole('region', { name: `p95: ${step}`, exact: true }).getByRole('row', { name: /^SLO p95 200 ms/ })).toContainText('200 ms');
     await expect(page.getByRole('region', { name: `RPS: ${step}`, exact: true })).toBeVisible();
   }
   await expect(page.getByRole('region', { name: 'Top statements by total time (5m)', exact: true }).getByRole('columnheader', { name: 'Total time (5m)' })).toBeVisible();
   expect(await hasNoHorizontalOverflow(page)).toBe(true);
+
+  await consoleLink.click();
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.getByRole('heading', { name: 'Benchmark console', exact: true })).toBeVisible();
+  await expect(consoleLink).toHaveAttribute('aria-current', 'page');
+
+  await monitoringLink.click();
+  await expect(page.getByRole('combobox', { name: /^Time range/ })).toHaveValue('now-1h');
+  expect(new URL(page.url()).searchParams.getAll('var-mode')).toEqual(['2']);
+  // Selecting the current destination must not reset its query parameters.
+  await monitoringLink.click();
+  await expect(page.getByRole('combobox', { name: /^Time range/ })).toHaveValue('now-1h');
+  expect(new URL(page.url()).searchParams.getAll('var-mode')).toEqual(['2']);
 });
 
 test('a production build serves the monitoring page without a session and reports a missing upstream', async ({ page }) => {

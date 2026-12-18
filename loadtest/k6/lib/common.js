@@ -53,10 +53,16 @@ export function scenarios(extra = {}) {
   return out;
 }
 
-// thresholds builds the preset's pass criteria. serverP95 is the server-side target in ms
-// (null: report only). Client-side p95 is in the summary but never fails a run: the
+// Server-side SLO for the gated presets (ADR-0030): p95 < 200 ms and p99 < 400 ms.
+export const SLO = { p95: 200, p99: 400 };
+
+// k6 exports only these trend stats to the summary; the gate report needs p(99).
+export const summaryTrendStats = ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'];
+
+// thresholds builds the preset's pass criteria. serverP95 / serverP99 are server-side targets
+// in ms (null: report only). Client-side latency is in the summary but never fails a run: the
 // laptop-to-Host A round trip alone is ~38 ms (ADR-0025).
-export function thresholds(serverP95, errorRate = 0.01) {
+export function thresholds(serverP95, errorRate = 0.01, serverP99 = null) {
   const t = perRung();
   if (isMode1) {
     // Mode 1 runs the ladder until it breaks; the report reads the knee.
@@ -65,7 +71,10 @@ export function thresholds(serverP95, errorRate = 0.01) {
     return t;
   }
   t.http_req_failed = [`rate<${errorRate}`];
-  if (serverP95 !== null) t.server_total_ms = [`p(95)<${serverP95}`];
+  const server = [];
+  if (serverP95 !== null) server.push(`p(95)<${serverP95}`);
+  if (serverP99 !== null) server.push(`p(99)<${serverP99}`);
+  if (server.length) t.server_total_ms = server;
   return t;
 }
 
@@ -79,7 +88,7 @@ function perRung() {
     t[`http_reqs${tag}`] = ['count>=0'];
     t[`http_req_failed${tag}`] = ['rate>=0'];
     t[`http_req_duration${tag}`] = ['p(95)>=0'];
-    t[`server_total_ms${tag}`] = ['p(95)>=0'];
+    t[`server_total_ms${tag}`] = ['p(95)>=0', 'p(99)>=0'];
   });
   return t;
 }

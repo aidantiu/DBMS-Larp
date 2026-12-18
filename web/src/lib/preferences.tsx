@@ -91,8 +91,9 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     root.dataset.theme = state.value.theme;
     root.dataset.motion = animationsEnabled ? 'on' : 'off';
-    root.style.colorScheme = state.value.theme === 'light' ? 'light' : 'dark';
-    root.style.setProperty('--message-font-size', `${state.value.messageFontSize}px`);
+    root.classList.toggle('scheme-light', state.value.theme === 'light');
+    root.classList.toggle('scheme-dark', state.value.theme !== 'light');
+    root.dataset.messageSize = String(state.value.messageFontSize);
   }, [state.value.theme, state.value.messageFontSize, animationsEnabled]);
 
   return <PreferencesContext.Provider value={{ ...state.value, animationsEnabled, storageError: state.storageError,

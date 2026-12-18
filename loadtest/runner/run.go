@@ -34,6 +34,23 @@ type run struct {
 	rec  runRecord
 	subs map[chan event]struct{}
 	done chan struct{}
+	// stop ends k6 early; cancelled records that an operator asked for it (not a shutdown).
+	stop      context.CancelFunc
+	cancelled bool
+}
+
+// requestCancel marks a running run cancelled and interrupts k6; false if it already finished.
+func (r *run) requestCancel() bool {
+	r.mu.Lock()
+	running := r.rec.Status == "running"
+	if running {
+		r.cancelled = true
+	}
+	r.mu.Unlock()
+	if running {
+		r.stop()
+	}
+	return running
 }
 
 func (r *run) snapshot() runRecord {
@@ -82,6 +99,7 @@ type config struct {
 // execute runs k6 to completion and records the outcome.
 func (s *server) execute(ctx context.Context, r *run, script string) {
 	defer s.wg.Done()
+	defer r.stop()
 	req := r.rec.Request
 	tmp, err := os.MkdirTemp("", "k6run-")
 	status := "error"
@@ -102,6 +120,9 @@ func (s *server) execute(ctx context.Context, r *run, script string) {
 			"-e", "RATE_LADDER="+strings.Join(ladder, ","),
 			"-e", "STAGE_DURATION="+req.Duration,
 			script)
+		// SIGINT lets k6 stop its scenarios and still write the summary; SIGKILL only if it hangs.
+		cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+		cmd.WaitDelay = k6StopGrace
 		stop := make(chan struct{})
 		fin := make(chan struct{})
 		go func() {
@@ -125,6 +146,9 @@ func (s *server) execute(ctx context.Context, r *run, script string) {
 
 	now := time.Now().UTC()
 	r.mu.Lock()
+	if r.cancelled {
+		status = "cancelled"
+	}
 	r.rec.Status = status
 	r.rec.FinishedAt = &now
 	r.rec.Summary = summary

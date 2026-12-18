@@ -24,6 +24,9 @@ var (
 	modeRe   = regexp.MustCompile(`^(mode[123]|A[0-9]+b?)$`)
 )
 
+// k6StopGrace is how long k6 gets after SIGINT (cancel or shutdown) before it is killed.
+const k6StopGrace = 10 * time.Second
+
 type server struct {
 	cfg    config
 	ctx    context.Context
@@ -44,6 +47,7 @@ func (s *server) handler() http.Handler {
 	mux.HandleFunc("POST /runs", s.auth(s.create))
 	mux.HandleFunc("GET /runs/{id}", s.auth(s.get))
 	mux.HandleFunc("GET /runs/{id}/stream", s.auth(s.stream))
+	mux.HandleFunc("POST /runs/{id}/cancel", s.auth(s.cancel))
 	return mux
 }
 
@@ -125,16 +129,18 @@ func (s *server) create(w http.ResponseWriter, r *http.Request, body []byte) {
 	}
 	now := time.Now().UTC()
 	id := newRunID(now)
+	ctx, stop := context.WithCancel(s.ctx)
 	run := &run{
 		rec:  runRecord{ID: id, Status: "running", StartedAt: now, Request: req, Summary: json.RawMessage("null")},
 		subs: map[chan event]struct{}{},
 		done: make(chan struct{}),
+		stop: stop,
 	}
 	s.runs[id] = run
 	s.active = id
 	s.wg.Add(1)
 	s.mu.Unlock()
-	go s.execute(s.ctx, run, s.script(req.Preset))
+	go s.execute(ctx, run, s.script(req.Preset))
 	writeJSON(w, 201, map[string]string{"id": id})
 }
 
@@ -152,6 +158,20 @@ func (s *server) get(w http.ResponseWriter, r *http.Request, _ []byte) {
 	if run := s.lookup(w, r); run != nil {
 		writeJSON(w, 200, run.snapshot())
 	}
+}
+
+// cancel interrupts an active run's k6; the run ends with status cancelled and its result file
+// is still written. 202 returns the record as it is now; 409 if the run already finished.
+func (s *server) cancel(w http.ResponseWriter, r *http.Request, _ []byte) {
+	run := s.lookup(w, r)
+	if run == nil {
+		return
+	}
+	if !run.requestCancel() {
+		writeJSON(w, 409, map[string]string{"error": "run is not active", "status": run.snapshot().Status})
+		return
+	}
+	writeJSON(w, 202, run.snapshot())
 }
 
 func (s *server) stream(w http.ResponseWriter, r *http.Request, _ []byte) {

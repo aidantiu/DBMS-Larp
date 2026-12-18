@@ -3,6 +3,21 @@ import { CodeIcon, ExclamationTriangleIcon, InfoCircledIcon } from '@radix-ui/re
 import { errorMessage } from '../../lib/http';
 import type { QueryPanel, Unit } from './dashboards';
 import { formatUnit, tickDecimals, ticks } from './format';
+import { colors, mono, transition } from '../../lib/styles';
+import { adminUi } from '../admin/AdminLayout';
+
+const gridStroke = 'stroke-[#3f4148] light:stroke-[#e2e2e5] night:stroke-[#272d3d] onyx:stroke-[#1f1f25]';
+const mutedStroke = 'stroke-[#adb0ba] light:stroke-[#62646d] night:stroke-[#a0a9bf] onyx:stroke-[#a1a1ac]';
+const mutedFill = 'fill-[#adb0ba] light:fill-[#62646d] night:fill-[#a0a9bf] onyx:fill-[#a1a1ac]';
+const accentBorderTop = 'border-t-[#a4adff] light:border-t-[#4752c4] night:border-t-[#abb4ff] onyx:border-t-[#a9b1ff]';
+const iconBadge = `inline-flex items-center justify-center border-0 bg-transparent p-0 [&_svg]:size-4 [&_svg]:shrink-0 ${colors.muted}`;
+const queryToggle = `ml-auto inline-grid size-6 shrink-0 cursor-pointer place-items-center rounded-lg border-0 bg-transparent p-0 [&_svg]:size-4 [&_svg]:shrink-0 disabled:cursor-not-allowed disabled:opacity-45 ${colors.hoverSurface} ${colors.muted} ${transition}
+  hover:text-[#f2f3f5] light:hover:text-[#202127] night:hover:text-[#eff1fa] onyx:hover:text-[#f4f4f7]
+  aria-pressed:text-[#f2f3f5] light:aria-pressed:text-[#202127] night:aria-pressed:text-[#eff1fa] onyx:aria-pressed:text-[#f4f4f7]
+  aria-pressed:bg-[#404249] light:aria-pressed:bg-[#dddde0] night:aria-pressed:bg-[#30374a] onyx:aria-pressed:bg-[#2c2c33]`;
+const legendCell = 'px-2 py-0 leading-[18px] whitespace-nowrap tabular-nums';
+const tableHead = `sticky top-0 px-2 py-1 text-left font-medium border-b ${colors.canvas} ${colors.muted} ${colors.border}`;
+const tableCell = `px-2 py-1 border-b tabular-nums ${colors.text} ${colors.border}`;
 
 /** Grafana's palette-classic order. */
 const PALETTE = ['#73BF69', '#F2CC0C', '#8AB8FF', '#FF780A', '#F2495C', '#5794F2', '#B877D9', '#705DA0', '#37872D', '#FADE2A', '#447EBC', '#C15C17', '#890F02', '#0A437C', '#6D1F62'];
@@ -41,26 +56,26 @@ export function PanelFrame({ title, description, queries, error, loading, childr
   title: string; description?: string; queries: readonly PanelQuery[]; error: unknown; loading: boolean; children: ReactNode;
 }) {
   const [showQuery, setShowQuery] = useState(false);
-  return <section className="monitor-panel-frame" aria-label={title}>
-    <header className="monitor-panel-head">
-      <h3 title={title}>{title}</h3>
-      {description && <span className="monitor-panel-icon" title={description} aria-label={description} role="img"><InfoCircledIcon /></span>}
-      {error != null && <span className="monitor-panel-icon" data-tone="error" title={errorMessage(error)} aria-label={`Query error: ${errorMessage(error)}`} role="img"><ExclamationTriangleIcon /></span>}
-      {loading && <span className="monitor-panel-loading" role="status" aria-label="Loading panel" />}
-      <button type="button" className="monitor-panel-icon monitor-query-toggle" aria-pressed={showQuery} aria-label={`PromQL for ${title}`}
-        title="Show the PromQL this panel runs" onClick={() => setShowQuery(value => !value)}><CodeIcon /></button>
+  return <section className={`flex h-full flex-col ${adminUi.well}`} aria-label={title}>
+    <header className="flex h-8 flex-none items-center gap-2 px-3">
+      <h3 className={`m-0 overflow-hidden text-[13px] leading-4 font-medium text-ellipsis whitespace-nowrap ${colors.ink}`} title={title}>{title}</h3>
+      {description && <span className={iconBadge} title={description} aria-label={description} role="img"><InfoCircledIcon aria-hidden="true" /></span>}
+      {error != null && <span className={`inline-flex items-center justify-center border-0 bg-transparent p-0 [&_svg]:size-4 [&_svg]:shrink-0 ${colors.danger}`} data-tone="error" title={errorMessage(error)} aria-label={`Query error: ${errorMessage(error)}`} role="img"><ExclamationTriangleIcon aria-hidden="true" /></span>}
+      {loading && <span className={`size-3 animate-spin rounded-full border-2 [animation-duration:900ms] motion-reduce:animate-none no-motion:animate-none ${colors.border} ${accentBorderTop}`} role="status" aria-label="Loading panel" />}
+      <button type="button" className={queryToggle} aria-pressed={showQuery} aria-label={`PromQL for ${title}`}
+        onClick={() => setShowQuery(value => !value)}><CodeIcon aria-hidden="true" /></button>
     </header>
-    <div className="monitor-panel-body">
+    <div className="relative flex min-h-0 flex-1 flex-col px-2 pb-2">
       {children}
-      {showQuery && <div className="monitor-query" role="region" aria-label={`PromQL for ${title}`}>
-        {queries.map(query => <div key={query.refId}><span className="monitor-query-ref">{query.refId}</span><pre tabIndex={0}>{query.expr}</pre></div>)}
+      {showQuery && <div className={`absolute inset-x-2 top-0 bottom-2 z-10 grid content-start gap-2 overflow-auto rounded-lg border p-3 ${colors.composer} ${colors.border}`} role="region" aria-label={`PromQL for ${title}`}>
+        {queries.map(query => <div key={query.refId} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2"><span className={`text-xs leading-normal font-semibold ${mono} ${colors.muted}`}>{query.refId}</span><pre className={`m-0 text-xs leading-normal wrap-anywhere whitespace-pre-wrap ${mono} ${colors.ink}`} tabIndex={0}>{query.expr}</pre></div>)}
       </div>}
     </div>
   </section>;
 }
 
 export function NoData({ error }: { error?: unknown }) {
-  return <div className="monitor-nodata">{error != null ? <span data-tone="error">{errorMessage(error)}</span> : 'No data'}</div>;
+  return <div className={`grid flex-1 place-items-center overflow-auto p-2 text-center text-[13px] ${colors.muted}`}>{error != null ? <span className={colors.danger} data-tone="error">{errorMessage(error)}</span> : 'No data'}</div>;
 }
 
 function timeLabel(seconds: number, withSeconds: boolean): string {
@@ -134,7 +149,8 @@ export function TimeseriesChart({ series, range, unit, min, max }: {
 
   const hoverRows = hover === null ? [] : visible.flatMap(item => {
     const point = item.points.find(([time]) => Math.abs(time - hover) < range.step / 2);
-    return point ? [{ item, value: point[1], time: point[0] }] : [];
+    // NaN is Prometheus' 0/0, e.g. histogram_quantile over a window with no requests: a gap, not a value.
+    return point && Number.isFinite(point[1]) ? [{ item, value: point[1], time: point[0] }] : [];
   });
   const hoverTime = hoverRows[0]?.time ?? hover;
 
@@ -145,40 +161,45 @@ export function TimeseriesChart({ series, range, unit, min, max }: {
     });
   }
 
-  return <div className="monitor-timeseries">
-    <div className="monitor-plot" ref={plotRef}>
-      {size.width > 0 && <svg width={size.width} height={size.height} role="img" aria-label="Time series chart">
+  return <div className="flex min-h-0 flex-1 flex-col gap-1">
+    <div className="relative min-h-10 flex-1" ref={plotRef}>
+      {size.width > 0 && <svg className="absolute inset-0 overflow-visible" width={size.width} height={size.height} role="img" aria-label="Time series chart">
         {yTicks.map((value, index) => <g key={value}>
-          <line className="monitor-grid-line" x1={left} x2={left + plotWidth} y1={y(value)} y2={y(value)} />
-          <text className="monitor-axis" x={left - 6} y={y(value)} textAnchor="end" dominantBaseline="middle">{labels[index]}</text>
+          <line className={gridStroke} x1={left} x2={left + plotWidth} y1={y(value)} y2={y(value)} />
+          <text className={`text-[11px] tabular-nums ${mutedFill}`} x={left - 6} y={y(value)} textAnchor="end" dominantBaseline="middle">{labels[index]}</text>
         </g>)}
         {xTicks.map(time => <g key={time}>
-          <line className="monitor-grid-line" x1={x(time)} x2={x(time)} y1={top} y2={top + plotHeight} />
-          <text className="monitor-axis" x={x(time)} y={size.height - 4} textAnchor="middle">{timeLabel(time, timeStep < 60)}</text>
+          <line className={gridStroke} x1={x(time)} x2={x(time)} y1={top} y2={top + plotHeight} />
+          <text className={`text-[11px] tabular-nums ${mutedFill}`} x={x(time)} y={size.height - 4} textAnchor="middle">{timeLabel(time, timeStep < 60)}</text>
         </g>)}
         {visible.map(item => <path key={item.name} d={path(item.points)} fill="none" stroke={item.color} strokeWidth={1} vectorEffect="non-scaling-stroke" />)}
-        {hoverTime !== null && <line className="monitor-crosshair" x1={x(hoverTime)} x2={x(hoverTime)} y1={top} y2={top + plotHeight} />}
+        {hoverTime !== null && <line className={`${mutedStroke} [stroke-dasharray:3_3]`} x1={x(hoverTime)} x2={x(hoverTime)} y1={top} y2={top + plotHeight} />}
         {hoverRows.map(row => <circle key={row.item.name} cx={x(row.time)} cy={y(row.value)} r={3} fill={row.item.color} />)}
         <rect x={left} y={top} width={plotWidth} height={plotHeight} fill="transparent" onMouseMove={move} onMouseLeave={() => setHover(null)} />
       </svg>}
-      {hoverTime !== null && hoverRows.length > 0 && <div className="monitor-tooltip" role="tooltip"
+      {hoverTime !== null && hoverRows.length > 0 && <div className={`pointer-events-none absolute top-1 z-10 max-w-[360px] min-w-40 rounded-lg border px-3 py-2 text-xs shadow-[0_8px_24px_rgb(0_0_0/.28)] light:shadow-[0_8px_24px_rgb(15_17_23/.12)] ${colors.menu} ${colors.border}`} role="tooltip"
         style={x(hoverTime) > size.width / 2 ? { right: size.width - x(hoverTime) + 12 } : { left: x(hoverTime) + 12 }}>
-        <div className="monitor-tooltip-time">{new Date(hoverTime * 1000).toLocaleString()}</div>
-        {hoverRows.map(row => <div key={row.item.name} className="monitor-tooltip-row">
-          <i style={{ background: row.item.color }} /><span>{row.item.name}</span><b>{formatUnit(row.value, unit)}</b>
+        <div className={`mb-1 ${colors.muted}`}>{new Date(hoverTime * 1000).toLocaleString()}</div>
+        {hoverRows.map(row => <div key={row.item.name} className={`grid grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-2 ${colors.text}`}>
+          <i className="inline-block h-[3px] w-2.5 flex-none rounded-[2px]" style={{ background: row.item.color }} /><span className="overflow-hidden text-ellipsis whitespace-nowrap">{row.item.name}</span><b className={`font-medium tabular-nums ${colors.ink}`}>{formatUnit(row.value, unit)}</b>
         </div>)}
       </div>}
     </div>
-    <table className="monitor-legend">
-      <thead><tr><th scope="col">Name</th><th scope="col">Last *</th><th scope="col">Max</th></tr></thead>
-      <tbody>{series.map(item => {
+    <table className="block max-h-[45%] w-full flex-none overflow-auto border-collapse text-xs">
+      <thead className="table w-full table-auto"><tr>
+        <th className={`${legendCell} w-full text-left font-medium ${colors.muted}`} scope="col">Name</th>
+        <th className={`${legendCell} text-right font-medium ${colors.muted}`} scope="col">Last *</th>
+        <th className={`${legendCell} text-right font-medium ${colors.muted}`} scope="col">Max</th>
+      </tr></thead>
+      <tbody className="table w-full table-auto">{series.map(item => {
         const last = lastValue(item.points);
         const peak = maxValue(item.points);
-        return <tr key={item.name} data-hidden={hidden.has(item.name)}>
-          <th scope="row"><button type="button" onClick={() => toggle(item.name)} title="Click to show only this series; click again to show all">
-            <i style={{ background: item.color }} />{item.name}</button></th>
-          <td>{last === null ? '—' : formatUnit(last, unit)}</td>
-          <td>{peak === null ? '—' : formatUnit(peak, unit)}</td>
+        const dim = hidden.has(item.name) ? 'opacity-45' : '';
+        return <tr key={item.name} data-hidden={hidden.has(item.name)} className={`${colors.hoverSurface} ${transition}`}>
+          <th className={`${legendCell} w-full text-left font-normal`} scope="row"><button type="button" className={`inline-flex max-w-full cursor-pointer items-center gap-2 overflow-hidden border-0 bg-transparent p-0 text-left text-ellipsis hover:text-[#f2f3f5] light:hover:text-[#202127] night:hover:text-[#eff1fa] onyx:hover:text-[#f4f4f7] active:opacity-80 ${colors.text} ${dim} ${transition}`} onClick={() => toggle(item.name)}>
+            <i className="inline-block h-[3px] w-2.5 flex-none rounded-[2px]" style={{ background: item.color }} />{item.name}</button></th>
+          <td className={`${legendCell} text-right font-normal ${colors.text} ${dim}`}>{last === null ? '-' : formatUnit(last, unit)}</td>
+          <td className={`${legendCell} text-right font-normal ${colors.text} ${dim}`}>{peak === null ? '-' : formatUnit(peak, unit)}</td>
         </tr>;
       })}</tbody>
     </table>
@@ -188,7 +209,7 @@ export function TimeseriesChart({ series, range, unit, min, max }: {
 /** Grafana stat: last non-null value per series, threshold colour, area sparkline. */
 export function StatValues({ series, panel }: { series: readonly NamedSeries[]; panel: QueryPanel }) {
   const steps = panel.thresholds ?? [{ color: 'green', value: null }];
-  return <div className="monitor-stat">
+  return <div className="flex min-h-0 flex-1 gap-2">
     {series.map(item => {
       const value = lastValue(item.points);
       const step = [...steps].reverse().find(candidate => candidate.value === null || (value !== null && value >= candidate.value)) ?? steps[0];
@@ -200,13 +221,13 @@ export function StatValues({ series, panel }: { series: readonly NamedSeries[]; 
       const t1 = finite[finite.length - 1]?.[0] ?? 1;
       const spark = finite.length > 1 ? finite.map(([time, sample], index) =>
         `${index ? 'L' : 'M'}${(((time - t0) / Math.max(1, t1 - t0)) * 100).toFixed(2)},${(40 - (high > low ? (sample - low) / (high - low) : 0.5) * 30).toFixed(2)}`).join('') : '';
-      return <div key={item.name} className="monitor-stat-item">
-        {spark && <svg className="monitor-stat-spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+      return <div key={item.name} className="relative flex min-w-0 flex-1 flex-col items-center justify-center overflow-hidden">
+        {spark && <svg className="absolute inset-x-0 bottom-0 h-[55%] w-full" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
           <path d={`${spark}L100,40L0,40Z`} fill={color} fillOpacity={0.18} stroke="none" />
           <path d={spark} fill="none" stroke={color} strokeWidth={1} vectorEffect="non-scaling-stroke" />
         </svg>}
-        {series.length > 1 && <span className="monitor-stat-name">{item.name}</span>}
-        <span className="monitor-stat-value" style={{ color }}>{value === null ? 'No data' : formatUnit(value, panel.unit)}</span>
+        {series.length > 1 && <span className={`relative text-xs ${colors.muted}`}>{item.name}</span>}
+        <span className="relative text-[20px] leading-6 font-semibold tabular-nums" style={{ color }}>{value === null ? 'No data' : formatUnit(value, panel.unit)}</span>
       </div>;
     })}
   </div>;
@@ -218,12 +239,12 @@ export function InstantTable({ series, panel }: { series: readonly NamedSeries[]
   const rows = series.map(item => ({ labels: item.labels, value: item.points[item.points.length - 1]?.[1] ?? NaN }))
     .sort((a, b) => (Number.isFinite(b.value) ? b.value : -Infinity) - (Number.isFinite(a.value) ? a.value : -Infinity));
   const rename = panel.columns?.rename ?? {};
-  return <div className="monitor-table-wrap" tabIndex={0}>
-    <table className="monitor-table">
-      <thead><tr>{labelNames.map(name => <th key={name} scope="col">{rename[name] ?? name}</th>)}<th scope="col">{rename.Value ?? 'Value'}</th></tr></thead>
-      <tbody>{rows.map((row, index) => <tr key={index}>
-        {labelNames.map(name => <td key={name} className="mono">{row.labels[name] ?? ''}</td>)}
-        <td>{formatUnit(row.value, panel.columns?.units?.Value ?? panel.unit)}</td>
+  return <div className="min-h-0 flex-1 overflow-auto" tabIndex={0}>
+    <table className="w-full border-collapse text-[13px]">
+      <thead><tr>{labelNames.map(name => <th key={name} className={tableHead} scope="col">{rename[name] ?? name}</th>)}<th className={tableHead} scope="col">{rename.Value ?? 'Value'}</th></tr></thead>
+      <tbody>{rows.map((row, index) => <tr key={index} className={`${colors.hoverSurface} ${transition} last:[&_td]:border-b-0`}>
+        {labelNames.map(name => <td key={name} className={`${tableCell} ${mono}`}>{row.labels[name] ?? ''}</td>)}
+        <td className={tableCell}>{formatUnit(row.value, panel.columns?.units?.Value ?? panel.unit)}</td>
       </tr>)}</tbody>
     </table>
   </div>;
