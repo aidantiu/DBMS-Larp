@@ -151,6 +151,13 @@ func run(cfg config) error {
 			return fmt.Errorf("oracle: real data (%d players, %d leagues, %d games) exceeds the seed volumes", len(d.players), len(d.leagues), len(d.games))
 		}
 		g.real = d
+		if cfg.calibration != "none" {
+			g.cfg.start = time.UnixMilli(d.games[0].ms).UTC()
+			g.cfg.end = time.UnixMilli(d.games[len(d.games)-1].ms).UTC().Add(time.Second)
+			if g.cfg.end.Sub(g.cfg.start) < 24*time.Hour {
+				g.cfg.end = g.cfg.start.Add(24 * time.Hour)
+			}
+		}
 		if err = writeSourceReport(cfg, d); err != nil {
 			return err
 		}
@@ -507,6 +514,8 @@ func (g *seed) genMatches() error {
 		if sampled != nil {
 			rawDoc["duration_seconds"] = sampled.duration
 			rawDoc["calibration_source_game_id"] = sampled.key
+			rawDoc["calibration_block"] = empirical.states[m.server].ordinal
+			rawDoc["calibration_source_league"] = g.real.leagues[sampled.league]
 			empirical.observe(m.server, picked, winner, sampled.duration)
 		}
 		synth, source, gameKey := "true", "synthetic", ""

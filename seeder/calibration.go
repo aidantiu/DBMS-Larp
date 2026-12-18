@@ -311,7 +311,8 @@ func (e *empiricalBootstrap) save(rating []map[int32]int) error {
 		}
 		sources = append(sources, h)
 	}
-	data := map[string]any{"version": 1, "method": "chronological league-block bootstrap; source games weighted by league game count among histories fitting membership", "seed": g.cfg.seed, "sources": sources,
+	data := map[string]any{"version": 1, "method": "chronological league-block bootstrap; source games weighted by league game count among histories fitting membership", "seed": g.cfg.seed, "sources": sources, "synthetic_calendar_start": g.cfg.start, "synthetic_calendar_end_exclusive": g.cfg.end, "minimum_synthetic_calendar_hours": 24,
+		"summary_conventions": "Quantiles use sorted index round(p*(n-1)); SD is population SD. Streak histogram keys are <won boolean>:<run length>. Duration KS is a descriptive maximum CDF gap, not a significance test on independent samples.",
 		"accepted_real_games": len(d.games), "real_players": len(d.players), "real_leagues": len(d.leagues), "rejected_games": d.rejected, "outside_window": d.outRange, "leaguepedia_fallback_rows": d.fallbackRows, "players_with_multiple_handles": d.aliasChanges,
 		"blocks_started": e.started, "blocks_completed": e.completed, "partial_terminal_blocks": e.started - e.completed, "single_game_fallback_blocks": e.singleFallback, "reused_member_assignments": e.reused, "generated_matches": len(e.durations), "generated_inactive_memberships": inactive,
 		"source_duration_seconds": numericSummary(sourceDurations), "generated_duration_seconds": numericSummary(e.durations), "duration_ks_distance": durationKS(sourceDurations, e.durations),
