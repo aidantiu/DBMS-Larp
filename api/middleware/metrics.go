@@ -22,7 +22,22 @@ type series struct {
 	count  uint64
 }
 
-type labels struct{ route, mode, code string }
+// Label names match the "DBMS / Host A" Grafana dashboard (platform-gitops): route, mode
+// (1/2/3 for the named modes, "ablation" for other steps), step (A0..A13) and status.
+type labels struct{ route, mode, step, status string }
+
+// modeOf names the mode a physical step belongs to: Mode 1 = A0, Mode 2 = A11, Mode 3 = A13.
+func modeOf(step string) string {
+	switch step {
+	case "A0":
+		return "1"
+	case "A11":
+		return "2"
+	case "A13":
+		return "3"
+	}
+	return "ablation"
+}
 
 var (
 	metricsMu sync.Mutex
@@ -55,7 +70,8 @@ func Metrics(next http.Handler) http.Handler {
 		if route == "" {
 			route = "unmatched"
 		}
-		observe(labels{route, ModeFromContext(r.Context()), strconv.Itoa(sw.status)}, time.Since(start).Seconds())
+		step := ModeFromContext(r.Context())
+		observe(labels{route, modeOf(step), step, strconv.Itoa(sw.status)}, time.Since(start).Seconds())
 	})
 }
 
@@ -78,11 +94,14 @@ func MetricsHandler() http.Handler {
 			if a.mode != c.mode {
 				return a.mode < c.mode
 			}
-			return a.code < c.code
+			if a.step != c.step {
+				return a.step < c.step
+			}
+			return a.status < c.status
 		})
 		for _, k := range keys {
 			s := metrics[k]
-			lbl := fmt.Sprintf(`route=%q,mode=%q,code=%q`, k.route, k.mode, k.code)
+			lbl := fmt.Sprintf(`route=%q,mode=%q,step=%q,status=%q`, k.route, k.mode, k.step, k.status)
 			var cum uint64
 			for i, ub := range buckets {
 				cum += s.counts[i]
