@@ -235,7 +235,7 @@ test('/admin links to the Grafana-identical monitoring dashboards with each pane
   await page.getByRole('combobox', { name: /^Time range/ }).selectOption('now-1h');
   await expect(page).toHaveURL(/from=now-1h/);
   for (const step of ['A0', 'A11']) {
-    await expect(page.getByRole('region', { name: `p95: ${step}`, exact: true }).getByRole('row', { name: /^gate 100 ms/ })).toContainText('100 ms');
+    await expect(page.getByRole('region', { name: `p95: ${step}`, exact: true }).getByRole('row', { name: /^SLO p95 200 ms/ })).toContainText('200 ms');
     await expect(page.getByRole('region', { name: `RPS: ${step}`, exact: true })).toBeVisible();
   }
   await expect(page.getByRole('region', { name: 'Top statements by total time (5m)', exact: true }).getByRole('columnheader', { name: 'Total time (5m)' })).toBeVisible();

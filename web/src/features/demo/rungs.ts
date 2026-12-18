@@ -47,7 +47,7 @@ function median(values: readonly number[]): number | null {
 
 /**
  * Mean server RPS, median server p95 and mean error ratio over the settled part of a rung.
- * PASS: p95 under 100 ms, errors under 1%, and at least 95% of the target rate actually served.
+ * PASS: p95 under 200 ms (ADR-0030), errors under 1%, and at least 95% of the target rate actually served.
  * A rung still in progress shows its readings so far as `measuring`. With `ended`, `now` is when
  * the run finished: a rung it cut short is `stopped` (no verdict) and a later one `not-run`.
  */

@@ -31,8 +31,11 @@ export function isDemoMode(value: unknown): value is DemoMode {
   return value === '1' || value === '2';
 }
 
-/** ADR-0025 gate for mixed traffic: server-side p95 under 100 ms at 1,000 RPS with under 1% errors. */
-export const GATE = { p95Seconds: 0.1, rps: 1000, errorRate: 0.01 } as const;
+/**
+ * ADR-0030 gate for mixed traffic: server-side p95 under 200 ms at 1,000 RPS with under 1% errors.
+ * The live rung verdict reads p95; p99 under 400 ms is judged by loadtest/gate-report.mjs.
+ */
+export const GATE = { p95Seconds: 0.2, rps: 1000, errorRate: 0.01 } as const;
 
 /** Host A as provisioned (infra/azure, infra/host-a/docker-compose.sut.yml). */
 export const HOST_A_SPEC = 'Azure Standard_D4as_v5 · 4 vCPU · Postgres 2.5 CPU / 512 MiB · go-api 1 CPU / 256 MiB';

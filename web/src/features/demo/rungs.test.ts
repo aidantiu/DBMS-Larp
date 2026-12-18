@@ -15,7 +15,7 @@ describe('ladder rungs', () => {
     expect(currentRung(windows, start + 120)).toBeNull();
   });
 
-  it('passes a rung that serves its rate under 100 ms and fails one that does not', () => {
+  it('passes a rung that serves its rate under the p95 gate and fails one that does not', () => {
     const series = {
       rps: flat(time => time < start + 60 ? 99 : 700),
       p95: flat(time => time < start + 60 ? 0.04 : 0.25),
