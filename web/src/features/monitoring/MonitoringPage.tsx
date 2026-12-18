@@ -1,17 +1,18 @@
 import type { CSSProperties } from 'react';
 import { keepPreviousData, useQueries, useQueryClient } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeftIcon, ChevronDownIcon, ReloadIcon } from '@radix-ui/react-icons';
+import { useSearchParams } from 'react-router-dom';
+import { ChevronDownIcon, ReloadIcon } from '@radix-ui/react-icons';
+import { AdminLayout, adminUi } from '../admin/AdminLayout';
 import { ALL, DASHBOARDS, interpolate, interpolateTitle, type Dashboard, type GridPos, type Panel, type QueryPanel, type Variable, type VariableValues } from './dashboards';
 import { LIVE, queryStep, RANGES, REFRESH, seriesName } from './format';
 import { queryTarget, variableValues } from './api';
 import { InstantTable, NoData, PanelFrame, StatValues, TimeseriesChart, seriesColor, type NamedSeries, type TimeRange } from './Panels';
 import { colors, transition, ui } from '../../lib/styles';
 
-const backLink = `inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium no-underline hover:underline [&_svg]:size-3.5 [&_svg]:shrink-0 ${colors.accentText} ${colors.hoverSurface} ${transition}`;
 const toolbarField = `flex min-w-0 max-w-full items-center gap-2 text-xs font-medium whitespace-nowrap ${colors.muted}`;
-const toolbarSelect = `${ui.control} h-8! min-h-8! w-auto! min-w-0 max-w-full rounded-lg! px-2.5! py-0! text-[13px]! ${transition}`;
-const refreshButton = `${ui.secondaryButton} h-8! min-h-8! rounded-lg! px-2.5! py-0! text-[13px]! [&_svg]:size-3.5! active:scale-[0.98] motion-reduce:active:scale-100 no-motion:active:scale-100`;
+const toolbarSelect = `${ui.control} h-8! min-h-8! w-auto! min-w-0 max-w-full cursor-pointer rounded-lg! px-3! py-0! text-[13px]! disabled:cursor-not-allowed disabled:opacity-45 not-disabled:hover:border-[#adb0ba] light:not-disabled:hover:border-[#62646d] night:not-disabled:hover:border-[#a0a9bf] onyx:not-disabled:hover:border-[#a1a1ac] not-disabled:active:opacity-90 ${transition}`;
+const refreshButton = `${ui.secondaryButton} h-8! min-h-8! cursor-pointer rounded-lg! px-3! py-0! text-[13px]! [&_svg]:size-4! active:scale-[0.98] motion-reduce:active:scale-100 no-motion:active:scale-100`;
+const variableSummary = `flex h-8 max-w-full cursor-pointer list-none items-center gap-2 rounded-lg border px-3 text-[13px] select-none ${colors.border} ${colors.composer} ${colors.hoverSurface} hover:border-[#adb0ba] light:hover:border-[#62646d] night:hover:border-[#a0a9bf] onyx:hover:border-[#a1a1ac] active:scale-[0.98] motion-reduce:active:scale-100 no-motion:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#a4adff] light:focus-visible:outline-[#4752c4] night:focus-visible:outline-[#abb4ff] onyx:focus-visible:outline-[#a9b1ff] ${transition} [&::-webkit-details-marker]:hidden`;
 
 interface Placed { key: string; panel: Panel; title: string; gridPos: GridPos; values: VariableValues; emptyRepeat: boolean }
 
@@ -93,7 +94,7 @@ function QueryPanelView({ dashboard, placed, panel, rangeSeconds, refreshMs, liv
   const hasData = named.some(item => item.points.length > 0);
 
   return <PanelFrame title={placed.title} description={panel.description} queries={queries} error={error} loading={loading}>
-    {placed.emptyRepeat ? <div className={`grid flex-1 place-items-center overflow-auto p-1 text-center text-[13px] ${colors.muted}`}>No values for ${panel.repeat}</div>
+    {placed.emptyRepeat ? <div className={`grid flex-1 place-items-center overflow-auto p-2 text-center text-[13px] ${colors.muted}`}>No values for ${panel.repeat}</div>
       : !hasData || !range ? <NoData error={results.every(result => result.error) ? error : undefined} />
       : panel.type === 'stat' ? <StatValues series={named} panel={panel} />
       : panel.type === 'table' ? <InstantTable series={named} panel={panel} />
@@ -105,18 +106,18 @@ function VariablePicker({ dashboard, variable, options, selected, onChange }: {
   dashboard: Dashboard; variable: Variable; options: readonly string[] | undefined; selected: readonly string[]; onChange: (values: string[]) => void;
 }) {
   const all = selected.length === 0;
-  const optionLabel = `flex min-h-8 cursor-pointer items-center gap-2.5 rounded-lg px-2 text-[13px] whitespace-nowrap ${colors.text} ${colors.hoverSurface} ${transition}`;
-  return <details data-monitor-variable className="group relative">
-    <summary className={`flex h-8 cursor-pointer list-none items-center gap-2 rounded-lg border px-2.5 text-[13px] select-none ${colors.border} ${colors.composer} ${colors.hoverSurface} ${transition} [&::-webkit-details-marker]:hidden`}>
+  const optionLabel = `flex min-h-8 cursor-pointer items-center gap-2 rounded-lg px-2 text-[13px] whitespace-nowrap ${colors.text} ${colors.hoverSurface} ${transition}`;
+  return <details data-monitor-variable className="group relative max-w-full">
+    <summary className={variableSummary}>
       <span className={`font-normal ${colors.muted}`}>{variable.label}</span>
       <span className={`max-w-[32ch] truncate font-medium ${colors.ink}`}>{all ? 'All' : selected.join(' + ')}</span>
-      <ChevronDownIcon aria-hidden="true" className={`size-3.5 shrink-0 transition-transform duration-200 motion-reduce:duration-0 no-motion:duration-0 group-open:rotate-180 ${colors.muted}`} />
+      <ChevronDownIcon aria-hidden="true" className={`size-4 shrink-0 transition-transform duration-200 motion-reduce:duration-0 no-motion:duration-0 group-open:rotate-180 ${colors.muted}`} />
     </summary>
-    <fieldset aria-label={`${variable.label} values`} className={`absolute top-[calc(100%+6px)] left-0 z-20 m-0 grid max-h-80 min-w-56 gap-0.5 overflow-auto rounded-lg border p-1.5 shadow-[0_12px_32px_rgb(0_0_0/.28)] light:shadow-[0_12px_32px_rgb(15_17_23/.12)] ${colors.border} ${colors.menu}`}>
-      <label className={optionLabel}><input type="checkbox" className="accent-[#5865f2]" checked={all} onChange={() => onChange([])} />All</label>
-      {options === undefined ? <span className={`px-2 py-1.5 text-[13px] ${colors.muted}`}>Loading values…</span>
-        : options.length === 0 ? <span className={`px-2 py-1.5 text-[13px] ${colors.muted}`}>No values in {dashboard.title}</span>
-        : options.map(option => <label key={option} className={optionLabel}><input type="checkbox" className="accent-[#5865f2]" checked={selected.includes(option)}
+    <fieldset aria-label={`${variable.label} values`} className={`absolute top-[calc(100%+4px)] left-0 z-20 m-0 grid max-h-80 min-w-56 max-w-[calc(100vw-32px)] gap-1 overflow-auto rounded-lg border p-2 shadow-[0_12px_32px_rgb(0_0_0/.28)] light:shadow-[0_12px_32px_rgb(15_17_23/.12)] ${colors.border} ${colors.menu}`}>
+      <label className={optionLabel}><input type="checkbox" className="cursor-pointer accent-[#5865f2]" checked={all} onChange={() => onChange([])} />All</label>
+      {options === undefined ? <span className={`px-2 py-1 text-[13px] ${colors.muted}`}>Loading values…</span>
+        : options.length === 0 ? <span className={`px-2 py-1 text-[13px] ${colors.muted}`}>No values in {dashboard.title}</span>
+        : options.map(option => <label key={option} className={optionLabel}><input type="checkbox" className="cursor-pointer accent-[#5865f2]" checked={selected.includes(option)}
             onChange={event => onChange(event.target.checked ? [...selected, option] : selected.filter(value => value !== option))} />{option}</label>)}
     </fieldset>
   </details>;
@@ -154,34 +155,26 @@ export function MonitoringPage({ isMock }: { isMock: boolean }) {
     }, { replace: true });
   }
 
-  return <main className={`min-h-dvh ${colors.canvas} ${colors.text}`}>
-    <div className="mx-auto grid max-w-[1680px] gap-3 px-6 pb-12 max-[900px]:px-3 max-[900px]:pb-10">
-      <header className={`flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b py-2 ${colors.border}`}>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Link to="/admin" className={backLink}><ArrowLeftIcon />Benchmark console</Link>
-          <span className={`h-4 shrink-0 border-l max-[900px]:hidden ${colors.border}`} aria-hidden="true" />
-          <h1 className={`m-0 truncate text-lg leading-6 font-semibold tracking-normal ${colors.ink}`}>{dashboard.title}</h1>
-        </div>
-        <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-2 max-[900px]:ml-0">
-          <label className={toolbarField}>Time range
-            <select className={toolbarSelect} value={from.from} onChange={event => update(next => next.set('from', event.target.value))}>
-              {RANGES.map(range => <option key={range.from} value={range.from}>{range.label}</option>)}
-            </select>
-          </label>
-          <label className={toolbarField}>Auto refresh
-            {live
-              ? <select className={toolbarSelect} value="live" disabled title="Real time polls every 2 s"><option value="live">2s (real time)</option></select>
-              : <select className={toolbarSelect} value={refresh.value} onChange={event => update(next => next.set('refresh', event.target.value))}>
-                {REFRESH.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </select>}
-          </label>
-          <button type="button" className={refreshButton} onClick={() => void queryClient.invalidateQueries({ queryKey: ['monitoring'] })}>
-            <ReloadIcon />Refresh
-          </button>
-        </div>
-      </header>
-      <p className={`m-0 max-w-[90ch] text-[13px] leading-5 ${colors.muted}`}>Prometheus on Host B, read through this server: the same panels and PromQL as the Grafana dashboard, no Grafana login.</p>
-      {isMock && <p className={`m-0 w-fit max-w-full rounded-lg px-3 py-1.5 text-[13px] leading-5 ${colors.warning} ${colors.warningSoft}`} role="note"><strong className="font-semibold">Synthetic, not benchmark evidence.</strong> Mock mode serves generated series; no Prometheus is read.</p>}
+  const actions = <div className="flex max-w-full flex-wrap items-center gap-x-3 gap-y-2">
+    <label className={toolbarField}>Time range
+      <select className={toolbarSelect} value={from.from} onChange={event => update(next => next.set('from', event.target.value))}>
+        {RANGES.map(range => <option key={range.from} value={range.from}>{range.label}</option>)}
+      </select>
+    </label>
+    <label className={toolbarField}>Auto refresh
+      {live
+        ? <select className={toolbarSelect} value="live" disabled title="Real time polls every 2 s"><option value="live">2s (real time)</option></select>
+        : <select className={toolbarSelect} value={refresh.value} onChange={event => update(next => next.set('refresh', event.target.value))}>
+          {REFRESH.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>}
+    </label>
+    <button type="button" className={refreshButton} onClick={() => void queryClient.invalidateQueries({ queryKey: ['monitoring'] })}>
+      <ReloadIcon aria-hidden="true" />Refresh
+    </button>
+  </div>;
+
+  return <AdminLayout title={dashboard.title} synthetic={isMock} actions={actions}>
+    <div className="grid min-w-0 gap-3">
       {dashboard.variables.length > 0 && <div className="flex flex-wrap items-center gap-2">
         {dashboard.variables.map((variable, index) => <VariablePicker key={variable.name} dashboard={dashboard} variable={variable}
           options={options[index].data} selected={values[variable.name]}
@@ -193,12 +186,12 @@ export function MonitoringPage({ isMock }: { isMock: boolean }) {
           // Grafana's grid: 24 columns, 30 px rows, 8 px gutters. Below 900 px only the starts are reset, so the row span (height) persists.
           const style: CSSProperties = { gridColumn: `${item.gridPos.x + 1} / span ${item.gridPos.w}`, gridRow: `${item.gridPos.y + 1} / span ${item.gridPos.h}` };
           const placement = 'min-h-0 min-w-0 max-[900px]:col-start-1! max-[900px]:col-end-2! max-[900px]:row-start-auto!';
-          if (item.panel.type === 'row') return <h2 key={item.key} className={`${placement} m-0 self-end pb-0.5 text-[14px] leading-5 font-semibold tracking-[-0.01em] ${colors.ink}`} style={style}>{item.title}</h2>;
+          if (item.panel.type === 'row') return <h2 key={item.key} className={`${placement} self-end ${adminUi.sectionTitle}`} style={style}>{item.title}</h2>;
           return <div key={item.key} className={placement} style={style}>
             <QueryPanelView dashboard={dashboard} placed={item} panel={item.panel} rangeSeconds={from.seconds} refreshMs={refreshMs} live={live} />
           </div>;
         })}
       </div>
     </div>
-  </main>;
+  </AdminLayout>;
 }
