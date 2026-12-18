@@ -740,7 +740,7 @@ func TestProxyStreamsRunnerFramesEarlyAndClosesUpstreamOnCancel(t *testing.T) {
 	// Session revocation: the gateway aborts the browser stream and closes
 	// the upstream connection; the browser sees a broken, not a clean, end.
 	resp, br := open(context.Background())
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	close(revoke)
 	waitProxySignal(t, closed, "upstream close after session revocation")
 	if _, err := io.ReadAll(br); err == nil {

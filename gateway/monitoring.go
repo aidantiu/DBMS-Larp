@@ -142,7 +142,7 @@ type monitoringRegistryFile []struct {
 }
 
 func loadMonitoringRegistry(path string) (map[string]monitoringDashboard, error) {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- operator-configured registry path (GATEWAY_MONITORING_REGISTRY)
 	if err != nil {
 		return nil, fmt.Errorf("monitoring registry: %w", err)
 	}
@@ -495,7 +495,7 @@ func monitoringFormat(value float64) string {
 func (m *monitoring) forward(w http.ResponseWriter, r *http.Request, call monitoringCall) {
 	ctx, cancel := context.WithTimeout(r.Context(), m.timeout)
 	defer cancel()
-	target := m.upstream.JoinPath(call.path...)
+	target := m.upstream.JoinPath(call.path...) // #nosec G125 -- path segments come from the fixed route table, not the request
 	var body io.Reader
 	encoded := call.params.Encode()
 	if call.method == http.MethodPost {
@@ -522,7 +522,7 @@ func (m *monitoring) forward(w http.ResponseWriter, r *http.Request, call monito
 		m.upstreamFailed(ctx, w, r)
 		return
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
 		writeFailure(w, r, http.StatusBadGateway, fmt.Sprintf("The monitoring upstream rejected the gateway's credentials (%d).", resp.StatusCode))

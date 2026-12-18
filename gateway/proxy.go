@@ -307,7 +307,7 @@ func (p *proxy) forward(w http.ResponseWriter, r *http.Request, ep *proxyEndpoin
 		writeProxyUpstreamFailure(w, r, err)
 		return
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode > 599 {
 		writeFailure(w, r, http.StatusBadGateway, "Upstream returned an invalid response.")
 		return

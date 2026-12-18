@@ -39,7 +39,7 @@ var (
 // when one is sent. Forwarded headers are never consulted.
 func trustedBrowser(r *http.Request, origin string) bool {
 	_, host, ok := strings.Cut(origin, "://")
-	if !ok || !(strings.HasPrefix(origin, "http://") || strings.HasPrefix(origin, "https://")) ||
+	if !ok || (!strings.HasPrefix(origin, "http://") && !strings.HasPrefix(origin, "https://")) ||
 		host == "" || strings.ContainsAny(host, "/?#@") || r.Host != host {
 		return false
 	}
@@ -107,7 +107,8 @@ func (s *sessionStore) Bootstrap(w http.ResponseWriter, r *http.Request, modes [
 			return
 		}
 		// No Expires/Max-Age: server-side expiry and revocation are authoritative.
-		http.SetCookie(w, &http.Cookie{
+		// Loopback HTTP: Secure is set only under TLS, or the browser would drop the cookie; HttpOnly and SameSite=Strict always.
+		http.SetCookie(w, &http.Cookie{ // #nosec G124
 			Name:     sessionCookieName,
 			Value:    id,
 			Path:     "/",
@@ -144,7 +145,8 @@ func (s *sessionStore) Logout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.forget(sess)
-	http.SetCookie(w, &http.Cookie{
+	// Loopback HTTP: Secure is set only under TLS, or the browser would drop the cookie; HttpOnly and SameSite=Strict always.
+	http.SetCookie(w, &http.Cookie{ // #nosec G124
 		Name:     sessionCookieName,
 		Value:    "",
 		Path:     "/",
