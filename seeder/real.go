@@ -130,7 +130,9 @@ func loadOracleWithPages(paths []string, start, end time.Time, pagePaths []strin
 			}
 			side := strings.ToLower(strings.TrimSpace(rec["side"]))
 			result := strings.TrimSpace(rec["result"])
-			if pkey==""{return nil}
+			if pkey == "" {
+				return nil
+			}
 			if name == "" || (side != "blue" && side != "red") || (result != "0" && result != "1") {
 				reject("invalid_player_row")
 				return nil
@@ -345,6 +347,6 @@ func readOracleFile(path string, fn func(map[string]string) error) error {
 
 func (d *realData) summary() string {
 	return "oracle: " + strconv.Itoa(len(d.games)) + " games, " + strconv.Itoa(len(d.players)) + " players, " +
-		strconv.Itoa(len(d.leagues)) + " leagues; skipped " + strconv.Itoa(d.skipped) + " incomplete, " +
-		strconv.Itoa(d.outRange) + " outside the seed window"
+		strconv.Itoa(len(d.leagues)) + " leagues; excluded " + strconv.Itoa(d.skipped) + ", " +
+		strconv.Itoa(d.outRange) + " outside the seed window (see SOURCES.json for exclusion reasons)"
 }
