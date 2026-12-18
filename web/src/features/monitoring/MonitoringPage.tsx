@@ -3,7 +3,7 @@ import { keepPreviousData, useQueries, useQueryClient } from '@tanstack/react-qu
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeftIcon, ReloadIcon } from '@radix-ui/react-icons';
 import { ALL, DASHBOARDS, interpolate, interpolateTitle, type Dashboard, type GridPos, type Panel, type QueryPanel, type Variable, type VariableValues } from './dashboards';
-import { queryStep, RANGES, REFRESH, seriesName } from './format';
+import { LIVE, queryStep, RANGES, REFRESH, seriesName } from './format';
 import { queryTarget, variableValues } from './api';
 import { InstantTable, NoData, PanelFrame, StatValues, TimeseriesChart, seriesColor, type NamedSeries, type TimeRange } from './Panels';
 import './monitoring.css';
@@ -47,8 +47,8 @@ function selectedValues(params: URLSearchParams, variables: readonly Variable[])
   return Object.fromEntries(variables.map(variable => [variable.name, params.getAll(`var-${variable.name}`).filter(value => value !== ALL)]));
 }
 
-function QueryPanelView({ dashboard, placed, panel, rangeSeconds, refreshMs }: {
-  dashboard: Dashboard; placed: Placed; panel: QueryPanel; rangeSeconds: number; refreshMs: number;
+function QueryPanelView({ dashboard, placed, panel, rangeSeconds, refreshMs, live }: {
+  dashboard: Dashboard; placed: Placed; panel: QueryPanel; rangeSeconds: number; refreshMs: number; live: boolean;
 }) {
   const queries = panel.targets.map(target => {
     try {
@@ -58,7 +58,8 @@ function QueryPanelView({ dashboard, placed, panel, rangeSeconds, refreshMs }: {
     }
   });
   // Grafana's maxDataPoints is the panel width in pixels; this approximates it from the grid.
-  const step = queryStep(rangeSeconds, Math.round((placed.gridPos.w / 24) * 1280));
+  // Real time drops the 15 s floor to the API's 2 s scrape interval.
+  const step = live ? LIVE.stepSeconds : queryStep(rangeSeconds, Math.round((placed.gridPos.w / 24) * 1280));
   const results = useQueries({
     queries: panel.targets.map(target => ({
       queryKey: ['monitoring', dashboard.uid, panel.id, target.refId, placed.values, rangeSeconds, step],
@@ -117,6 +118,8 @@ export function MonitoringPage({ isMock }: { isMock: boolean }) {
   const dashboard = DASHBOARDS[0];
   const from = RANGES.find(range => range.from === params.get('from')) ?? RANGES.find(range => range.from === dashboard.from)!;
   const refresh = REFRESH.find(option => option.value === params.get('refresh')) ?? REFRESH.find(option => option.value === dashboard.refresh)!;
+  const live = from.from === LIVE.from;
+  const refreshMs = live ? LIVE.refreshMs : refresh.ms;
   const values = selectedValues(params, dashboard.variables);
 
   const options = useQueries({
@@ -155,9 +158,11 @@ export function MonitoringPage({ isMock }: { isMock: boolean }) {
           </select>
         </label>
         <label className="field">Auto refresh
-          <select value={refresh.value} onChange={event => update(next => next.set('refresh', event.target.value))}>
-            {REFRESH.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </select>
+          {live
+            ? <select value="live" disabled title="Real time polls every 2 s"><option value="live">2s (real time)</option></select>
+            : <select value={refresh.value} onChange={event => update(next => next.set('refresh', event.target.value))}>
+              {REFRESH.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>}
         </label>
         <button type="button" className="button secondary compact" onClick={() => void queryClient.invalidateQueries({ queryKey: ['monitoring'] })}>
           <ReloadIcon />Refresh
@@ -176,7 +181,7 @@ export function MonitoringPage({ isMock }: { isMock: boolean }) {
         const style = { '--x': item.gridPos.x + 1, '--y': item.gridPos.y + 1, '--w': item.gridPos.w, '--h': item.gridPos.h } as CSSProperties;
         if (item.panel.type === 'row') return <h2 key={item.key} className="monitor-row" style={style}>{item.title}</h2>;
         return <div key={item.key} className="monitor-panel" style={style}>
-          <QueryPanelView dashboard={dashboard} placed={item} panel={item.panel} rangeSeconds={from.seconds} refreshMs={refresh.ms} />
+          <QueryPanelView dashboard={dashboard} placed={item} panel={item.panel} rangeSeconds={from.seconds} refreshMs={refreshMs} live={live} />
         </div>;
       })}
     </div>

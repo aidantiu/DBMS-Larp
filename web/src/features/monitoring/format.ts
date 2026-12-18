@@ -78,7 +78,11 @@ export function queryStep(rangeSeconds: number, maxPoints: number): number {
   return NICE_STEPS.find(step => step >= raw) ?? Math.ceil(raw / 86400) * 86400;
 }
 
+/** Real time: the last 2 minutes at the API's 2 s scrape interval, polled every 2 s. */
+export const LIVE = { from: 'live', seconds: 120, stepSeconds: 2, refreshMs: 2000 } as const;
+
 export const RANGES = [
+  { from: LIVE.from, label: 'Real time (2 s polling)', seconds: LIVE.seconds },
   { from: 'now-5m', label: 'Last 5 minutes', seconds: 300 },
   { from: 'now-15m', label: 'Last 15 minutes', seconds: 900 },
   { from: 'now-30m', label: 'Last 30 minutes', seconds: 1800 },
