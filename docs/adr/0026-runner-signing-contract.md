@@ -29,7 +29,7 @@ The OpenAPI draft must describe the runner as implemented so callers do not use 
 
 ## Decision
 
-**Runner-side cutover implemented in PR #46.** Xian posted a scoped identity, EXPLAIN and operator-signing sign-off in [#42](https://github.com/aidantiu/DBMS-Larp/issues/42#issuecomment-7775213063). Aidan separately recorded a frontend owner waiver in ADR-0028. Neither record accepts the unimplemented browser gateway; the exact signing/session boundary remains subject to the [ADR-0027 decision request](0027-frontend-operator-gateway.md#gateway-decision-requested). This ADR remains Proposed.
+**Runner-side cutover implemented in PR #46.** Xian posted a one-line sign-off comment for identity, EXPLAIN and operator signing (no detailed review) in [#42](https://github.com/aidantiu/DBMS-Larp/issues/42#issuecomment-7775213063). Aidan separately recorded a frontend owner waiver in ADR-0028. Neither record accepts the unimplemented browser gateway; the exact signing/session boundary remains subject to the [ADR-0027 decision request](0027-frontend-operator-gateway.md#gateway-decision-requested). This ADR remains Proposed.
 
 - The method-and-path-bound HMAC request now carries the per-request nonce and replay protection specified by [ADR-0027](0027-frontend-operator-gateway.md), applied as a clean verifier/caller cutover (runner, `loadtest/run-step.sh`, README, OpenAPI).
 - Retention covers the full permitted timestamp window; Xian owns the security review.

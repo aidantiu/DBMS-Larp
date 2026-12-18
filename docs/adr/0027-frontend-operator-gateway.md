@@ -13,7 +13,7 @@ spec_section: docs/roles/01-project-lead-joshua.md#low-level-design-frontend
 
 # ADR-0027: Frontend discovery and a loopback operator gateway
 
-**Status of reviews.** Aidan approved the architecture in [PR #32](https://github.com/aidantiu/DBMS-Larp/pull/32). James Russel approved messaging/discovery in [#40](https://github.com/aidantiu/DBMS-Larp/issues/40#issuecomment-7732644729). Daniel recorded scoped match/rank and gateway-consumer approval in [#41](https://github.com/aidantiu/DBMS-Larp/issues/41#issuecomment-7777620704); Joshua accepted the 409 conflict policy in [#11](https://github.com/aidantiu/DBMS-Larp/issues/11#issuecomment-7831430104). Xian posted an identity, EXPLAIN and operator-signing sign-off in [#42](https://github.com/aidantiu/DBMS-Larp/issues/42#issuecomment-7775213063). Separately, Aidan recorded an [owner waiver](0028-frontend-draft-branch-exception.md#owner-waiver-17-december-2026) for the frontend merge. These are distinct records: neither that waiver nor the existing API/runner sign-offs accepts an unimplemented browser gateway. This ADR remains Proposed pending the explicit gateway decision below.
+**Status of reviews.** Aidan approved the architecture in [PR #32](https://github.com/aidantiu/DBMS-Larp/pull/32). James Russel approved messaging/discovery in [#40](https://github.com/aidantiu/DBMS-Larp/issues/40#issuecomment-7732644729). Daniel recorded scoped match/rank and gateway-consumer approval in [#41](https://github.com/aidantiu/DBMS-Larp/issues/41#issuecomment-7777620704); Joshua accepted the 409 conflict policy in [#11](https://github.com/aidantiu/DBMS-Larp/issues/11#issuecomment-7831430104). Xian posted a one-line identity, EXPLAIN and operator-signing sign-off comment, without a detailed review, in [#42](https://github.com/aidantiu/DBMS-Larp/issues/42#issuecomment-7775213063). Separately, Aidan recorded an [owner waiver](0028-frontend-draft-branch-exception.md#owner-waiver-17-december-2026) for the frontend merge. These are distinct records: neither that waiver nor the existing API/runner sign-offs accepts an unimplemented browser gateway. This ADR remains Proposed pending the explicit gateway decision below.
 
 ## Planned
 
@@ -76,7 +76,7 @@ The browser reads SSE with `fetch` so it can send the CSRF header and cookies. A
 
 ## Proposed upstream signing cutover
 
-**Runner side implemented in PR #46** (verifier, `loadtest/run-step.sh`, README, OpenAPI runner security section, tests). Xian's scoped identity/EXPLAIN/operator-signing comment and Aidan's separate frontend waiver are linked above. The gateway signer does not exist yet; approval of its session, proxy and signing boundary remains a separate decision.
+**Runner side implemented in PR #46** (verifier, `loadtest/run-step.sh`, README, OpenAPI runner security section, tests). Xian's one-line identity/EXPLAIN/operator-signing comment and Aidan's separate frontend waiver are linked above. The gateway signer does not exist yet; approval of its session, proxy and signing boundary remains a separate decision.
 
 Timestamp-only signature deduplication would reject legitimate identical GETs made within the same second. Refine ADR-0026 with a per-request nonce, rather than weakening replay protection or delaying requests:
 

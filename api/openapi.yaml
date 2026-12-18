@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Discord-Lite and Leaderboard DBMS API
-  version: 0.1.0-draft
+  version: 0.1.0
   description: |
     Application and runner contract with scoped owner-review evidence below.
     Joshua coordinates James Russel (messaging), Daniel (matches and ranks),
@@ -66,7 +66,7 @@ x-review:
         - https://github.com/aidantiu/DBMS-Larp/issues/41#issuecomment-7777620704
     - reviewer: Xian
       github: ZeeYan28
-      scope: Posted identity, EXPLAIN and operator-signing sign-off; the exact unimplemented gateway session/proxy boundary still needs explicit confirmation.
+      scope: One-line sign-off comment for identity, EXPLAIN and operator signing, without a detailed review; a detailed security review and the exact unimplemented gateway session/proxy boundary still need explicit confirmation.
       evidence:
         - https://github.com/aidantiu/DBMS-Larp/issues/42#issuecomment-7775213063
     - reviewer: Joshua

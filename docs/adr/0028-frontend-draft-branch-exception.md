@@ -15,7 +15,7 @@ spec_section: docs/00-high-level-spec.md#architecture-first-gate
 
 ## Planned
 
-[ADR-0018](0018-architecture-first-gate.md) gates application implementation and generated frontend mocks on approved interfaces. When the exception was proposed, endpoint-owner reviews were incomplete. James Russel's [messaging/discovery approval](https://github.com/aidantiu/DBMS-Larp/issues/40#issuecomment-7732644729), Daniel's [match/rank and gateway-consumer approval](https://github.com/aidantiu/DBMS-Larp/issues/41#issuecomment-7777620704), and Xian's [identity/EXPLAIN/operator-signing comment](https://github.com/aidantiu/DBMS-Larp/issues/42#issuecomment-7775213063) are now recorded. Those scoped comments are separate from the owner waiver below and do not accept the unimplemented gateway.
+[ADR-0018](0018-architecture-first-gate.md) gates application implementation and generated frontend mocks on approved interfaces. When the exception was proposed, endpoint-owner reviews were incomplete. James Russel's [messaging/discovery approval](https://github.com/aidantiu/DBMS-Larp/issues/40#issuecomment-7732644729), Daniel's [match/rank and gateway-consumer approval](https://github.com/aidantiu/DBMS-Larp/issues/41#issuecomment-7777620704), and Xian's one-line [identity/EXPLAIN/operator-signing comment](https://github.com/aidantiu/DBMS-Larp/issues/42#issuecomment-7775213063) are now recorded. Those scoped comments are separate from the owner waiver below and do not accept the unimplemented gateway.
 
 ## Actual
 
