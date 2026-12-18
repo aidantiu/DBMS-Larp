@@ -14,7 +14,7 @@ test('a public demo run survives sidebar navigation, cancels only once and downl
   await page.goto('/demo');
   await expect(page.getByRole('heading', { name: 'Live load test', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Use Faker fixture', exact: true })).toHaveCount(0);
-  await page.getByRole('radio', { name: /^Mode 1/ }).check();
+  await page.getByRole('radio', { name: /^Before optimization/ }).check();
   await page.getByRole('button', { name: 'Start load test', exact: true }).click();
   const facts = page.getByRole('region', { name: 'Run facts', exact: true });
   await expect(facts.locator('[data-status="running"]')).toBeVisible();
@@ -56,7 +56,7 @@ test('a public demo run survives sidebar navigation, cancels only once and downl
 test('the Mode 2 ladder finishes with k6 summary and both original dashboard panes', async ({ page }) => {
   test.setTimeout(30_000);
   await page.goto('/demo');
-  await expect(page.getByRole('radio', { name: /^Mode 2/ })).toBeChecked();
+  await expect(page.getByRole('radio', { name: /^After optimization/ })).toBeChecked();
   await page.getByRole('button', { name: 'Start load test', exact: true }).click();
   const facts = page.getByRole('region', { name: 'Run facts', exact: true });
   await expect(page.getByRole('list', { name: 'Ladder rungs', exact: true }).getByRole('listitem')).toHaveCount(6);
