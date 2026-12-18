@@ -134,6 +134,7 @@ type proxy struct {
 	apiPath, runnerPath string
 	apiRT, runnerRT     http.RoundTripper
 	runnerKey           []byte
+	explainKey          []byte
 	modes               map[string]bool
 	timeout             time.Duration
 	now                 func() time.Time
@@ -142,9 +143,9 @@ type proxy struct {
 // newProxy forwards the fixed /api and /runner routes to operator-configured
 // upstreams. The caller has already enforced Host, same-origin and the
 // operator session, and binds r.Context to that session.
-func newProxy(apiURL, runnerURL *url.URL, runnerKey []byte, modes []string, timeout time.Duration) http.Handler {
-	if apiURL == nil || runnerURL == nil || len(runnerKey) == 0 || timeout <= 0 {
-		panic("gateway: proxy requires both upstreams, a runner key and a positive timeout")
+func newProxy(apiURL, runnerURL *url.URL, runnerKey, explainKey []byte, modes []string, timeout time.Duration) http.Handler {
+	if apiURL == nil || runnerURL == nil || len(runnerKey) == 0 || len(explainKey) == 0 || timeout <= 0 {
+		panic("gateway: proxy requires both upstreams, runner and explain keys and a positive timeout")
 	}
 	enabled := make(map[string]bool, len(modes))
 	for _, m := range modes {
@@ -163,6 +164,7 @@ func newProxy(apiURL, runnerURL *url.URL, runnerKey []byte, modes []string, time
 		apiRT:      newProxyTransport(timeout, true),
 		runnerRT:   newProxyTransport(timeout, false),
 		runnerKey:  slices.Clone(runnerKey),
+		explainKey: slices.Clone(explainKey),
 		modes:      enabled,
 		timeout:    timeout,
 		now:        time.Now,
@@ -259,19 +261,22 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	target := &url.URL{Scheme: base.Scheme, Host: base.Host, Path: basePath + r.URL.Path[prefix:], RawQuery: r.URL.RawQuery}
 	if ep.upstream == proxyToRunner {
-		p.sign(header, ep.method, target.Path, body)
+		sign(header, p.runnerKey, p.now(), ep.method, target.Path, body)
+	} else if ep.body == proxyExplainBody {
+		sign(header, p.explainKey, p.now(), ep.method, target.Path, body)
 	}
 	p.forward(w, r, ep, rt, target, header, body)
 }
 
-// sign adds the runner's three-header protocol (loadtest/runner/auth.go) over
-// the exact bytes that are sent.
-func (p *proxy) sign(h http.Header, method, path string, body []byte) {
-	ts := strconv.FormatInt(p.now().Unix(), 10)
+// sign adds the three-header protocol (loadtest/runner/auth.go; the API's
+// POST /explain verifies the same format with its own key) over the exact bytes
+// that are sent.
+func sign(h http.Header, key []byte, now time.Time, method, path string, body []byte) {
+	ts := strconv.FormatInt(now.Unix(), 10)
 	var raw [16]byte
 	_, _ = rand.Read(raw[:]) // crypto/rand.Read never fails; it crashes instead
 	nonce := hex.EncodeToString(raw[:])
-	m := hmac.New(sha256.New, p.runnerKey)
+	m := hmac.New(sha256.New, key)
 	m.Write([]byte(ts + "\n" + nonce + "\n" + method + "\n" + path + "\n"))
 	m.Write(body)
 	h.Set("X-Timestamp", ts)

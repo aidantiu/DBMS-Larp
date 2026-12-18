@@ -501,6 +501,11 @@ paths:
         always ROLLBACK after EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON).
         Admin demo route, limited to five requests per minute. Identity headers
         do not provide production authorization; the tailnet remains the boundary.
+        Requests must also carry the operator gateway's X-Timestamp, X-Nonce and
+        X-Signature headers in the runner's three-header format, signed with
+        EXPLAIN_HMAC_KEY (not the runner key). Every signature failure, including
+        a reused nonce, returns the same 401. Without EXPLAIN_HMAC_KEY the API
+        answers 503.
       requestBody:
         required: true
         content:
@@ -542,6 +547,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '413':
+          description: Request body exceeds 1 MiB.
         '429':
           description: The five-requests-per-minute admin limit was exceeded.
           content:

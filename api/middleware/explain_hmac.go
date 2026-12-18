@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"bytes"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -11,6 +12,9 @@ import (
 	"time"
 )
 
+// Operator signing for POST /explain: the same three-header protocol the runner
+// verifies (loadtest/runner/auth.go, ADR-0026/0027), keyed by EXPLAIN_HMAC_KEY.
+// The operator gateway signs; browsers never hold the key.
 const (
 	maxSkew        = 300 * time.Second
 	nonceRetention = 10 * time.Minute
@@ -70,14 +74,10 @@ type nonceCache struct {
 	m   map[string]time.Time // nonce -> expiry
 }
 
-func newNonceCache(max int) *nonceCache {
-	return &nonceCache{max: max, m: map[string]time.Time{}}
-}
-
 // reserve atomically records nonce. It returns authOK on success,
 // authUnauthorized if the nonce is already held, and authBusy if the cache is
-// full of unexpired entries.
-func (c *nonceCache) reserve(nonce string, ts time.Time, now time.Time) authResult {
+// full of unexpired entries (a valid entry is never evicted).
+func (c *nonceCache) reserve(nonce string, ts, now time.Time) authResult {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if exp, ok := c.m[nonce]; ok && !now.After(exp) {
@@ -101,9 +101,16 @@ func (c *nonceCache) reserve(nonce string, ts time.Time, now time.Time) authResu
 	return authOK
 }
 
+type signedRequests struct {
+	key    []byte
+	nonces *nonceCache
+	now    func() time.Time
+}
+
 // authenticate verifies the request and returns its body. Order: header
-// format, body bound, timestamp window, HMAC, then nonce reservation.
-func (s *server) authenticate(r *http.Request) ([]byte, authResult) {
+// format, timestamp window, body bound, HMAC, then nonce reservation, so no
+// cache entry is allocated for an unauthenticated request.
+func (s *signedRequests) authenticate(r *http.Request) ([]byte, authResult) {
 	tsHdr := r.Header.Get("X-Timestamp")
 	nonce := r.Header.Get("X-Nonce")
 	got := r.Header.Get("X-Signature")
@@ -129,7 +136,7 @@ func (s *server) authenticate(r *http.Request) ([]byte, authResult) {
 	if len(body) > maxBodyBytes {
 		return nil, authTooLarge
 	}
-	want := sign(s.cfg.key, tsHdr, nonce, r.Method, r.URL.Path, body)
+	want := sign(s.key, tsHdr, nonce, r.Method, r.URL.Path, body)
 	if !hmac.Equal([]byte(got), []byte(want)) {
 		return nil, authUnauthorized
 	}
@@ -139,97 +146,29 @@ func (s *server) authenticate(r *http.Request) ([]byte, authResult) {
 	return body, authOK
 }
 
-// HMAC middleware verifies HMAC-signed requests with 10-minute replay protection.
-// It checks for X-Timestamp, X-Nonce, and X-Signature headers, validates the
-// HMAC signature, enforces timestamp skew limits, and maintains a nonce cache
-// to prevent replay attacks.
-func HMACMiddleware(next http.Handler, key []byte, maxNonces int) http.Handler {
-	c := newNonceCache(maxNonces)
-
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		tsHdr := r.Header.Get("X-Timestamp")
-		nonce := r.Header.Get("X-Nonce")
-		got := r.Header.Get("X-Signature")
-
-		// Parse and validate timestamp
-		sec, ok := parseTimestamp(tsHdr)
-		if !ok {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid timestamp"})
-			return
-		}
-		ts := time.Unix(sec, 0)
-
-		// Validate nonce format
-		if !isLowerHex(nonce, nonceLen) {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid nonce"})
-			return
-		}
-
-		// Validate signature format
-		if len(got) != len(sigPrefix)+sha256.Size*2 || got[:len(sigPrefix)] != sigPrefix {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid signature format"})
-			return
-		}
-		if !isLowerHex(got[len(sigPrefix):], sha256.Size*2) {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid signature hex"})
-			return
-		}
-
-		// Check timestamp skew
-		now := time.Now()
-		d := now.Sub(ts)
-		if d < 0 {
-			d = -d
-		}
-		if d > maxSkew {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "timestamp skew exceeds limit"})
-			return
-		}
-
-		// Read and validate body
-		body, err := io.ReadAll(io.LimitReader(r.Body, maxBodyBytes+1))
-		if err != nil {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "failed to read body"})
-			return
-		}
-		if len(body) > maxBodyBytes {
-			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "request body too large"})
-			return
-		}
-
-		// Compute expected signature
-		want := sign(key, tsHdr, nonce, r.Method, r.URL.Path, body)
-		if !hmac.Equal([]byte(got), []byte(want)) {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid HMAC signature"})
-			return
-		}
-
-		// Reserve nonce to prevent replay
-		if res := c.reserve(nonce, ts, now); res != authOK {
-			status := http.StatusUnauthorized
-			msg := "unauthorized"
-			if res == authBusy {
-				status = http.StatusServiceUnavailable
-				msg = "nonce cache full"
-			} else {
-				status = http.StatusUnauthorized
-				msg = "replay attack detected"
+// Signed requires a valid, unreplayed operator signature before next runs.
+// Every authentication failure answers the same 401 so callers learn nothing
+// about which check failed. The verified body is handed to next unchanged.
+func Signed(key []byte, maxNonces int, now func() time.Time) func(http.Handler) http.Handler {
+	if len(key) == 0 || maxNonces < 1 {
+		panic("middleware.Signed: key and nonce bound are required")
+	}
+	s := &signedRequests{key: bytes.Clone(key), nonces: &nonceCache{max: maxNonces, m: map[string]time.Time{}}, now: now}
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			body, res := s.authenticate(r)
+			switch res {
+			case authOK:
+				r.Body = io.NopCloser(bytes.NewReader(body))
+				r.ContentLength = int64(len(body))
+				next.ServeHTTP(w, r)
+			case authTooLarge:
+				writeJSONError(w, http.StatusRequestEntityTooLarge, "request body too large")
+			case authBusy:
+				writeJSONError(w, http.StatusServiceUnavailable, "signature replay cache is full; retry later")
+			default:
+				writeJSONError(w, http.StatusUnauthorized, "unauthorized")
 			}
-			writeJSON(w, status, map[string]string{"error": msg})
-			return
-		}
-
-		// Set context values for downstream handlers
-		ctx := r.Context()
-		ctx = contextWithRequestID(ctx, nonce)
-		ctx = contextWithTiming(ctx, &Timing{})
-		next.ServeHTTP(w, r.WithContext(ctx))
-	})
-}
-
-// writeJSON writes a JSON error response.
-func writeJSON(w http.ResponseWriter, code int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(v)
+		})
+	}
 }

@@ -14,9 +14,16 @@ import (
 )
 
 func TestOperatorConfiguration(t *testing.T) {
-	base := map[string]string{"K6_RUNNER_HMAC_KEY": "local-gateway-test-key"}
+	base := map[string]string{"K6_RUNNER_HMAC_KEY": "local-gateway-test-key", "EXPLAIN_HMAC_KEY": "local-explain-test-key"}
+	// Unset names fall back to base, so each case only names what it changes.
 	read := func(values map[string]string) (config, error) {
-		return configFromEnv(func(name string) (string, bool) { value, ok := values[name]; return value, ok })
+		return configFromEnv(func(name string) (string, bool) {
+			if value, ok := values[name]; ok {
+				return value, true
+			}
+			value, ok := base[name]
+			return value, ok
+		})
 	}
 	cfg, err := read(base)
 	if err != nil {
@@ -37,7 +44,7 @@ func TestOperatorConfiguration(t *testing.T) {
 		{"GATEWAY_API_URL", "file:///etc/passwd"}, {"GATEWAY_API_URL", "http://host-a:8080/api"},
 		{"GATEWAY_RUNNER_URL", "http://example.com:7070"}, {"GATEWAY_RUNNER_URL", "http://localhost:7070"},
 		{"GATEWAY_API_MODES", "1,A9"}, {"GATEWAY_API_MODES", "mode2"}, {"GATEWAY_API_MODES", "1,1"},
-		{"GATEWAY_UPSTREAM_TIMEOUT", "0s"}, {"GATEWAY_UPSTREAM_TIMEOUT", ""}, {"K6_RUNNER_HMAC_KEY", ""},
+		{"GATEWAY_UPSTREAM_TIMEOUT", "0s"}, {"GATEWAY_UPSTREAM_TIMEOUT", ""}, {"K6_RUNNER_HMAC_KEY", ""}, {"EXPLAIN_HMAC_KEY", ""},
 	} {
 		t.Run(entry.key+"="+entry.value, func(t *testing.T) {
 			values := map[string]string{"K6_RUNNER_HMAC_KEY": base["K6_RUNNER_HMAC_KEY"], entry.key: entry.value}
@@ -84,7 +91,7 @@ func gatewayFixture(t *testing.T) *gateway {
 	}
 	apiURL, _ := url.Parse("http://127.0.0.1:9")
 	runnerURL, _ := url.Parse("http://127.0.0.1:7070")
-	g, err := newGateway(config{addr: "127.0.0.1:3000", origin: "http://127.0.0.1:3000", webDir: dir, registryPath: "../web/src/features/monitoring/dashboards.json", apiURL: apiURL, runnerURL: runnerURL, runnerKey: []byte("local-test"), modes: []string{"1", "2"}, timeout: time.Second})
+	g, err := newGateway(config{addr: "127.0.0.1:3000", origin: "http://127.0.0.1:3000", webDir: dir, registryPath: "../web/src/features/monitoring/dashboards.json", apiURL: apiURL, runnerURL: runnerURL, runnerKey: []byte("local-test"), explainKey: []byte("local-explain-test"), modes: []string{"1", "2"}, timeout: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

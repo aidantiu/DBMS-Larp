@@ -42,7 +42,7 @@ func newGateway(cfg config) (*gateway, error) {
 		return nil, fmt.Errorf("load monitoring registry: %w", err)
 	}
 	return &gateway{cfg: cfg, assets: assets, sessions: newSessionStore(8 * time.Hour),
-		proxy: newProxy(cfg.apiURL, cfg.runnerURL, cfg.runnerKey, cfg.modes, cfg.timeout), monitoring: monitoring}, nil
+		proxy: newProxy(cfg.apiURL, cfg.runnerURL, cfg.runnerKey, cfg.explainKey, cfg.modes, cfg.timeout), monitoring: monitoring}, nil
 }
 
 func (g *gateway) Close() {

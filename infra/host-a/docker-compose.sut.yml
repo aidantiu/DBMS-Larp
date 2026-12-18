@@ -62,6 +62,8 @@ services:
       REDIS_ADDR: redis:6379
       WORKER_ID: "0"
       QUERY_DIR: /queries
+      # Verifies the operator gateway's signature on POST /explain; unset closes the route (503).
+      EXPLAIN_HMAC_KEY: ${EXPLAIN_HMAC_KEY:-}
     volumes:
       # JC's named-query allowlist for POST /explain (db/queries/manifest.json).
       - ../../db/queries:/queries:ro

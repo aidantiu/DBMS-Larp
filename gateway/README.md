@@ -14,6 +14,9 @@ cd ../gateway
 # Supply exactly the same server-side key configured on the local runner.
 read -rs -p 'Runner HMAC key: ' K6_RUNNER_HMAC_KEY; echo
 export K6_RUNNER_HMAC_KEY
+# Supply exactly the EXPLAIN_HMAC_KEY configured for the API on Host A.
+read -rs -p 'Explain HMAC key: ' EXPLAIN_HMAC_KEY; echo
+export EXPLAIN_HMAC_KEY
 export GATEWAY_API_URL=http://host-a:8080
 export GATEWAY_RUNNER_URL=http://127.0.0.1:7070
 export GATEWAY_API_MODES=1,2
@@ -34,6 +37,7 @@ Environment values are read at startup. No `.env` file is loaded implicitly.
 | `GATEWAY_API_URL` | `http://host-a:8080`; fixed API root, no credentials/query/fragment |
 | `GATEWAY_RUNNER_URL` | `http://127.0.0.1:7070`; fixed loopback runner root |
 | `K6_RUNNER_HMAC_KEY` | Required; exact runner key bytes, never a `VITE_` variable |
+| `EXPLAIN_HMAC_KEY` | Required; exact bytes of the API's key for signing `POST /explain`, never a `VITE_` variable |
 | `GATEWAY_API_MODES` | `1,2`; comma-separated explicit active API selections; empty disables API choices; A9 rejected |
 | `GATEWAY_WEB_DIR` | `../web/dist`, relative to the process working directory |
 | `GATEWAY_MONITORING_REGISTRY` | `../web/src/features/monitoring/dashboards.json`; shared with the frontend and Vite monitoring adapter |
@@ -49,7 +53,7 @@ For a packaged deployment, include the built assets and canonical registry and s
 - `GET /session` reuses or creates an eight-hour, memory-only operator session. Its opaque cookie is HttpOnly/SameSite=Strict; the distinct CSRF token is returned in JSON and kept in browser memory. This is a local demonstration boundary, not production user authentication or encrypted transport.
 - Every `/api/*` and `/runner/*` request, including GET/SSE, needs both cookie and `X-Operator-CSRF`. Demo `X-User-Id` is separate from operator authentication. `DELETE /session` revokes the session and closes its gateway streams, not the k6 process. Restart revokes all sessions. At the session capacity bound, new bootstrap requests fail rather than evict an active operator.
 - Request paths, methods, query parameters, modes and runner presets are allowlisted. Bodies above 1 MiB are rejected. Match idempotency keys and raw request bytes are preserved; an ambiguous write is never automatically resubmitted.
-- Runner signatures use a fresh nonce with the existing three-header protocol. Browser cookie, authorization, forwarding, CSRF and signing headers are not passed upstream. Upstream credentials, cookies and signatures are not returned to the browser.
+- Runner requests and `POST /api/explain` are signed with a fresh nonce in the existing three-header protocol, each with its own key. Browser cookie, authorization, forwarding, CSRF and signing headers are not passed upstream. Upstream credentials, cookies and signatures are not returned to the browser.
 - Responses retain application status, JSON, `Server-Timing`, `X-Query-Time-Ms` and retry timing. Gateway errors use 502/504 without disclosing transport details. SSE is flushed incrementally and cancelled on browser disconnect, logout, expiry or shutdown.
 
 `/admin/metrics` and read-only `/monitoring/*` need no operator session, as documented in ADR-0027. Monitoring still requires the exact gateway Host and same-origin fetches. The browser selects only registered dashboard/panel/ref IDs and variables; it cannot provide PromQL or an upstream URL. With no monitoring upstream configured, panels report an honest 503. Values and source data are not fabricated.
