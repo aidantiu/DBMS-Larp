@@ -230,6 +230,17 @@ func sourceHash(path string) (map[string]any, error) {
 }
 
 func writeSourceReport(cfg config, d *realData) error {
+	teams := map[string]bool{}
+	missingTeams := 0
+	for _, game := range d.games {
+		for _, team := range game.teams {
+			if team == "" {
+				missingTeams++
+			} else {
+				teams[team] = true
+			}
+		}
+	}
 	sources := []map[string]any{}
 	for _, path := range append(append([]string{}, cfg.oracle...), cfg.leaguepedia...) {
 		h, err := sourceHash(path)
@@ -238,7 +249,7 @@ func writeSourceReport(cfg config, d *realData) error {
 		}
 		sources = append(sources, h)
 	}
-	data := map[string]any{"version": 1, "identity_policy": "complete 5v5 roles; Oracle ID, optionally unambiguous cached Leaguepedia page; no display-name identity", "game_namespace": "league:year:gameid", "sources": sources, "accepted_games": len(d.games), "players": len(d.players), "leagues": len(d.leagues), "rejected_games": d.rejected, "outside_window": d.outRange, "fallback_rows": d.fallbackRows, "players_with_multiple_handles": d.aliasChanges, "window_start": cfg.start, "window_end_exclusive": cfg.end}
+	data := map[string]any{"version": 1, "identity_policy": "complete 5v5 roles; Oracle ID, optionally unambiguous cached Leaguepedia page; no display-name identity", "game_namespace": "league:year:gameid", "sources": sources, "accepted_games": len(d.games), "players": len(d.players), "teams": len(teams), "team_sides_without_metadata": missingTeams, "leagues": len(d.leagues), "rejected_games": d.rejected, "outside_window": d.outRange, "fallback_rows": d.fallbackRows, "players_with_multiple_handles": d.aliasChanges, "window_start": cfg.start, "window_end_exclusive": cfg.end}
 	b, err := json.MarshalIndent(data, "", "  ")
 	if err != nil {
 		return err

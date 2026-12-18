@@ -22,12 +22,13 @@ type Table struct {
 	SHA256 string `json:"sha256"`
 }
 type Report struct {
-	Tables         map[string]Table `json:"tables"`
-	ReferenceGames int64            `json:"independent_elo_games"`
-	RealGames      int64            `json:"real_games"`
-	SyntheticGames int64            `json:"synthetic_games"`
-	Ratings        int              `json:"ratings"`
-	Messages       int64            `json:"messages"`
+	Tables          map[string]Table `json:"tables"`
+	ReferenceGames  int64            `json:"independent_elo_games"`
+	RealGames       int64            `json:"real_games"`
+	SyntheticGames  int64            `json:"synthetic_games"`
+	Ratings         int              `json:"ratings"`
+	Messages        int64            `json:"messages"`
+	CalibratedGames int64            `json:"calibrated_source_games_checked"`
 }
 type reader struct {
 	f    *os.File
@@ -129,6 +130,7 @@ func Verify(dir string) (Report, error) {
 		report.Tables[n] = Table{files[n].rows, hex.EncodeToString(files[n].h.Sum(nil))}
 	}
 	members := map[pair]bool{}
+	memberCounts := map[int64]int{}
 	for {
 		r, e := files["server_members"].next()
 		if e == io.EOF {
@@ -144,6 +146,7 @@ func Verify(dir string) (Report, error) {
 			return fail("invalid/duplicate membership")
 		}
 		members[key] = true
+		memberCounts[s]++
 	}
 	report.Tables["server_members"] = Table{files["server_members"].rows, hex.EncodeToString(files["server_members"].h.Sum(nil))}
 	channels := map[int64]channel{}
@@ -167,6 +170,8 @@ func Verify(dir string) (Report, error) {
 	state := map[pair]int{}
 	sources := map[string]bool{}
 	realUsers := map[int64]bool{}
+	realFacts := map[string]sourceFact{}
+	leagueGames := map[int64]int{}
 	var lastMatch int64
 	for {
 		r, e := files["matches_raw"].next()
@@ -211,8 +216,9 @@ func Verify(dir string) (Report, error) {
 			report.RealGames++
 		}
 		var game struct {
-			Winner  int `json:"winner"`
-			Players []struct {
+			Winner   int `json:"winner"`
+			Duration int `json:"duration_seconds"`
+			Players  []struct {
 				User   string `json:"user_id"`
 				Team   int    `json:"team"`
 				Before int    `json:"mmr_before"`
@@ -240,6 +246,14 @@ func Verify(dir string) (Report, error) {
 		}
 		if counts[0] != 5 || counts[1] != 5 {
 			return fail("not five players per team")
+		}
+		if !synthetic {
+			fact := sourceFact{winner: game.Winner, duration: game.Duration, league: s, index: leagueGames[s]}
+			leagueGames[s]++
+			for i, p := range game.Players {
+				fact.players[i], _ = id(p.User)
+			}
+			realFacts[r[7]] = fact
 		}
 		score := 0.0
 		if game.Winner == 1 {
@@ -343,6 +357,18 @@ func Verify(dir string) (Report, error) {
 		if e := files[n].finish(&report); e != nil {
 			return report, e
 		}
+	}
+	if _, e := os.Stat(filepath.Join(dir, "CALIBRATION.json")); e == nil {
+		checked, e := verifyCalibration(dir, realFacts, leagueGames, memberCounts, serverFlags)
+		if e != nil {
+			return report, e
+		}
+		report.CalibratedGames = checked
+		if checked != report.SyntheticGames {
+			return fail("not all generated games were calibrated")
+		}
+	} else if !os.IsNotExist(e) {
+		return report, e
 	}
 	return report, nil
 }

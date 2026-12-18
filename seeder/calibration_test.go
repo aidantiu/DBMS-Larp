@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/aidantiu/DBMS-Larp/api/elo"
@@ -217,6 +218,35 @@ func TestCalibratedSeedDeterminismAndCompleteReplay(t *testing.T) {
 	if proof.ReferenceGames != 60 || proof.SyntheticGames != 57 || proof.Messages != 300 {
 		t.Fatal("incomplete independent verification")
 	}
+	if proof.CalibratedGames != 57 {
+		t.Fatal("empirical source references were not checked")
+	}
+	rowsForDuration := csvRows(t, a, "matches_raw")
+	originalDuration := ""
+	changedRow := -1
+	for i, row := range rowsForDuration {
+		if row[5] == "true" {
+			var doc map[string]any
+			if err = json.Unmarshal([]byte(row[8]), &doc); err != nil {
+				t.Fatal(err)
+			}
+			originalDuration = row[8]
+			doc["duration_seconds"] = doc["duration_seconds"].(float64) + 1
+			b, err := json.Marshal(doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rowsForDuration[i][8] = string(b)
+			changedRow = i
+			break
+		}
+	}
+	rewriteCSV(t, filepath.Join(a, "matches_raw.csv"), rowsForDuration)
+	if _, err = seedverify.Verify(a); err == nil || !strings.Contains(err.Error(), "duration") {
+		t.Fatalf("tampered empirical duration accepted: %v", err)
+	}
+	rowsForDuration[changedRow][8] = originalDuration
+	rewriteCSV(t, filepath.Join(a, "matches_raw.csv"), rowsForDuration)
 	// A changed raw Elo result must fail, even when all CSVs remain parseable.
 	path = filepath.Join(a, "matches_raw.csv")
 	rows := csvRows(t, a, "matches_raw")
@@ -245,5 +275,21 @@ func TestCalibratedSeedDeterminismAndCompleteReplay(t *testing.T) {
 	}
 	if _, err = seedverify.Verify(a); err == nil {
 		t.Fatal("tampered Elo accepted")
+	}
+}
+
+func rewriteCSV(t *testing.T, path string, rows [][]string) {
+	t.Helper()
+	f, e := os.Create(path)
+	if e != nil {
+		t.Fatal(e)
+	}
+	w := csv.NewWriter(f)
+	w.WriteAll(rows)
+	if e = w.Error(); e != nil {
+		t.Fatal(e)
+	}
+	if e = f.Close(); e != nil {
+		t.Fatal(e)
 	}
 }

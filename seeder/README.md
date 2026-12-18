@@ -17,14 +17,19 @@ the repository root, with cached Oracle yearly CSVs acquired once from the
 
 ```sh
 seeder/oracle-manifest.sh
-seeder gen --seed 42 --out /data/seed --oracle data/raw/2024_LoL_esports_match_data_from_OraclesElixir.csv
+seeder gen --seed 42 --out /data/seed --oracle data/raw/2024_LoL_esports_match_data_from_OraclesElixir.csv \
+  --leaguepedia data/raw/leaguepedia-players.json --calibration bootstrap
+# Optional Leaguepedia cache: omit the flag to exclude missing-ID games.
+# From seeder/, independently verify the paired CSVs before loading:
+go run ./tools/verify-seed --dir /data/seed
 # Aidan operates Host A; load.sh requires an EMPTY target database.
 seeder/load.sh /data/seed
 # DATABASE_URL privately names the same loaded database.
 psql "$DATABASE_URL" -X -At -v ON_ERROR_STOP=1 -f seeder/k6-data.sql > /data/k6-candidate.json
 ```
 
-`gen` without `--oracle` remains the entirely synthetic fallback. Import/generation
+`gen` without `--oracle` remains the entirely synthetic fallback. Output directories
+must be empty. Import/generation
 never fetches data. `load.sh` bootstraps both representations, COPYs paired CSVs,
 adds the replay ledger, applies the bloat script and validates equality. Never
 point it at an existing benchmark baseline. Aidan selects any new deployed seed
@@ -65,6 +70,29 @@ do not enable Mode 3, its outbox/reconciler or Daniel's runtime consistency gate
 
 ## Evidence and validation
 
+The hardened importer requires complete source rows, distinct roles/players,
+consistent timestamps/durations/teams and stable Oracle IDs. An optional cached
+Leaguepedia Players export permits unambiguous page fallback and reuses a known
+Oracle identity across missing-ID rows. Names alone never establish identity.
+Games use `league:year:gameid`; display-name shortening preserves UTF-8. The
+deterministic `SOURCES.json` records file hashes and exclusion reasons.
+
+With Oracle input, empirical expansion defaults to chronological league-block
+bootstrap: source outcomes, rosters, durations and Elo trajectories are sampled
+together and mapped to community members. `--calibration none` selects the older
+parametric control. See [the design](../docs/design/data-calibration.md) for fit,
+truncation, member reuse, the one-game fallback and rating conservation. The
+synthetic calendar follows the imported range, with a one-day minimum for tiny
+fixtures. Every generated match remains synthetic with a NULL source-game ID.
+Calibration references in raw JSON do not make generated games real.
+
+`CALIBRATION.json` records source/generated durations, streaks, active and complete
+rating populations, block coverage and descriptive CDF distance. Inactive members
+stay at 1,500; an exact final marginal fit is not claimed. `verify-seed` checks all
+eleven CSVs, metadata/membership/identity constraints, paired values and every Elo
+transition using an independent formula. It also audits empirical outcomes,
+durations, chronology, injective mappings and block counts against real games.
+
 [The independent local candidate](../results/jc-pipeline-2026-12-19/README.md)
 contains 8,619 real games and a fully validated mixed dataset. It was produced by
 the separately pinned PR #79 implementation. Its filtering, namespaces, membership
@@ -81,6 +109,7 @@ tests cover staged publication, failures, expiry and IDs above JavaScript's safe
 integer limit. Dedicated CI supplies PostgreSQL 17.12 and Linux race detection.
 No real source downloads are needed in CI.
 
-Source/licensing approval, an independent recorded review of JC-authored #55,
-and empirical synthetic game-length/streak/rating-spread calibration remain owner
-acceptance items. See the [report chapter](../docs/report/data-pipeline.md).
+Source/licensing and empirical-model acceptance, an independent recorded review of
+JC-authored #55 and any deployed seed selection remain owner actions. Calibration
+is implemented; its measured marginal fit must be reported with the design's
+limits. See the [report chapter](../docs/report/data-pipeline.md).
