@@ -2,7 +2,7 @@
 owner: Joshua
 status: Accepted
 spec_version: 2
-last_updated: 2026-12-17
+last_updated: 2026-12-18
 ---
 
 # 01 Project lead: Joshua
@@ -44,18 +44,18 @@ Keep eight people building the right things in the right order, and own the Reac
 
 ### API contract review
 
-The [OpenAPI draft](../../api/openapi.yaml) covers messaging, matches, server ranks, the EXPLAIN sandbox and the existing laptop runner. It is **not approved**. [Issue #11](https://github.com/aidantiu/DBMS-Larp/issues/11) tracks the required reviews:
+The [OpenAPI contract](../../api/openapi.yaml) covers messaging, matches, server ranks, the EXPLAIN sandbox and the laptop runner. The scoped reviews and the separate frontend owner waiver are recorded below. The unimplemented gateway remains Proposed in ADR-0027; these records are not a blanket approval of new security code. [Issue #11](https://github.com/aidantiu/DBMS-Larp/issues/11) tracks that remaining boundary:
 
 | Reviewer | Area | Approval |
 | --- | --- | --- |
 | James Russel | Messaging envelopes, pagination, search and committed writes | Approved in [#40](https://github.com/aidantiu/DBMS-Larp/issues/40#issuecomment-7732644729) |
-| Daniel | Match payloads, idempotency, exact ranks and leaderboards | Waived by Aidan as owner ([#41](https://github.com/aidantiu/DBMS-Larp/issues/41), [ADR-0028](../adr/0028-frontend-draft-branch-exception.md#owner-waiver-17-december-2026)); not signed off |
-| Xian | Demo identity, timing, EXPLAIN, HMAC and replay protection | Waived by Aidan as owner ([#42](https://github.com/aidantiu/DBMS-Larp/issues/42), [ADR-0028](../adr/0028-frontend-draft-branch-exception.md#owner-waiver-17-december-2026)); not signed off |
+| Daniel | Match payloads, idempotency, exact ranks and leaderboards | Scoped approval in [#41](https://github.com/aidantiu/DBMS-Larp/issues/41#issuecomment-7777620704); Joshua accepted the 409 policy in [#11](https://github.com/aidantiu/DBMS-Larp/issues/11#issuecomment-7831430104) |
+| Xian | Demo identity, timing, EXPLAIN, HMAC and replay protection | One-line sign-off comment, no detailed review, in [#42](https://github.com/aidantiu/DBMS-Larp/issues/42#issuecomment-7775213063); detailed security review and the exact gateway boundary still need explicit confirmation under ADR-0027 |
 | Aidan | Architecture, runner interoperability and gateway placement | Approved in [PR #30](https://github.com/aidantiu/DBMS-Larp/pull/30) and [PR #32](https://github.com/aidantiu/DBMS-Larp/pull/32); this does not replace Xian's security review |
 
 Validate both drafts with `npx --yes @redocly/cli@2.91.0 lint api/openapi.yaml api/frontend-gateway.openapi.yaml --config .redocly.yaml`; the `openapi` workflow runs that same command. No application code or generated frontend mocks are authorized by a passing schema check. Application response details require review; the runner section documents existing code, not a new implementation.
 
-The runner and the older security role file disagree on signing and replay protection. [Proposed ADR-0026](../adr/0026-runner-signing-contract.md) records the discrepancy. [Proposed ADR-0027](../adr/0027-frontend-operator-gateway.md) now defines discovery, per-request mode selection and the browser signing/streaming boundary; those designs still require approval before implementation. The runner HMAC key must never enter a frontend bundle.
+[ADR-0026](../adr/0026-runner-signing-contract.md) records the runner's implemented three-header nonce/replay cutover. [Proposed ADR-0027](../adr/0027-frontend-operator-gateway.md#gateway-decision-requested) requests the remaining Aidan/Xian decision on the browser session, fixed-route proxy and signing/streaming boundary before gateway implementation. The runner HMAC key must never enter a frontend bundle.
 
 ### Proposed frontend interfaces
 
@@ -63,7 +63,7 @@ The runner and the older security role file disagree on signing and replay prote
 - Scope frontend query state by user and mode as well as server/channel/cursor. Select modes through explicit `X-DB-Mode` headers, not a new process-global toggle. Changing a selection does not apply migrations or resubmit a write.
 - Serve the operator demo from a loopback Go gateway on Aidan's laptop. Its [browser-facing contract](../../api/frontend-gateway.openapi.yaml) requires an operator session and CSRF header for every dynamic proxy request, including fetch-based SSE.
 - Keep upstream HMAC signing and nonce replay protection server-side. The gateway does not enter k6's direct benchmark path; label its streamed p95 as client-side and preserve the Go API's own timing headers.
-- These are proposed interfaces for Aidan/Xian and endpoint-owner review, not completed application code or approved mocks. Acceptance cases and the clean runner-protocol cutover are in ADR-0027.
+- The frontend and API endpoints are merged in PRs #44, #47 and #48. The gateway remains unimplemented and gated; its decision request, implementation handoff and acceptance cases are in ADR-0027.
 
 ## Project management
 
@@ -83,7 +83,7 @@ Staged handoffs, not circular whole-issue completion dependencies:
 
 1. JC's reviewed schema draft and Daniel's shared Elo function unblock Ethan's seed work; JC and Ethan complete load/vacuum/size evidence together.
 2. Approved interfaces, Xian's platform and JC's named queries unblock API slices; Daniel's rank-service contract feeds James Russel's page assembly.
-3. Endpoint-owner approvals in #40, #41 and #42 unblock approved-contract frontend mocks and implementation. #40 is approved; #41 and #42 were waived by Aidan as owner on 17 December 2026 (ADR-0028), not signed off.
+3. Scoped owner comments are recorded in #40, #41 and #42. Aidan separately waived the frontend merge hold on 17 December 2026 (ADR-0028), and PR #44 is merged. That waiver does not accept the missing gateway; request its exact Aidan/Xian decision through ADR-0027.
 4. Seeded API modes plus Daniel's scenarios unblock Aidan's integrated load runs and Thursday's gate. A script or handler stub alone is not integration evidence.
 5. Draft report chapters and approved frontend work run in parallel. Real API wiring and measured results feed the freeze, report, two rehearsals and delivery.
 
@@ -105,7 +105,7 @@ Joshua's issues:
 
 The [Aidan-owned delivery board](https://github.com/users/aidantiu/projects/5) is linked in the repository's Projects tab, and `JoshuaHM-p4` has project-admin access. On 15 December, Joshua copied and verified all twenty Must issues plus the completed access prerequisite [#31](https://github.com/aidantiu/DBMS-Larp/issues/31), preserving issue identities and recorded statuses. The [old Joshua-owned board](https://github.com/users/JoshuaHM-p4/projects/1) is closed with its history retained.
 
-[Planning issue #10](https://github.com/aidantiu/DBMS-Larp/issues/10) is complete after the board transfer and scope/dependency audit. The separate contract review remains open in [#11](https://github.com/aidantiu/DBMS-Larp/issues/11), with owner confirmations tracked in #40 (approved) and #41/#42 (owner waiver). Planning completion does not complete the frontend, real API integration or rehearsals.
+[Planning issue #10](https://github.com/aidantiu/DBMS-Larp/issues/10) is complete after the board transfer and scope/dependency audit. [Issue #11](https://github.com/aidantiu/DBMS-Larp/issues/11) tracks the remaining gateway review, distinct from the recorded endpoint-owner comments and frontend waiver. Frontend PR #44 and endpoint PRs #47/#48 are merged; real browser integration, the full-data gate, freeze and rehearsals still require their own evidence in #27.
 
 ### Team daily plan
 
@@ -129,9 +129,9 @@ Aidan owns the Azure subscription that pays for Host A ([ADR-0019](../adr/0019-h
 - [x] Mon 14 Dec: board, issues per role, `openapi.yaml` draft
   - [x] Six phase milestones and twenty Must issues, each with an explicit owner and acceptance criteria
   - [x] Required Aidan-owned Projects board linked and populated; 21 transferred items and statuses verified on 15 December
-  - [x] OpenAPI draft written with a repeatable schema-validation check; endpoint-owner approvals remain pending
-- [ ] Tue 15 Dec: API contract sign-offs; `/admin` scaffold on mocks
-- [ ] Wed 16 Dec: `/app` feed, rank badges and leaderboard drawer on mocks
+  - [x] OpenAPI contract written with a repeatable schema-validation check; scoped review evidence is linked above
+- [x] Tue 15 Dec work completed through PR #44 (merged 17 December): endpoint review records and `/admin` scaffold on explicit development fixtures; gateway acceptance remains separate
+- [x] Wed 16 Dec work completed through PR #44 (merged 17 December): `/app` feed, rank badges and leaderboard drawer on explicit development fixtures
 - [ ] Thu 17 Dec: wire the frontend to the real API; gate review with Aidan and Daniel
 - [ ] Fri 18 Dec: feature freeze at 12:00; rehearsal 1
 - [ ] Sat 19 Dec: rehearsal 2; deliver

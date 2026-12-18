@@ -2,7 +2,7 @@
 owner: Xian
 status: Proposed
 spec_version: 2
-last_updated: 2026-12-14
+last_updated: 2026-12-18
 id: ADR-0026
 title: "Runner signing contract and browser trust boundary"
 date: 2026-12-14
@@ -29,7 +29,7 @@ The OpenAPI draft must describe the runner as implemented so callers do not use 
 
 ## Decision
 
-**Implemented in PR #46; Xian's security review (#42) and Aidan's approval of the wire protocol and browser trust boundary are still pending. Nothing here is a sign-off.**
+**Runner-side cutover implemented in PR #46.** Xian posted a one-line sign-off comment for identity, EXPLAIN and operator signing (no detailed review) in [#42](https://github.com/aidantiu/DBMS-Larp/issues/42#issuecomment-7775213063). Aidan separately recorded a frontend owner waiver in ADR-0028. Neither record accepts the unimplemented browser gateway; the exact signing/session boundary remains subject to the [ADR-0027 decision request](0027-frontend-operator-gateway.md#gateway-decision-requested). This ADR remains Proposed.
 
 - The method-and-path-bound HMAC request now carries the per-request nonce and replay protection specified by [ADR-0027](0027-frontend-operator-gateway.md), applied as a clean verifier/caller cutover (runner, `loadtest/run-step.sh`, README, OpenAPI).
 - Retention covers the full permitted timestamp window; Xian owns the security review.
@@ -39,7 +39,7 @@ The OpenAPI draft must describe the runner as implemented so callers do not use 
 
 ## Consequences
 
-The runner section of `api/openapi.yaml` documents the implemented behavior, while application response details remain a draft for endpoint-owner review. The admin implementation and generated mocks remain gated on contract, architecture and signing-boundary approval. The replay guarantee is implemented and tested but not yet security-reviewed.
+The runner section of `api/openapi.yaml` documents the implemented behavior. The frontend and application endpoints have merged under their recorded scoped reviews and owner waiver, but real admin integration still requires the missing gateway. Runner replay protection and its scoped sign-off do not establish browser session/CSRF or gateway-signer acceptance.
 
 ## Evidence
 

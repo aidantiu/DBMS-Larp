@@ -2,7 +2,7 @@
 owner: Joshua
 status: Accepted
 spec_version: 2
-last_updated: 2026-12-17
+last_updated: 2026-12-18
 id: ADR-0028
 title: "Frontend-only branch work against the draft contracts"
 date: 2026-12-15
@@ -15,11 +15,11 @@ spec_section: docs/00-high-level-spec.md#architecture-first-gate
 
 ## Planned
 
-[ADR-0018](0018-architecture-first-gate.md) gates application implementation and generated frontend mocks on approved interfaces. James Russel approved messaging and discovery in [#40](https://github.com/aidantiu/DBMS-Larp/issues/40#issuecomment-7732644729). Daniel's match/rank sign-off and Xian's identity/security sign-off remain pending in [#11](https://github.com/aidantiu/DBMS-Larp/issues/11), [#41](https://github.com/aidantiu/DBMS-Larp/issues/41) and [#42](https://github.com/aidantiu/DBMS-Larp/issues/42).
+[ADR-0018](0018-architecture-first-gate.md) gates application implementation and generated frontend mocks on approved interfaces. When the exception was proposed, endpoint-owner reviews were incomplete. James Russel's [messaging/discovery approval](https://github.com/aidantiu/DBMS-Larp/issues/40#issuecomment-7732644729), Daniel's [match/rank and gateway-consumer approval](https://github.com/aidantiu/DBMS-Larp/issues/41#issuecomment-7777620704), and Xian's one-line [identity/EXPLAIN/operator-signing comment](https://github.com/aidantiu/DBMS-Larp/issues/42#issuecomment-7775213063) are now recorded. Those scoped comments are separate from the owner waiver below and do not accept the unimplemented gateway.
 
 ## Actual
 
-Joshua requested frontend-only branch development of `/admin` and `/app` against explicitly labelled draft-contract mocks. [PR #44](https://github.com/aidantiu/DBMS-Larp/pull/44) contains that work as an unmerged draft. Aidan requested this separate docs-only review; his review of the code does not approve this exception.
+Joshua requested frontend-only branch development of `/admin` and `/app` against explicitly labelled draft-contract mocks. Aidan accepted this exception in [PR #49](https://github.com/aidantiu/DBMS-Larp/pull/49), then approved and merged [PR #44](https://github.com/aidantiu/DBMS-Larp/pull/44) under the explicit owner waiver below. Neither approval implements or accepts the gateway.
 
 ## Why it drifted
 
@@ -42,11 +42,11 @@ Aidan, the sole reviewer for the frontend, merged [PR #44](https://github.com/ai
 
 ## Consequences
 
-The team can review working browser interactions while endpoint owners review the contract. The branch remains an unmerged frontend implementation, not a production delivery or authorization to weaken the security boundary. ADR-0018's merge and deployment gate is unchanged.
+The frontend implementation is merged under the recorded owner waiver. It is not evidence of real API integration, a production delivery or authorization to weaken the security boundary. ADR-0018 continues to gate new components, including the operator gateway proposed in ADR-0027.
 
 ## Evidence
 
-- [Draft frontend and Aidan's review](https://github.com/aidantiu/DBMS-Larp/pull/44)
+- [Merged frontend and Aidan's review](https://github.com/aidantiu/DBMS-Larp/pull/44)
 - [Frontend coordination task](https://github.com/aidantiu/DBMS-Larp/issues/11)
 - [Admin task](https://github.com/aidantiu/DBMS-Larp/issues/22)
 - [App task](https://github.com/aidantiu/DBMS-Larp/issues/23)

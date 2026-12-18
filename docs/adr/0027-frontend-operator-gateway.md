@@ -2,7 +2,7 @@
 owner: Aidan
 status: Proposed
 spec_version: 2
-last_updated: 2026-12-17
+last_updated: 2026-12-18
 id: ADR-0027
 title: "Frontend discovery and a loopback operator gateway"
 date: 2026-12-14
@@ -13,11 +13,11 @@ spec_section: docs/roles/01-project-lead-joshua.md#low-level-design-frontend
 
 # ADR-0027: Frontend discovery and a loopback operator gateway
 
-**Status of reviews.** Aidan approved the architecture in [PR #32](https://github.com/aidantiu/DBMS-Larp/pull/32). James Russel approved messaging/discovery in [#40](https://github.com/aidantiu/DBMS-Larp/issues/40). Daniel's rank/match review ([#41](https://github.com/aidantiu/DBMS-Larp/issues/41)) and Xian's security/signing review ([#42](https://github.com/aidantiu/DBMS-Larp/issues/42)) were waived by Aidan as owner on 17 December 2026 ([ADR-0028](0028-frontend-draft-branch-exception.md#owner-waiver-17-december-2026)); they were not recorded as signed off. The ADR stays Proposed: the gateway signer is not implemented.
+**Status of reviews.** Aidan approved the architecture in [PR #32](https://github.com/aidantiu/DBMS-Larp/pull/32). James Russel approved messaging/discovery in [#40](https://github.com/aidantiu/DBMS-Larp/issues/40#issuecomment-7732644729). Daniel recorded scoped match/rank and gateway-consumer approval in [#41](https://github.com/aidantiu/DBMS-Larp/issues/41#issuecomment-7777620704); Joshua accepted the 409 conflict policy in [#11](https://github.com/aidantiu/DBMS-Larp/issues/11#issuecomment-7831430104). Xian posted a one-line identity, EXPLAIN and operator-signing sign-off comment, without a detailed review, in [#42](https://github.com/aidantiu/DBMS-Larp/issues/42#issuecomment-7775213063). Separately, Aidan recorded an [owner waiver](0028-frontend-draft-branch-exception.md#owner-waiver-17-december-2026) for the frontend merge. These are distinct records: neither that waiver nor the existing API/runner sign-offs accepts an unimplemented browser gateway. This ADR remains Proposed pending the explicit gateway decision below.
 
 ## Planned
 
-The frontend needs a server rail, channel navigation, per-request mode selection, exact rank badges, a leaderboard drawer, Simulate Match, and an admin console that starts and observes k6 runs. The current endpoint list lacks identity/server discovery. The existing runner expects secret-bearing HMAC headers, cannot be called through native `EventSource`, has no CORS handling, and does not enforce the replay guarantee in Xian's role file. [ADR-0026](0026-runner-signing-contract.md) records those differences.
+The frontend needs a server rail, channel navigation, per-request mode selection, exact rank badges, a leaderboard drawer, Play match, and an admin console that starts and observes k6 runs. The merged frontend in [PR #44](https://github.com/aidantiu/DBMS-Larp/pull/44) exercises these interactions against explicit development fixtures. Discovery and messaging routes merged in [PR #48](https://github.com/aidantiu/DBMS-Larp/pull/48); rank/match routes merged in [PR #47](https://github.com/aidantiu/DBMS-Larp/pull/47). The runner's nonce/replay implementation merged in [PR #46](https://github.com/aidantiu/DBMS-Larp/pull/46), as recorded in [ADR-0026](0026-runner-signing-contract.md). The missing component is the browser-to-service bridge: the browser must not hold the runner HMAC key or call the runner cross-origin.
 
 ## Proposed deployment
 
@@ -37,7 +37,7 @@ Benchmark targets remain those in [accepted ADR-0025](0025-realistic-latency-tar
 
 ## Frontend interfaces
 
-The [application OpenAPI draft](../../api/openapi.yaml) adds two proposed, mode-independent metadata reads:
+The [application OpenAPI contract](../../api/openapi.yaml) describes two implemented, mode-independent metadata reads:
 
 | Route | Owner | Result |
 | --- | --- | --- |
@@ -76,7 +76,7 @@ The browser reads SSE with `fetch` so it can send the CSRF header and cookies. A
 
 ## Proposed upstream signing cutover
 
-**Runner side implemented in PR #46** (verifier, `loadtest/run-step.sh`, README, OpenAPI runner security section, tests), ahead of formal approval. Xian's security review (#42) was waived by Aidan as owner, not signed off, and the gateway signer does not exist yet. This does not approve the gateway or the protocol.
+**Runner side implemented in PR #46** (verifier, `loadtest/run-step.sh`, README, OpenAPI runner security section, tests). Xian's one-line identity/EXPLAIN/operator-signing comment and Aidan's separate frontend waiver are linked above. The gateway signer does not exist yet; approval of its session, proxy and signing boundary remains a separate decision.
 
 Timestamp-only signature deduplication would reject legitimate identical GETs made within the same second. Refine ADR-0026 with a per-request nonce, rather than weakening replay protection or delaying requests:
 
@@ -88,6 +88,22 @@ Timestamp-only signature deduplication would reject legitimate identical GETs ma
 - Migrate the runner verifier, gateway signer, `loadtest/run-step.sh`, runner README, OpenAPI runner security section and affected tests in one clean cutover. The runner, `run-step.sh`, README, OpenAPI and tests are migrated in PR #46; the gateway signer follows with the gateway. The runner does not accept both old and new formats.
 
 The runner section of `api/openapi.yaml` describes the implemented three-header protocol. The gateway's browser contract never exposes either upstream signing format.
+
+## Gateway decision requested
+
+This is the remaining design review for [integration task #27](https://github.com/aidantiu/DBMS-Larp/issues/27), not a request to repeat the completed endpoint reviews.
+
+- **Aidan:** explicitly approve or request changes to the loopback deployment, fixed upstreams and route allowlist, session lifecycle, and benchmark separation described here and in the gateway OpenAPI contract.
+- **Xian:** explicitly approve or request changes to the browser session/CSRF/Origin/Host boundary, header stripping, bounded request signing and stream revocation. Confirm whether the existing scoped sign-off covers this exact gateway design; do not infer that from issue closure.
+- **Joshua:** implement only after the required decision is recorded. Keep this ADR Proposed until its approver accepts it; frontend merge approval is not gateway approval.
+
+### Implementation and evidence handoff after approval
+
+1. Implement one loopback Go service serving the built frontend, with the session and fixed-route proxy defined by the gateway contract. Keep API tokens and the runner key server-side.
+2. Add the signer for the runner's existing three-header protocol and stream SSE without buffering or automatic write retries. Do not change the direct k6-to-API workload path.
+3. Verify the acceptance cases below against local API/runner services and a small, explicitly labelled SQL fixture. Ethan's full seed is not required to develop the bridge, but fixture proof is not full-data benchmark evidence.
+4. Aidan supplies the operator-side configuration, existing demo identity and approved deployment access. Verify real `/app` reads/writes/ranks/matches and `/admin` run recovery/EXPLAIN through the browser before recording integration complete.
+5. Leave the full-data load gate, feature freeze and both rehearsals unchecked until their own evidence exists. Ethan's [seed task #14](https://github.com/aidantiu/DBMS-Larp/issues/14) and Aidan's [gate task #24](https://github.com/aidantiu/DBMS-Larp/issues/24) remain separate dependencies.
 
 ## Approval and implementation acceptance
 
@@ -104,7 +120,7 @@ The runner section of `api/openapi.yaml` describes the implemented three-header 
 
 ## Consequences
 
-One additional local Go service must be designed, reviewed and implemented before the operator demo. It avoids browser-held secrets and cross-origin runner access while keeping Host A unchanged. The new discovery reads are part of the contract proposal, not additional measured workload. This proposal does not complete the frontend, contract sign-offs, live integration, feature freeze or rehearsals.
+One additional local Go service must be reviewed and implemented before the real operator demo. It avoids browser-held secrets and cross-origin runner access while keeping Host A unchanged. Discovery reads remain outside the measured workload. Merged frontend and endpoint implementations do not prove live browser integration, security acceptance, a full-data benchmark, feature freeze or rehearsals.
 
 ## Evidence
 
