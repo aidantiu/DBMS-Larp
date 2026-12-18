@@ -4,6 +4,7 @@ import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { ChevronRightIcon } from '@radix-ui/react-icons';
 import { AppPanel } from './features/app/AppPanel';
 import { AdminPanel } from './features/admin/AdminPanel';
+import { AdminNavProvider } from './features/admin/AdminLayout';
 import { MonitoringPage } from './features/monitoring/MonitoringPage';
 import { apiRequest, getOperatorSession, type RequestScope } from './lib/http';
 import { isId, type Mode, type User } from './lib/models';
@@ -71,18 +72,28 @@ function ConnectIdentity({ isMock, onConnect }: { isMock: boolean; onConnect: (i
 }
 
 export function App({ isMock }: { isMock: boolean }) {
-  // Monitoring needs no operator session or demo identity, so it can be shared as a link.
-  return <Routes>
-    <Route path="/admin/metrics" element={<MonitoringPage isMock={isMock} />} />
-    <Route path="*" element={<Workspace isMock={isMock} />} />
-  </Routes>;
-}
-
-function Workspace({ isMock }: { isMock: boolean }) {
-  const queryClient = useQueryClient();
-  const { openSettings } = usePreferences();
+  // The player and mode live above the routes, so visiting the session-free monitoring page unmounts the
+  // workspace without forgetting them. They are memory only: a full reload asks for a player again.
   const [userId, setUserId] = useState('');
   const [selectedMode, setSelectedMode] = useState<Mode | null>(null);
+  // Monitoring needs no operator session or demo identity, so it can be shared as a link.
+  return <AdminNavProvider>
+    <Routes>
+      <Route path="/admin/metrics" element={<MonitoringPage isMock={isMock} />} />
+      <Route path="*" element={<Workspace isMock={isMock} userId={userId} setUserId={setUserId} selectedMode={selectedMode} setSelectedMode={setSelectedMode} />} />
+    </Routes>
+  </AdminNavProvider>;
+}
+
+function Workspace({ isMock, userId, setUserId, selectedMode, setSelectedMode }: {
+  isMock: boolean;
+  userId: string;
+  setUserId: (id: string) => void;
+  selectedMode: Mode | null;
+  setSelectedMode: (mode: Mode) => void;
+}) {
+  const queryClient = useQueryClient();
+  const { openSettings } = usePreferences();
   const [sessionRevision, setSessionRevision] = useState(0);
   const session = useQuery({ queryKey: ['operator-session'], queryFn: ({ signal }) => getOperatorSession(signal), staleTime: 60_000, retry: false });
   const configuredModes = session.data?.configured_api_modes ?? [];

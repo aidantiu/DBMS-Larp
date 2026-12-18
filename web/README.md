@@ -15,17 +15,18 @@ npm run dev:mock
 Open <http://127.0.0.1:5173>. Choose the Faker or Chovy fixture. Faker can view both synthetic servers; Chovy can view only LEC. All Snowflake IDs remain decimal strings.
 
 - `/app`: servers/channels, ranked messages, older history, committed sends, leaderboard and two-team match simulation. Mode 1 and A0–A2 (including A1b) use OFFSET; Mode 2/3 and A3 onward use keyset cursors. Search and Jump to Oldest remain optional, unimplemented UI.
-- `/admin`: load preset/ladder/hold form, run observation/reconnection/status recovery and two-mode EXPLAIN comparison. Copy the observed run ID to recover it after leaving the console; `?run=` also restores observation on remount. Stopping observation does not cancel the runner.
+- `/admin`: load preset/ladder/hold form, run observation/reconnection/status recovery and two-mode EXPLAIN comparison. `?run=` restores observation on remount. Stopping observation does not cancel the runner.
+- `/admin` and `/admin/metrics` share one shell. The sidebar links **Benchmark console**, **Monitoring** and **Back to workspace**; at 820px and below it becomes a bar across the top. Switching pages in the sidebar keeps the chosen player and request mode, and each admin page gets back its last address, so `?run=` and the monitoring time range, refresh and variables return with it. Plan comparisons are not kept. A full reload clears the player, the mode and the remembered addresses; choose the player again and `?run=` in the address resumes observation.
 - The mock runs in compressed time without k6. Metrics, plans and fixed ±16 rating deltas are **synthetic, not benchmark evidence**. Mock data resets on page reload. Match retry keys/payloads are retained in session storage by user/server until resolved or explicitly discarded; a retry does not silently become a new match.
 - Mock EXPLAIN names remain provisional. The merged match contract in [PR #47](https://github.com/aidantiu/DBMS-Larp/pull/47) returns HTTP 409 with no changes applied for same-key/different-payload reuse; Joshua accepted that policy in [#11](https://github.com/aidantiu/DBMS-Larp/issues/11#issuecomment-7831430104). A fixture does not prove real-server enforcement or integration.
 
 The frontend is now on `main`; switch to `main` and pull before following these commands. Only `npm run dev:mock` enables the development worker. `npm run dev` has no mock fallback: it requires a same-origin operator gateway for `/session`, `/api/*` and `/runner/*`, which is not implemented yet. Production builds do not start mocks or include the mock worker. No browser HMAC key is configured.
 
-For an optional read-only Grafana link, put `VITE_GRAFANA_URL=https://your-dashboard.example` in untracked `web/.env.local` and restart Vite. No dashboard is embedded. Do not put credentials or signing keys in any `VITE_` variable.
+Do not put credentials or signing keys in any `VITE_` variable.
 
 ## Monitoring dashboards (`/admin/metrics`)
 
-**Monitoring dashboards** on `/admin` opens `/admin/metrics`: the Grafana dashboard `DBMS / Host A` (API latency, Postgres, containers and the per-step ablation rows) rebuilt with the same panels, layout, units, legends, `mode`/`step`/`route` variables, PromQL and default time range, read from the Host B Prometheus. Viewers need no Grafana login, operator session or demo identity; every panel's **PromQL** button shows the exact query.
+**Monitoring** in the admin sidebar opens `/admin/metrics`: the Grafana dashboard `DBMS / Host A` (API latency, Postgres, containers and the per-step ablation rows) rebuilt with the same panels, layout, units, legends, `mode`/`step`/`route` variables, PromQL and default time range, read from the Host B Prometheus. Viewers need no Grafana login, operator session or demo identity; every panel's **PromQL** button shows the exact query.
 
 The browser only names a panel query; the Vite dev/preview server builds the PromQL from `src/features/monitoring/dashboards.ts` and calls Prometheus with server-side settings in untracked `web/.env.local` (no `VITE_` prefix, never bundled). Set one of:
 
