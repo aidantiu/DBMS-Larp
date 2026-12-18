@@ -26,7 +26,7 @@ func TestMetricsLabelsByPatternAndMode(t *testing.T) {
 	rec := httptest.NewRecorder()
 	root.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
 	body := rec.Body.String()
-	want := `http_request_duration_seconds_count{route="GET /channels/{id}/messages",mode="A11",code="201"} 1`
+	want := `http_request_duration_seconds_count{route="GET /channels/{id}/messages",mode="2",step="A11",status="201"} 1`
 	if !strings.Contains(body, want) {
 		t.Fatalf("missing %q in:\n%s", want, body)
 	}
