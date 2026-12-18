@@ -46,6 +46,7 @@ type realData struct {
 	outRange                   int       // games outside the seed's time window
 	rejected                   map[string]int
 	fallbackRows, aliasChanges int
+	sourceYearDifferences      int
 }
 
 type oeRow struct {
@@ -73,6 +74,7 @@ func loadOracleWithPages(paths []string, start, end time.Time, pagePaths []strin
 		rows           []oeRow
 		bad            string
 		duration       int
+		yearDiff       bool
 	}
 	byKey := map[string]*pending{}
 	for _, path := range paths {
@@ -95,6 +97,7 @@ func loadOracleWithPages(paths []string, start, end time.Time, pagePaths []strin
 				p = &pending{league: league, gameID: gameID}
 				p.ms = when.UTC().UnixMilli()
 				p.duration, _ = strconv.Atoi(strings.TrimSpace(rec["gamelength"]))
+				p.yearDiff = dateErr == nil && year != strconv.Itoa(when.Year())
 				byKey[key] = p
 			}
 			reject := func(reason string) {
@@ -102,10 +105,14 @@ func loadOracleWithPages(paths []string, start, end time.Time, pagePaths []strin
 					p.bad = reason
 				}
 			}
-			if dateErr != nil || year != strconv.Itoa(when.Year()) {
-				reject("invalid_date_or_year")
+			if dateErr != nil {
+				reject("invalid_date")
 			} else if p.ms != when.UnixMilli() {
 				reject("inconsistent_game_date")
+			}
+			yearNumber, yearErr := strconv.Atoi(year)
+			if yearErr != nil || yearNumber < 1900 || yearNumber > 2199 {
+				reject("invalid_source_year")
 			}
 			if strings.TrimSpace(rec["datacompleteness"]) != "complete" {
 				reject("incomplete_source_game")
@@ -232,6 +239,9 @@ func loadOracleWithPages(paths []string, start, end time.Time, pagePaths []strin
 			}
 		}
 		d.games = append(d.games, g)
+		if p.yearDiff {
+			d.sourceYearDifferences++
+		}
 	}
 	slices.SortFunc(d.games, func(a, b realGame) int {
 		if c := cmp.Compare(a.ms, b.ms); c != 0 {

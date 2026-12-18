@@ -249,7 +249,7 @@ func writeSourceReport(cfg config, d *realData) error {
 		}
 		sources = append(sources, h)
 	}
-	data := map[string]any{"version": 1, "identity_policy": "complete 5v5 roles; Oracle ID, optionally unambiguous cached Leaguepedia page; no display-name identity", "game_namespace": "league:year:gameid", "sources": sources, "accepted_games": len(d.games), "players": len(d.players), "teams": len(teams), "team_sides_without_metadata": missingTeams, "leagues": len(d.leagues), "rejected_games": d.rejected, "outside_window": d.outRange, "fallback_rows": d.fallbackRows, "players_with_multiple_handles": d.aliasChanges, "window_start": cfg.start, "window_end_exclusive": cfg.end}
+	data := map[string]any{"version": 1, "identity_policy": "complete 5v5 roles; Oracle ID, optionally unambiguous cached Leaguepedia page; no display-name identity", "game_namespace": "league:source-year:gameid", "source_year_calendar_differences": d.sourceYearDifferences, "sources": sources, "accepted_games": len(d.games), "players": len(d.players), "teams": len(teams), "team_sides_without_metadata": missingTeams, "leagues": len(d.leagues), "rejected_games": d.rejected, "outside_window": d.outRange, "fallback_rows": d.fallbackRows, "players_with_multiple_handles": d.aliasChanges, "window_start": cfg.start, "window_end_exclusive": cfg.end}
 	b, err := json.MarshalIndent(data, "", "  ")
 	if err != nil {
 		return err

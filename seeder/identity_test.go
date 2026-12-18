@@ -1,12 +1,38 @@
 package main
 
 import (
+	"encoding/csv"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"unicode/utf8"
 )
+
+func TestSourceYearCanDifferFromCalendarYear(t *testing.T) {
+	path := writeOE(t, oeGame("LCK", "year", "2024-01-05 08:00:00", "a", true))
+	f, e := os.Open(path)
+	if e != nil {
+		t.Fatal(e)
+	}
+	rows, e := csv.NewReader(f).ReadAll()
+	_ = f.Close()
+	if e != nil {
+		t.Fatal(e)
+	}
+	rows[0] = append(rows[0], "year")
+	for i := 1; i < len(rows); i++ {
+		rows[i] = append(rows[i], "2023")
+	}
+	rewriteCSV(t, path, rows)
+	d, e := loadOracle([]string{path}, testStart, testEnd)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if len(d.games) != 1 || d.games[0].key != "LCK:2023:year" || d.sourceYearDifferences != 1 {
+		t.Fatal("source season year was confused with timestamp calendar year")
+	}
+}
 
 func TestOracleRejectsIncompleteAndUnstableIdentities(t *testing.T) {
 	for _, tc := range []struct {
