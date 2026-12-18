@@ -131,6 +131,15 @@ try {
     assert.equal(rawDeep.split('\n').length,51);
     assert.equal(rawDeep,query('channel_history','A11',`${channel},1789234567890095101,50`));
   });
+  check('full-seed argument generator selects the matched exclusive cursor', () => {
+    const source = readFileSync(resolve(root,'seeder/args.sh'),'utf8');
+    const selector = source.match(/before=\$\(q "([^"]+)"\)/)?.[1];
+    assert(selector, 'full-seed cursor selector missing');
+    const cursor = run(selector.replaceAll('$ch',channel));
+    assert(/^\d+$/.test(cursor), 'full-seed cursor must be one BIGINT');
+    assert.equal(query('channel_history_offset','A2',`${channel},401,50`),
+      query('channel_history','A11',`${channel},${cursor},50`));
+  });
   check('A7 full-text semantics intentionally differ from substring', () => {
     assert.notEqual(query('server_search','A5',`${server},'baron',25`),query('server_search','A11',`${server},'baron',25`));
   });

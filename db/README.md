@@ -7,7 +7,7 @@ last_updated: 2026-12-18
 
 # SQL handoff
 
-Implementation for [#13](https://github.com/aidantiu/DBMS-Larp/issues/13) and [#20](https://github.com/aidantiu/DBMS-Larp/issues/20), delivered in merged PRs #45/#50. [ADR-0029](../docs/adr/0029-sql-delivery-and-reproducible-ablation.md) is Accepted; API integrations #47/#48 are also merged. Local checks are not full-seed acceptance or a benchmark result. Full-seed acceptance remains blocked on Ethan's #14.
+Implementation for [#13](https://github.com/aidantiu/DBMS-Larp/issues/13) and [#20](https://github.com/aidantiu/DBMS-Larp/issues/20), delivered in merged PRs #45/#50. [ADR-0029](../docs/adr/0029-sql-delivery-and-reproducible-ablation.md) is Accepted; API integrations #47/#48 are also merged. #13 closed after Aidan loaded the synthetic-only fallback in #61. #20 can proceed with that dataset; the real import remains open in #14. Fixture checks are not a benchmark result.
 
 [18 December Docker evidence](../results/jc-docker-2026-12-18/README.md) validates merged main, verified PostgreSQL 17.12 container limits, 40 SQL checks/10,000-match burst and all 64 API tests plus vet, with no tests skipped. It preserves the earlier Docker run under its original commit and records the resolved consumer findings.
 
@@ -15,7 +15,7 @@ Implementation for [#13](https://github.com/aidantiu/DBMS-Larp/issues/13) and [#
 
 | Owner | Available now | Still required |
 | --- | --- | --- |
-| Ethan | A0 bootstrap, exact COPY columns, paired-seed checks and fixture IDs | Approved real/synthetic seed, bloat and full-seed arguments |
+| Ethan / Aidan | A0 bootstrap, paired-seed checks; synthetic fallback and full-seed overrides loaded by Aidan in #61 | Real import/provenance still pending; regenerate matched history cursor before comparisons |
 | James Russel | Merged messaging queries, shared ranks/connections and membership-checked COPY | Full-seed equivalence and workload evidence |
 | Daniel | Merged exact ranks, shared Elo, ingestion and integration tests | Full-seed workload evidence and optional Redis ranks |
 | Xian | Merged bound-parameter sandbox, allowlist and EXPLAIN server-lock fix | Any further security-owner follow-ups; full-seed plan arguments |
@@ -111,9 +111,9 @@ The host helper requires Aidan's noninteractive sudo access to preserve PostgreS
 
 Every measured invocation restores A0, migrates forward and prepares a cold target snapshot. It then runs every applicable EXPLAIN once as a preflight, so a broken query or `.args` file fails before the ladder. Every repeat restores that snapshot and performs its own warm-up. A0/A1 only ANALYZE raw data; later steps vacuum/analyze. Container stop/start clears shared buffers; it does not claim to clear the host OS page cache. EXPLAIN JSON/metadata lives under `results/<label>/explain/<run-id>/`. Plan failures stop evidence collection; invalid generator runs retain exit code 2. Missing Prometheus credentials are explicitly reported as skipped, not a measured server-side gate.
 
-### Full-seed timing (pending #14)
+### Full-seed timing (seed available; measurements pending)
 
-Each step replays all earlier migrations from A0, so A6 (GIN trigram), A7 (full-text) and A8 (16-partition rebuild) repeat for every later step. Once Ethan's full seed is loaded on Host A, record here:
+Each step replays all earlier migrations from A0, so A6 (GIN trigram), A7 (full-text) and A8 (16-partition rebuild) repeat for every later step. Aidan has loaded the full-size synthetic fallback and captured its A0 baseline. Record actual timing/space evidence here when exported:
 
 | Measurement | Time |
 | --- | --- |
@@ -121,6 +121,8 @@ Each step replays all earlier migrations from A0, so A6 (GIN trigram), A7 (full-
 | A6 migration on the full seed | pending |
 | A8 migration on the full seed | pending |
 | Full `run-ablation.sh --to A11` estimate | pending |
+
+The [full-seed evidence handoff](../docs/reviews/2026-12-18-full-seed-evidence-handoff.md) lists the artifacts JC needs and the read-only plan auditor. It also documents the corrected exclusive cursor and `EXPLAIN_TIMEOUT_MS`: the operator harness defaults to 30,000 ms, accepts 1,000..600,000 ms and records the selected budget. The browser `/explain` limit remains 30 seconds. Do not overwrite old run arguments after regeneration.
 
 If the estimate does not fit one night, Aidan switches `run-ablation.sh` to chain forward: each step starts from the previous step's prepared snapshot and applies one migration.
 
