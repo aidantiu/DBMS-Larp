@@ -39,6 +39,18 @@ GRAFANA_TOKEN=glsa_…
 
 Without either, panels show "Monitoring is not configured on this server". `npm run dev:mock` serves labelled synthetic series instead. To share the page, run `npm run build && npm run preview -- --host <tailscale-ip>`; only `/admin/metrics` works without the operator gateway.
 
+## Live load test (`/demo`)
+
+**Live load test** (from `/admin` or `/admin/metrics`) opens `/demo`, the page shown to the professor (#58). **Start load test** starts one of two fixed presets through the k6 runner: Mode 2 (`mixed-traffic`, `100,200,400,600,800,1000` RPS) or Mode 1 (`25,50,100,200` RPS), 60 s per rung. k6 sends traffic from this laptop straight to Host A; the browser and Vite only start and watch the run.
+
+- Header: run ID, preset, ladder, current rung, elapsed time and k6's live client-side RPS / p95 / errors from the runner stream.
+- Rung strip: per rung, server RPS, median server p95 and error ratio from Prometheus after the first 30 s of the rung, with PASS (p95 < 100 ms, errors < 1%, at least 95% of the target served) or FAIL, and the ADR-0025 gate at the 1,000 RPS rung. These are live readings; gate evidence is the stored `run-step.sh` run.
+- Left: the Grafana `DBMS / Host A` panels (RPS, latency, errors, Postgres and container CPU). Grafana sends `X-Frame-Options: deny`, so they are drawn here from the same Prometheus; **Open in Grafana** links the run's time range when `VITE_GRAFANA_URL` is set.
+- Right: the raw PromQL (30 s windows) under each chart, with the 1,000 RPS and 100 ms gate lines.
+- After the run: k6's summary, the runner record path `results/<mode>/<run-id>.json`, a Prometheus snapshot download and the Grafana range link. **Stop** cancels a run this page started (status `cancelled`, never evidence); a run started elsewhere, such as the overnight ablation, is shown but not stoppable.
+
+The mode only sets `X-DB-Mode`; prepare Host A's schema state first. Start the runner (`go run .` in `loadtest/runner`), then `npm run dev` on this laptop and open <http://127.0.0.1:5173/demo>. The server reads `K6_RUNNER_HMAC_KEY` and `RUNNER_URL` from `loadtest/.env` (or `web/.env.local`) and signs each runner request; the key never reaches the browser. Runner routes answer only loopback clients on a `localhost`/`127.0.0.1` Host, so sharing `vite preview --host <tailscale-ip>` exposes no load-test control. Prometheus settings are the same as for `/admin/metrics`. `npm run dev:mock` runs a compressed, labelled synthetic ladder.
+
 ## Appearance and controls
 
 - Open the profile gear for **User settings**. **Ctrl+Shift+D** toggles the hidden **DBMS controls**, including request mode and links to the workspace/benchmark console. The workspace has no separate lab header.

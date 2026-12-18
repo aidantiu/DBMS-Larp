@@ -17,6 +17,8 @@
 #   --ladder R1,R2,...  RPS per rung (default 100,200,400,600,800,1000)
 #   --duration D        hold per rung (default 2m for ablation steps, 5m for modes)
 #   --repeats N         ladder repeats (default 1 for ablation steps, 3 for modes; ADR-0012)
+#   --keep NAME         prepare the target, capture it as the persistent snapshot NAME (prepared-*),
+#                       then stop without any load run (the /demo Before/After states, #64)
 #   --dry-run           print the plan and the SQL files, change nothing
 #
 # Env (from loadtest/.env if present):
@@ -56,13 +58,14 @@ esac
 
 PRESET=mixed-traffic
 LADDER=100,200,400,600,800,1000
-DURATION=""; REPEATS=""; DRY_RUN=0
+DURATION=""; REPEATS=""; DRY_RUN=0; KEEP=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --preset)   PRESET=$2; shift 2 ;;
     --ladder)   LADDER=$2; shift 2 ;;
     --duration) DURATION=$2; shift 2 ;;
     --repeats)  REPEATS=$2; shift 2 ;;
+    --keep)     KEEP=$2; shift 2 ;;
     --dry-run)  DRY_RUN=1; shift ;;
     *) die "unknown option $1" ;;
   esac
@@ -70,6 +73,7 @@ done
 if (( IS_MODE )); then DURATION=${DURATION:-5m}; REPEATS=${REPEATS:-3}; else DURATION=${DURATION:-2m}; REPEATS=${REPEATS:-1}; fi
 [[ $LADDER =~ ^[0-9]+(,[0-9]+)*$ ]] || die "--ladder must be comma-separated integers"
 [[ $REPEATS =~ ^[1-9][0-9]*$ ]] || die "--repeats must be a positive integer"
+[[ -z $KEEP || $KEEP =~ ^prepared-[a-zA-Z0-9_-]{1,90}$ ]] || die "--keep must be a snapshot name starting with prepared-"
 
 index_of() { local i; for i in "${!STEPS[@]}"; do [[ ${STEPS[$i]} == "$1" ]] && { echo "$i"; return; }; done; return 1; }
 TARGET_IDX=$(index_of "$STEP") || die "unknown step $STEP (known: ${STEPS[*]})"
@@ -270,7 +274,7 @@ prepare_target() {
 command -v jq >/dev/null || die "jq is required"
 [[ $PG_CONTAINER =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || die "invalid PG_CONTAINER"
 (( TARGET_IDX <= $(index_of A11) )) || die "SQL registry supports Must steps through A11; optional modes need a reviewed extension"
-(( DRY_RUN )) || [[ -n ${K6_RUNNER_HMAC_KEY:-} ]] || die "K6_RUNNER_HMAC_KEY is not set"
+(( DRY_RUN )) || [[ -n $KEEP || -n ${K6_RUNNER_HMAC_KEY:-} ]] || die "K6_RUNNER_HMAC_KEY is not set"
 
 CUR=$(current_step | tail -n1)
 index_of "$CUR" >/dev/null || die "ablation_state holds unknown step $CUR"
@@ -293,6 +297,11 @@ done
 (( DRY_RUN )) && { log "dry run: nothing changed"; exit 0; }
 
 prepare_target
+if [[ -n $KEEP ]]; then
+  snapshot_cluster capture "$KEEP"
+  log "kept snapshot $KEEP at step $STEP; Host A stays on it. No load run."
+  exit 0
+fi
 PREPARED="prepared-$STEP-$$"
 trap 'snapshot_cluster discard "$PREPARED" || true' EXIT
 snapshot_cluster capture "$PREPARED"
