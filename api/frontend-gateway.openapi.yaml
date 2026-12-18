@@ -52,6 +52,11 @@ tags:
       identity is required, so the page can be shared without Grafana access;
       requests are still same-origin only (Fetch Metadata). The Prometheus
       address and any Grafana Viewer token stay server-side.
+  - name: Demo runner
+    description: |
+      Loopback-only runner control for the /demo page (#58): two fixed presets,
+      run status, the k6 metric stream and cancel. Served by the Vite dev and
+      preview servers on the load-test laptop until this gateway exists.
 paths:
   /session:
     get:
@@ -447,7 +452,7 @@ paths:
         limited to 7 days and 11,000 points.
       security: []
       parameters:
-        - { name: dashboard, in: query, required: true, schema: { type: string, enum: [dbms-host-a] } }
+        - { name: dashboard, in: query, required: true, schema: { type: string, enum: [dbms-host-a, dbms-demo] } }
         - { name: panel, in: query, required: true, schema: { type: integer } }
         - { name: ref, in: query, required: true, description: Target refId within the panel., schema: { type: string, pattern: '^[A-Z]$' } }
         - { name: start, in: query, required: true, description: Unix seconds., schema: { type: number } }
@@ -495,6 +500,114 @@ paths:
           $ref: '#/components/responses/MonitoringFailure'
         default:
           $ref: '#/components/responses/MonitoringFailure'
+  /demo-runner/config:
+    get:
+      operationId: demoConfig
+      tags: [Demo runner]
+      summary: Whether load-test control is configured on this server
+      description: |
+        The /demo page's runner routes (#58). Every /demo-runner route accepts
+        only a loopback client on a loopback Host (localhost, 127.0.0.1, [::1]),
+        refuses cross-site Fetch Metadata, and requires POSTs to carry JSON and an
+        Origin equal to the page. The server holds K6_RUNNER_HMAC_KEY and signs
+        each upstream runner request with a fresh nonce.
+      security: []
+      responses:
+        '200':
+          description: Configuration state; never the key or runner address.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [runner_configured]
+                properties:
+                  runner_configured:
+                    type: boolean
+        '403':
+          $ref: '#/components/responses/Failure'
+  /demo-runner/runs:
+    post:
+      operationId: demoStartRun
+      tags: [Demo runner]
+      summary: Start one of the two rehearsed demo presets
+      description: |
+        The browser names a mode only. Mode 2 sends mixed-traffic, mode2,
+        ladder 100,200,400,600,800,1000, 60s per rung; Mode 1 sends
+        mixed-traffic, mode1, ladder 25,50,100,200, 60s per rung
+        (web/src/features/demo/presets.ts). Not retried automatically.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              additionalProperties: false
+              properties:
+                mode:
+                  type: string
+                  enum: ['1', '2']
+      responses:
+        '201':
+          $ref: 'openapi.yaml#/paths/~1runs/post/responses/201'
+        '409':
+          $ref: 'openapi.yaml#/paths/~1runs/post/responses/409'
+        '503':
+          description: K6_RUNNER_HMAC_KEY is not configured on this server.
+          content:
+            application/json:
+              schema:
+                $ref: 'openapi.yaml#/components/schemas/Error'
+        default:
+          $ref: '#/components/responses/Failure'
+  /demo-runner/runs/{id}:
+    parameters:
+      - $ref: 'openapi.yaml#/components/parameters/RunId'
+    get:
+      operationId: demoGetRun
+      tags: [Demo runner]
+      summary: Read any run record, including runs not started from the demo
+      security: []
+      responses:
+        '200':
+          $ref: 'openapi.yaml#/paths/~1runs~1{id}/get/responses/200'
+        '400':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
+  /demo-runner/runs/{id}/stream:
+    parameters:
+      - $ref: 'openapi.yaml#/components/parameters/RunId'
+    get:
+      operationId: demoRunStream
+      tags: [Demo runner]
+      summary: Pass the runner's client-side k6 SSE stream through unbuffered
+      description: Closing the page closes the upstream stream, not the run.
+      security: []
+      responses:
+        '200':
+          $ref: 'openapi.yaml#/paths/~1runs~1{id}~1stream/get/responses/200'
+        '400':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
+  /demo-runner/runs/{id}/cancel:
+    parameters:
+      - $ref: 'openapi.yaml#/components/parameters/RunId'
+    post:
+      operationId: demoCancelRun
+      tags: [Demo runner]
+      summary: Stop an active run early (runner POST /runs/{id}/cancel)
+      description: The page offers Stop only for runs it started itself.
+      security: []
+      responses:
+        '202':
+          $ref: 'openapi.yaml#/paths/~1runs~1{id}~1cancel/post/responses/202'
+        '409':
+          $ref: 'openapi.yaml#/paths/~1runs~1{id}~1cancel/post/responses/409'
+        default:
+          $ref: '#/components/responses/Failure'
 components:
   parameters:
     Mode:

@@ -55,7 +55,7 @@ The [OpenAPI contract](../../api/openapi.yaml) covers messaging, matches, server
 
 Validate both drafts with `npx --yes @redocly/cli@2.91.0 lint api/openapi.yaml api/frontend-gateway.openapi.yaml --config .redocly.yaml`; the `openapi` workflow runs that same command. No application code or generated frontend mocks are authorized by a passing schema check. Application response details require review; the runner section documents existing code, not a new implementation.
 
-[ADR-0026](../adr/0026-runner-signing-contract.md) records the runner's implemented three-header nonce/replay cutover. [Proposed ADR-0027](../adr/0027-frontend-operator-gateway.md#gateway-decision-requested) requests the remaining Aidan/Xian decision on the browser session, fixed-route proxy and signing/streaming boundary before gateway implementation. The runner HMAC key must never enter a frontend bundle.
+[ADR-0026](../adr/0026-runner-signing-contract.md) records the runner's implemented three-header nonce/replay cutover. [ADR-0027](../adr/0027-frontend-operator-gateway.md#gateway-decision-requested), accepted by Aidan on 2026-12-18, covers the browser session, fixed-route proxy and signing/streaming boundary before gateway implementation. The runner HMAC key must never enter a frontend bundle.
 
 ### Proposed frontend interfaces
 

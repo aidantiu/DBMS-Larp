@@ -4,14 +4,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
 import { PreferencesProvider } from './lib/preferences';
-import { startDraftMocks } from './mocks/browser';
+import { startDraftMocks, startWorkspaceMocks } from './mocks/browser';
 import './styles.css';
 import { documentUtilities } from './lib/styles';
 
 document.body.className = documentUtilities;
 
 const isMock = import.meta.env.DEV && import.meta.env.VITE_ENABLE_DRAFT_MOCKS === 'true';
+const workspaceMock = isMock || (import.meta.env.DEV && import.meta.env.VITE_WORKSPACE_MOCKS === 'true');
 if (isMock) await startDraftMocks();
+else if (workspaceMock) await startWorkspaceMocks();
 
 const client = new QueryClient({
   defaultOptions: {
@@ -21,5 +23,5 @@ const client = new QueryClient({
 });
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode><PreferencesProvider><QueryClientProvider client={client}><BrowserRouter><App isMock={isMock} /></BrowserRouter></QueryClientProvider></PreferencesProvider></StrictMode>,
+  <StrictMode><PreferencesProvider><QueryClientProvider client={client}><BrowserRouter><App isMock={isMock} workspaceMock={workspaceMock} /></BrowserRouter></QueryClientProvider></PreferencesProvider></StrictMode>,
 );

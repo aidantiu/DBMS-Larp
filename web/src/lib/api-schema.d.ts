@@ -373,6 +373,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/runs/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque runner-generated ID, not a database Snowflake. */
+                id: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop an active run early
+         * @description Signed POST with an empty body and a fresh nonce. The runner sends k6
+         *     SIGINT (killed after 10 s if it has not exited), so k6 still writes its
+         *     summary. The run ends with status cancelled, its record is still saved
+         *     under results/, and it is never valid benchmark evidence. Streams end
+         *     with the done event as usual.
+         */
+        post: operations["cancelRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -484,7 +511,7 @@ export interface components {
         RunRecord: {
             id: components["schemas"]["RunId"];
             /** @enum {string} */
-            status: "running" | "passed" | "failed" | "error";
+            status: "running" | "passed" | "failed" | "error" | "cancelled";
             /** Format: date-time */
             started_at: string;
             /** Format: date-time */
@@ -1122,6 +1149,44 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            default: components["responses"]["Failure"];
+        };
+    };
+    cancelRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque runner-generated ID, not a database Snowflake. */
+                id: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancellation requested; the record is still running until k6 exits. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description The run already finished; status is its final status. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        status: string;
+                    };
+                };
+            };
             default: components["responses"]["Failure"];
         };
     };
