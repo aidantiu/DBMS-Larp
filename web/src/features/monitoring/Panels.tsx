@@ -134,7 +134,8 @@ export function TimeseriesChart({ series, range, unit, min, max }: {
 
   const hoverRows = hover === null ? [] : visible.flatMap(item => {
     const point = item.points.find(([time]) => Math.abs(time - hover) < range.step / 2);
-    return point ? [{ item, value: point[1], time: point[0] }] : [];
+    // NaN is Prometheus' 0/0, e.g. histogram_quantile over a window with no requests: a gap, not a value.
+    return point && Number.isFinite(point[1]) ? [{ item, value: point[1], time: point[0] }] : [];
   });
   const hoverTime = hoverRows[0]?.time ?? hover;
 

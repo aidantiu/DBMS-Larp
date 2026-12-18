@@ -12,7 +12,7 @@ import (
 
 // Hand-written Prometheus text format, so the API needs no client library. Buckets resolve
 // the 100 ms gate (ADR-0025) and Mode 1's multi-second tail.
-var buckets = []float64{.001, .0025, .005, .01, .025, .05, .075, .1, .15, .25, .5, 1, 2.5, 5, 10, 30}
+var buckets = []float64{.001, .0025, .005, .01, .025, .05, .075, .1, .15, .25, .5, 1, 2.5, 5, 10, 30, 60}
 
 type series struct {
 	counts []uint64 // per bucket, non-cumulative; the last slot is +Inf
