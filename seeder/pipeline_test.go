@@ -215,3 +215,22 @@ func TestAmbiguousLeaguepediaHandle(t *testing.T) {
 		t.Fatal("ambiguous handle merged")
 	}
 }
+
+func TestMissingOracleIDReusesKnownPageIdentity(t *testing.T) {
+	raw := fixture(t, func(rows [][]string) [][]string {
+		rows[1][7] = "" // Missing in the first game; known in the second.
+		rows[11][6] = "Fixture0"
+		return rows
+	})
+	out := filepath.Join(t.TempDir(), "real")
+	if err := importSources(raw, out, 42); err != nil {
+		t.Fatal(err)
+	}
+	e, err := verifyDataset(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.RealUsers != 10 || e.RealGames != 2 || e.Audit.LeaguepediaFallbacks != 1 {
+		t.Fatalf("player split across source IDs: %+v", e.Audit)
+	}
+}

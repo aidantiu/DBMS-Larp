@@ -1,4 +1,5 @@
 {
+    "repeated_real_import":  "all 11 CSV SHA-256 values identical; identity correction also leaves all 11 unchanged",
     "base_commit":  "c6cdd43",
     "vet_passed":  true,
     "go_version":  "go1.27.5 windows/amd64",
@@ -8,7 +9,7 @@
                             "file":  "seeder/compose.go"
                         },
                         {
-                            "sha256":  "7c733bda0791cf866a3f83947ec95a1167bf0791c3f859973943c1f8bbb9eaa9",
+                            "sha256":  "185471e40070b6d0c864bd3c7f4a4f4e9362d65f1fa43ed87189dd21c74ad295",
                             "file":  "seeder/import.go"
                         },
                         {
@@ -24,11 +25,11 @@
                             "file":  "seeder/main.go"
                         },
                         {
-                            "sha256":  "40fddca1031d744ddae72c60258265863ff435aaaf0e9d5478eb927d23d19b77",
+                            "sha256":  "0be5db8d0989c776737ae30972188c496732590057b4d9572bf7f17014dc28b9",
                             "file":  "seeder/pipeline.go"
                         },
                         {
-                            "sha256":  "2d1914b264676f50d68dfb4a0a4fae868cf0aea4e0fe5b45388251c38b8265d3",
+                            "sha256":  "07da8ef76d065ebbad98c20cd714808cf8289b590e15e6010c9618f0e26262b7",
                             "file":  "seeder/pipeline_test.go"
                         },
                         {
@@ -40,29 +41,33 @@
                             "file":  "seeder/redis_test.go"
                         },
                         {
+                            "sha256":  "28bba38efeaadd9eae06792a1974968eb2662e2de4ff587b71a0af58dbd1bec4",
+                            "file":  "seeder/tools/check-redis/main.go"
+                        },
+                        {
                             "sha256":  "ed48c16ef884ac42f26165a94eb565b15aa5d52c6196994da758a9963f8f770a",
                             "file":  "seeder/words.go"
                         }
                     ],
     "race_detector":  "not run on Windows; Linux seeder CI supplies race coverage",
-    "repeated_real_import":  "all 11 CSV SHA-256 values identical",
     "skipped_tests":  0,
+    "govulncheck":  "no vulnerabilities found",
     "tests":  [
                   {
                       "Test":  "TestLoadBothSchemasAndRedisSync",
-                      "Elapsed":  7.2
+                      "Elapsed":  36.4
                   },
                   {
                       "Test":  "TestImportDeterminismAndReplay",
-                      "Elapsed":  0.04
+                      "Elapsed":  0.05
                   },
                   {
                       "Test":  "TestImportExclusions/incomplete",
-                      "Elapsed":  0.02
+                      "Elapsed":  0.03
                   },
                   {
                       "Test":  "TestImportExclusions/duplicate",
-                      "Elapsed":  0.02
+                      "Elapsed":  0.03
                   },
                   {
                       "Test":  "TestImportExclusions/missing_identity",
@@ -74,7 +79,7 @@
                   },
                   {
                       "Test":  "TestImportExclusions",
-                      "Elapsed":  0.08
+                      "Elapsed":  0.1
                   },
                   {
                       "Test":  "TestSourceTamperAndAPIError",
@@ -82,11 +87,15 @@
                   },
                   {
                       "Test":  "TestComposeTargetsAndProvenance",
-                      "Elapsed":  0.34
+                      "Elapsed":  0.24
                   },
                   {
                       "Test":  "TestAmbiguousLeaguepediaHandle",
                       "Elapsed":  0
+                  },
+                  {
+                      "Test":  "TestMissingOracleIDReusesKnownPageIdentity",
+                      "Elapsed":  0.03
                   },
                   {
                       "Test":  "TestRankRebuildAtomicPublishAndNumericTies",

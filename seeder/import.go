@@ -127,6 +127,9 @@ func readLeaguepedia(dir string, sources []sourceEntry) (map[string]string, int,
 func readOracle(dir string, sources []sourceEntry, aliases map[string]string, audit *importAudit) ([]*importedGame, error) {
 	games := map[string]*importedGame{}
 	seen := map[string]bool{}
+	// Crosswalk cached page identities back to an authoritative Oracle ID when
+	// another source row provides one. Never split that player on missing-ID rows.
+	pageOracle := map[string]string{}
 	found := false
 	for _, source := range sources {
 		if source.Source != "oracles_elixir" {
@@ -203,6 +206,13 @@ func readOracle(dir string, sources []sourceEntry, aliases map[string]string, au
 			identity := get(row, "playerid")
 			if identity != "" {
 				identity = "oe:" + identity
+				if page := aliases[strings.ToLower(get(row, "playername"))]; page != "" {
+					if old, ok := pageOracle[page]; !ok {
+						pageOracle[page] = identity
+					} else if old != identity {
+						pageOracle[page] = ""
+					}
+				}
 			} else if page := aliases[strings.ToLower(get(row, "playername"))]; page != "" {
 				identity = "lp:" + page
 				audit.LeaguepediaFallbacks++
@@ -243,6 +253,17 @@ func readOracle(dir string, sources []sourceEntry, aliases map[string]string, au
 	var accepted []*importedGame
 	roles := map[string]int{"top": 0, "jng": 1, "mid": 2, "bot": 3, "sup": 4}
 	for _, g := range games {
+		for i, p := range g.Players {
+			if strings.HasPrefix(p.Key, "lp:") {
+				if identity, ok := pageOracle[strings.TrimPrefix(p.Key, "lp:")]; ok {
+					if identity == "" {
+						g.Invalid = "ambiguous_identity_crosswalk"
+					} else {
+						g.Players[i].Key = identity
+					}
+				}
+			}
+		}
 		if g.Invalid == "" {
 			if g.League == "" || len(g.Players) != 10 {
 				g.Invalid = "not_ten_players"

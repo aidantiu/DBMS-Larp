@@ -164,7 +164,7 @@ func registerSource(path, source, url, license string) error {
 	}
 	for _, entry := range m.Sources {
 		if entry.File == filepath.Base(path) {
-			if entry.SHA256 == checksum && entry.Source == source && entry.URL == url {
+			if entry.SHA256 == checksum && entry.Source == source && entry.URL == url && entry.License == license {
 				return printJSON(entry)
 			}
 			return errors.New("source filename already registered with different provenance/hash; use a new snapshot filename")

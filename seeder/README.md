@@ -99,6 +99,13 @@ bootstrap, not an online reconciler. Atomic publication may briefly block Redis
 for large datasets. Redis Cluster is not supported. This command does not enable
 Mode 3, provide its write/outbox path, or change Daniel's keep/cut decision.
 
+For a subsequent read-only audit, with the same private environment and writers
+still stopped, run `go run ./tools/check-redis` from `seeder/`. It compares every
+SQL rating with Redis ZSCORE/ZREVRANK, checks per-server cardinality and rejects
+extra canonical rank sets. Expected ranks come from SQL `row_number()` ordered by
+MMR descending, then numeric user ID descending. Its JSON output is an offline
+bootstrap audit, not Mode 3 runtime consistency or performance evidence.
+
 ## Validation
 
 `go vet ./...` and `go test ./...` cover deterministic imports, exclusions,
