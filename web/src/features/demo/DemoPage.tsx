@@ -338,7 +338,7 @@ export function DemoPage({ isMock }: { isMock: boolean }) {
         </div>}
       </section>}
 
-      <div className="grid min-w-0 grid-cols-2 items-start gap-4 @max-[1100px]/admin-body:grid-cols-[minmax(0,1fr)]">
+      <div className="grid min-w-0 grid-cols-2 items-start gap-4 @max-[900px]/admin-body:grid-cols-[minmax(0,1fr)]">
         <section className={pane} aria-label="Grafana dashboard panels">
           <header className={paneHead}>
             <h2 className={adminUi.sectionTitle}>Grafana · {grafana.title}</h2>

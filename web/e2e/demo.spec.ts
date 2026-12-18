@@ -62,8 +62,8 @@ test('the Mode 2 ladder finishes with k6 summary and both original dashboard pan
   await expect(page.getByRole('list', { name: 'Ladder rungs', exact: true }).getByRole('listitem')).toHaveCount(6);
   await expect(facts.locator('[data-status="passed"]')).toBeVisible({ timeout: 20_000 });
   await expect(facts.getByRole('heading', { name: 'Evidence', exact: true })).toBeVisible();
-  await expect(facts.getByRole('term', { name: 'Average client RPS', exact: true }).locator('..').getByRole('definition')).toHaveText('450');
-  await expect(facts.getByRole('term', { name: 'Client p95 (k6)', exact: true }).locator('..').getByRole('definition')).toHaveText('61.2 ms');
+  await expect(facts.getByRole('term').filter({ hasText: /^Average client RPS$/ }).locator('..').getByRole('definition')).toHaveText('450');
+  await expect(facts.getByRole('term').filter({ hasText: /^Client p95 \(k6\)$/ }).locator('..').getByRole('definition')).toHaveText('61.2 ms');
   await expect(page.getByRole('region', { name: 'Grafana dashboard panels', exact: true }).getByRole('img', { name: 'Time series chart', exact: true }).first()).toBeVisible();
   const raw = page.getByRole('region', { name: 'Raw Prometheus queries', exact: true });
   await expect(raw.getByRole('region', { name: 'Server RPS', exact: true })).toBeVisible();
