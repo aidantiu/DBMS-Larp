@@ -46,7 +46,7 @@ export interface paths {
         };
         /**
          * Resolve the selected existing demo user
-         * @description Forward X-User-Id to the proposed Go API metadata read, without treating it as operator authentication.
+         * @description Forward X-User-Id to the Go API metadata read, without treating it as operator authentication.
          */
         get: operations["proxyCurrentUser"];
         put?: never;
@@ -297,7 +297,7 @@ export interface paths {
         /**
          * Start one configured benchmark preset with server-side signing
          * @description Require operator session/CSRF, validate the project preset and allowed
-         *     mode, then sign upstream bytes with a fresh nonce under proposed
+         *     mode, then sign upstream bytes with a fresh nonce under accepted
          *     ADR-0027. The browser never supplies signing headers. A run starts
          *     load only; it does not prepare SQL migrations. Aidan prepares a step
          *     with the CLI before selecting it. Do not automatically retry this POST.

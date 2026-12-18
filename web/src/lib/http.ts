@@ -95,11 +95,18 @@ export function runnerRequest<T>(scope: RequestScope, path: string, options: Req
   return scopedRequest<T>(scope, '/runner', path, options);
 }
 
-export async function getOperatorSession(signal?: AbortSignal): Promise<OperatorSession> {
-  return (await decode<OperatorSession>(await fetch('/session', {
-    credentials: 'same-origin', cache: 'no-store', signal,
+let sessionBootstrap: Promise<OperatorSession> | undefined;
+
+export function getOperatorSession(signal?: AbortSignal): Promise<OperatorSession> {
+  if (signal?.aborted) return Promise.reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+  // Bootstrap issues a cookie. Complete one shared fetch even if a StrictMode mount
+  // goes away, so racing Set-Cookie responses cannot disagree with the cached CSRF token.
+  sessionBootstrap ??= fetch('/session', {
+    credentials: 'same-origin', cache: 'no-store',
     headers: { Accept: 'application/json' },
-  }))).data;
+  }).then(response => decode<OperatorSession>(response)).then(response => response.data)
+    .finally(() => { sessionBootstrap = undefined; });
+  return sessionBootstrap;
 }
 
 export function scopeKey(scope: RequestScope, ...parts: readonly (string | number | null | undefined)[]): readonly unknown[] {

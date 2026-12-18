@@ -44,18 +44,18 @@ Keep eight people building the right things in the right order, and own the Reac
 
 ### API contract review
 
-The [OpenAPI contract](../../api/openapi.yaml) covers messaging, matches, server ranks, the EXPLAIN sandbox and the laptop runner. The scoped reviews and the separate frontend owner waiver are recorded below. The unimplemented gateway remains Proposed in ADR-0027; these records are not a blanket approval of new security code. [Issue #11](https://github.com/aidantiu/DBMS-Larp/issues/11) tracks that remaining boundary:
+The [OpenAPI contract](../../api/openapi.yaml) covers messaging, matches, server ranks, the EXPLAIN sandbox and the laptop runner. The scoped reviews and the separate frontend owner waiver are recorded below. Aidan [accepted ADR-0027](https://github.com/aidantiu/DBMS-Larp/issues/11#issuecomment-7838789433) for gateway implementation on Xian's existing scoped comment. This is not a separate detailed Xian review or Host A deployment acceptance:
 
 | Reviewer | Area | Approval |
 | --- | --- | --- |
 | James Russel | Messaging envelopes, pagination, search and committed writes | Approved in [#40](https://github.com/aidantiu/DBMS-Larp/issues/40#issuecomment-7732644729) |
 | Daniel | Match payloads, idempotency, exact ranks and leaderboards | Scoped approval in [#41](https://github.com/aidantiu/DBMS-Larp/issues/41#issuecomment-7777620704); Joshua accepted the 409 policy in [#11](https://github.com/aidantiu/DBMS-Larp/issues/11#issuecomment-7831430104) |
-| Xian | Demo identity, timing, EXPLAIN, HMAC and replay protection | One-line sign-off comment, no detailed review, in [#42](https://github.com/aidantiu/DBMS-Larp/issues/42#issuecomment-7775213063); detailed security review and the exact gateway boundary still need explicit confirmation under ADR-0027 |
-| Aidan | Architecture, runner interoperability and gateway placement | Approved in [PR #30](https://github.com/aidantiu/DBMS-Larp/pull/30) and [PR #32](https://github.com/aidantiu/DBMS-Larp/pull/32); this does not replace Xian's security review |
+| Xian | Demo identity, timing, EXPLAIN, HMAC and replay protection | One-line sign-off comment in [#42](https://github.com/aidantiu/DBMS-Larp/issues/42#issuecomment-7775213063); no separate detailed gateway review claimed |
+| Aidan | Architecture, runner interoperability and gateway placement | Approved in [PR #30](https://github.com/aidantiu/DBMS-Larp/pull/30)/[#32](https://github.com/aidantiu/DBMS-Larp/pull/32); explicitly accepted gateway implementation in [#11](https://github.com/aidantiu/DBMS-Larp/issues/11#issuecomment-7838789433) |
 
 Validate both drafts with `npx --yes @redocly/cli@2.91.0 lint api/openapi.yaml api/frontend-gateway.openapi.yaml --config .redocly.yaml`; the `openapi` workflow runs that same command. No application code or generated frontend mocks are authorized by a passing schema check. Application response details require review; the runner section documents existing code, not a new implementation.
 
-[ADR-0026](../adr/0026-runner-signing-contract.md) records the runner's implemented three-header nonce/replay cutover. [ADR-0027](../adr/0027-frontend-operator-gateway.md#gateway-decision-requested), accepted by Aidan on 2026-12-18, covers the browser session, fixed-route proxy and signing/streaming boundary before gateway implementation. The runner HMAC key must never enter a frontend bundle.
+[ADR-0026](../adr/0026-runner-signing-contract.md) records the runner's implemented three-header nonce/replay cutover. [Accepted ADR-0027](../adr/0027-frontend-operator-gateway.md#gateway-decision-requested) records the explicit decision; the [Go gateway](../../gateway/README.md) implements its browser session, fixed proxy and signing/streaming boundary. The runner HMAC key must never enter a frontend bundle.
 
 ### Proposed frontend interfaces
 
@@ -63,7 +63,7 @@ Validate both drafts with `npx --yes @redocly/cli@2.91.0 lint api/openapi.yaml a
 - Scope frontend query state by user and mode as well as server/channel/cursor. Select modes through explicit `X-DB-Mode` headers, not a new process-global toggle. Changing a selection does not apply migrations or resubmit a write.
 - Serve the operator demo from a loopback Go gateway on Aidan's laptop. Its [browser-facing contract](../../api/frontend-gateway.openapi.yaml) requires an operator session and CSRF header for every dynamic proxy request, including fetch-based SSE.
 - Keep upstream HMAC signing and nonce replay protection server-side. The gateway does not enter k6's direct benchmark path; label its streamed p95 as client-side and preserve the Go API's own timing headers.
-- The frontend and API endpoints are merged in PRs #44, #47 and #48. The gateway remains unimplemented and gated; its decision request, implementation handoff and acceptance cases are in ADR-0027.
+- The frontend and API endpoints are merged in PRs #44, #47 and #48. The gateway design is accepted and its Go implementation has separate review and real-service acceptance cases under ADR-0027; mock UI success does not complete live integration.
 
 ## Project management
 
@@ -105,7 +105,7 @@ Joshua's issues:
 
 The [Aidan-owned delivery board](https://github.com/users/aidantiu/projects/5) is linked in the repository's Projects tab, and `JoshuaHM-p4` has project-admin access. On 15 December, Joshua copied and verified all twenty Must issues plus the completed access prerequisite [#31](https://github.com/aidantiu/DBMS-Larp/issues/31), preserving issue identities and recorded statuses. The [old Joshua-owned board](https://github.com/users/JoshuaHM-p4/projects/1) is closed with its history retained.
 
-[Planning issue #10](https://github.com/aidantiu/DBMS-Larp/issues/10) is complete after the board transfer and scope/dependency audit. [Issue #11](https://github.com/aidantiu/DBMS-Larp/issues/11) tracks the remaining gateway review, distinct from the recorded endpoint-owner comments and frontend waiver. Frontend PR #44 and endpoint PRs #47/#48 are merged; real browser integration, the full-data gate, freeze and rehearsals still require their own evidence in #27.
+[Planning issue #10](https://github.com/aidantiu/DBMS-Larp/issues/10) is complete after the board transfer and scope/dependency audit. [Issue #11](https://github.com/aidantiu/DBMS-Larp/issues/11) records Aidan's completed gateway design decision, distinct from the endpoint-owner comments and earlier frontend waiver. Frontend PR #44 and endpoint PRs #47/#48 are merged; real browser integration, the full-data gate, freeze and rehearsals still require their own evidence in #27.
 
 ### Team daily plan
 

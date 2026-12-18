@@ -1,4 +1,4 @@
-// Package handler implements HTTP handlers for the messaging API.
+// Package handler implements HTTP handlers for discovery and messaging.
 package handler
 
 import (
@@ -669,6 +669,8 @@ func (m *Messaging) SearchMessages(w http.ResponseWriter, r *http.Request) {
 // RegisterRoutes registers all messaging routes on the given mux.
 // The mux must sit behind the Identity and Mode middleware.
 func (m *Messaging) RegisterRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /me", m.currentUser)
+	mux.HandleFunc("GET /me/servers", m.userServers)
 	mux.HandleFunc("GET /servers/{serverId}/channels", m.ListChannels)
 	mux.HandleFunc("GET /channels/{channelId}/messages", m.ListMessages)
 	mux.HandleFunc("GET /channels/{channelId}/messages/oldest", m.OldestMessages)

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiRequest, ApiError, parseServerTiming, SseDecoder, streamRun, type RequestScope } from './http';
+import { apiRequest, ApiError, getOperatorSession, parseServerTiming, SseDecoder, streamRun, type RequestScope } from './http';
 
 const scope: RequestScope = { userId: '1789000000000000011', mode: '2', csrfToken: 'draft-token' };
 afterEach(() => vi.unstubAllGlobals());
@@ -38,6 +38,31 @@ describe('scoped browser requests', () => {
   it('does not invent timings when headers are absent', () => {
     expect(parseServerTiming(null)).toEqual({});
     expect(parseServerTiming('db;dur=0, queue;dur=1.25, total;dur=14.8')).toEqual({ db: 0, queue: 1.25, total: 14.8 });
+  });
+});
+
+describe('operator session bootstrap', () => {
+  it('shares cookie creation across an aborted mount and its replacement so CSRF matches the issued session', async () => {
+    const pending = Promise.withResolvers<Response>();
+    const fetcher = vi.fn().mockReturnValueOnce(pending.promise)
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'different-racing-cookie', expires_at: '2026-12-19T00:00:00Z', configured_api_modes: ['2'] }), { headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetcher);
+    const oldMount = new AbortController();
+    const first = getOperatorSession(oldMount.signal);
+    oldMount.abort();
+    const replacement = getOperatorSession(new AbortController().signal);
+    pending.resolve(new Response(JSON.stringify({ csrf_token: 'one-cookie-bound-token', expires_at: '2026-12-19T00:00:00Z', configured_api_modes: ['1', '2'] }), { headers: { 'Content-Type': 'application/json' } }));
+    const [oldSession, session] = await Promise.all([first, replacement]);
+    expect(oldSession.csrf_token).toBe(session.csrf_token);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows an explicit retry after a failed bootstrap rather than caching the rejected session', async () => {
+    const fetcher = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ error: 'unavailable' }), { status: 503, headers: { 'Content-Type': 'application/json' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'recovered-token', expires_at: '2026-12-19T00:00:00Z', configured_api_modes: [] }), { headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetcher);
+    await expect(getOperatorSession()).rejects.toMatchObject({ status: 503 });
+    await expect(getOperatorSession()).resolves.toMatchObject({ csrf_token: 'recovered-token', configured_api_modes: [] });
   });
 });
 
