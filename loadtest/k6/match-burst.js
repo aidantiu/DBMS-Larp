@@ -7,10 +7,11 @@
 //
 //   loadtest/run-step.sh mode2 --preset match-burst --ladder 200 --duration 5m
 import { check } from 'k6';
-import { base, matchServers, scenarios, thresholds, zipf, ok, replays, http_post, matchBody } from './lib/common.js';
+import { base, matchServers, scenarios, thresholds, summaryTrendStats, zipf, ok, replays, http_post, matchBody } from './lib/common.js';
 
 export const options = {
   scenarios: scenarios(),
+  summaryTrendStats,
   thresholds: { ...thresholds(250), 'checks{route:match_retry}': ['rate>0.99'] },
 };
 

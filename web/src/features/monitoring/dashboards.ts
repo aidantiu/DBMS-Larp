@@ -92,7 +92,7 @@ export const DASHBOARDS: readonly Dashboard[] = [{
         // A sum over zero 5xx series is empty, and empty / x is empty: `or vector(0)` shows 0% instead of No data.
         expr: `(sum(rate(http_request_duration_seconds_count{${API_FILTER},status=~"5.."}[1m])) or vector(0)) / clamp_min(sum(rate(http_request_duration_seconds_count{${API_FILTER}}[1m])), 1e-9)` }] },
     { id: 5, type: 'timeseries', title: 'Latency p50 / p95 / p99 (server side)', gridPos: { x: 0, y: 5, w: 12, h: 9 }, unit: 's',
-      description: `Gate: server-side p95 under 100 ms (DBMS-Larp ADR-0025). ${CAP} ${LIVE}`,
+      description: `SLO: server-side p95 under 200 ms and p99 under 400 ms (DBMS-Larp ADR-0030). ${CAP} ${LIVE}`,
       targets: [
         { refId: 'A', expr: quantile(0.5, 'le', API_FILTER), legendFormat: 'p50' },
         { refId: 'B', expr: quantile(0.95, 'le', API_FILTER), legendFormat: 'p95' },
@@ -160,7 +160,7 @@ export const DASHBOARDS: readonly Dashboard[] = [{
       description: `Same axes on every panel (0 to 1 s) for side-by-side reading. ${CAP}`, repeat: 'step', maxPerRow: 4,
       targets: [
         { refId: 'A', expr: quantile(0.95, 'le', `${API},step="$step"`), legendFormat: 'p95' },
-        { refId: 'B', expr: '0.1', legendFormat: 'gate 100 ms' },
+        { refId: 'B', expr: '0.2', legendFormat: 'SLO p95 200 ms' },
       ] },
     { id: 27, type: 'row', title: 'Ablation compare: Achieved RPS per step', gridPos: { x: 0, y: 86, w: 24, h: 1 } },
     { id: 28, type: 'timeseries', title: 'RPS: $step', gridPos: { x: 0, y: 87, w: 6, h: 6 }, unit: 'reqps', min: 0, max: 1200,

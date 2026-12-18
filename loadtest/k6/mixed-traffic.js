@@ -1,17 +1,19 @@
 // Mixed Traffic preset (spec "Load targets"): the gate preset.
-// Modes 2 and 3 must hold 1,000 RPS for 5 minutes with server-side p95 < 100 ms and errors < 1%.
+// Modes 2 and 3 must hold 1,000 RPS for 5 minutes with server-side p95 < 200 ms, p99 < 400 ms
+// and errors < 1% (ADR-0030).
 //
 //   loadtest/run-step.sh mode2 --preset mixed-traffic --ladder 1000 --duration 5m
 //
 // Shares: page 55%, history 15%, send 15%, leaderboard 8%, search 4%, match 3%.
 import {
-  base, data, offsetPaging, scenarios, thresholds, zipf, pick, ok,
+  base, data, offsetPaging, scenarios, thresholds, SLO, summaryTrendStats, zipf, pick, ok,
   http_get, http_post, matchBody,
 } from './lib/common.js';
 
 export const options = {
   scenarios: scenarios(),
-  thresholds: thresholds(100),
+  summaryTrendStats,
+  thresholds: thresholds(SLO.p95, 0.01, SLO.p99),
 };
 
 // Per-VU keyset cursor per channel, taken from the last page this VU loaded.

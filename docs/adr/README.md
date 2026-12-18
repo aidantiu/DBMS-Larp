@@ -68,11 +68,12 @@ Links to results/, EXPLAIN plans, benchmark runs or issues.
 
 | ADR | Decision | Status | Date | Approver |
 | --- | --- | --- | --- | --- |
+| [ADR-0030](0030-slo-p95-200-p99-400.md) | Latency SLO: server-side p95 < 200 ms and p99 < 400 ms (amends ADR-0025); 100 ms p95 reported as stretch | Accepted | 2026-12-18 | Aidan |
 | [ADR-0029](0029-sql-delivery-and-reproducible-ablation.md) | SQL query registry, staged schemas, exact bucket locking and whole-cluster benchmark resets | Accepted | 2026-12-15 | Aidan, with affected owners |
 | [ADR-0028](0028-frontend-draft-branch-exception.md) | Frontend-only branch exception and explicit owner waiver for PR #44; new components, including the operator gateway, remain gated | Accepted | 2026-12-15 | Aidan |
 | [ADR-0027](0027-frontend-operator-gateway.md) | Proposed identity/server discovery and loopback operator gateway; browser session/CSRF boundary, per-request mode selection and nonce-bound runner signing | Accepted | 2026-12-14 | Aidan (Xian also reviews security) |
 | [ADR-0026](0026-runner-signing-contract.md) | Review the existing runner HMAC protocol, restore planned replay protection and approve a server-side admin signing boundary before frontend implementation | Proposed | 2026-12-14 | Xian |
-| [ADR-0025](0025-realistic-latency-targets.md) | Gate stays 1,000 RPS but server-side p95 < 100 ms and errors < 1%; preset targets relaxed; runs where the laptop was the limit are marked invalid | Accepted | 2026-12-14 | Aidan |
+| [ADR-0025](0025-realistic-latency-targets.md) | Gate stays 1,000 RPS but server-side p95 < 100 ms and errors < 1%; preset targets relaxed; runs where the laptop was the limit are marked invalid | Accepted, latency targets amended by ADR-0030 | 2026-12-14 | Aidan |
 | [ADR-0024](0024-host-a-nightly-shutdown.md) | Host A is deallocated nightly 02:00 to 09:00 Hong Kong time (amended 2026-12-17: schedules removed, Host A off by default, started by hand only when needed) | Accepted | 2026-12-14 | Aidan |
 | [ADR-0023](0023-postgres-exporter-cpu.md) | `postgres_exporter` gets 0.2 vCPU (quotas total 4.1 on 4 vCPU) | Accepted | 2026-12-14 | Aidan |
 | [ADR-0022](0022-seeded-bloat-for-mode-1.md) | Mode 1 `*_raw` tables start bloated (autovacuum off, `seeder bloat`); new step A1b removes the bloat | Accepted | 2026-12-14 | Aidan |
