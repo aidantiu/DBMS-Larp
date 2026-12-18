@@ -85,9 +85,10 @@ export const DASHBOARDS: readonly Dashboard[] = [{
     { id: 3, type: 'timeseries', title: 'Requests per second (total)', gridPos: { x: 6, y: 1, w: 9, h: 4 }, unit: 'reqps', description: LIVE,
       targets: [{ refId: 'A', expr: `sum(rate(http_request_duration_seconds_count{${API_FILTER}}[1m]))`, legendFormat: 'rps' }] },
     { id: 4, type: 'timeseries', title: 'Error rate (5xx share)', gridPos: { x: 15, y: 1, w: 9, h: 4 }, unit: 'percentunit',
-      description: `Needs a \`status\` label on http_request_duration_seconds. ${LIVE}`,
+      description: `5xx share from the \`status\` label of http_request_duration_seconds; 0% while traffic has no 5xx, no data without traffic. ${LIVE}`,
       targets: [{ refId: 'A', legendFormat: 'errors',
-        expr: `sum(rate(http_request_duration_seconds_count{${API_FILTER},status=~"5.."}[1m])) / clamp_min(sum(rate(http_request_duration_seconds_count{${API_FILTER}}[1m])), 1e-9)` }] },
+        // A sum over zero 5xx series is empty, and empty / x is empty: `or vector(0)` shows 0% instead of No data.
+        expr: `(sum(rate(http_request_duration_seconds_count{${API_FILTER},status=~"5.."}[1m])) or vector(0)) / clamp_min(sum(rate(http_request_duration_seconds_count{${API_FILTER}}[1m])), 1e-9)` }] },
     { id: 5, type: 'timeseries', title: 'Latency p50 / p95 / p99 (server side)', gridPos: { x: 0, y: 5, w: 12, h: 9 }, unit: 's',
       description: `Gate: server-side p95 under 100 ms (DBMS-Larp ADR-0025). ${LIVE}`,
       targets: [
