@@ -13,7 +13,8 @@ info:
     and accepts only its configured Host and same-origin browser requests.
     GET /session bootstraps an HttpOnly SameSite=Strict operator_session cookie
     and returns a separate CSRF token. Every dynamic proxy request, including
-    GET/SSE, requires that cookie and X-Operator-CSRF. X-User-Id is a separate
+    GET/SSE, requires that cookie and X-Operator-CSRF, except the read-only,
+    registry-bound /monitoring reads (tag Monitoring). X-User-Id is a separate
     demo identity, not operator authentication. No CORS is enabled.
 
     Forward application bodies and statuses unchanged, preserving Server-Timing
@@ -42,6 +43,15 @@ tags:
     description: Fixed routes to the configured Go API; schema and timing semantics are preserved.
   - name: Runner proxy
     description: Fixed local-runner routes; signing stays entirely server-side.
+  - name: Monitoring
+    description: |
+      Read-only Prometheus reads for the /admin/metrics dashboards (the four
+      "DBMS / *" Grafana dashboards). The browser names a registry query
+      (web/src/features/monitoring/dashboards.ts); the server builds the PromQL,
+      so this is not an open Prometheus proxy. No operator session or demo
+      identity is required, so the page can be shared without Grafana access;
+      requests are still same-origin only (Fetch Metadata). The Prometheus
+      address and any Grafana Viewer token stay server-side.
 paths:
   /session:
     get:
@@ -423,6 +433,68 @@ paths:
           $ref: '#/components/responses/Failure'
         default:
           $ref: '#/components/responses/Failure'
+  /monitoring/query:
+    get:
+      operationId: monitoringQuery
+      tags: [Monitoring]
+      summary: Run one dashboard panel query against Prometheus
+      description: |
+        Resolves dashboard/panel/ref to the registry PromQL, interpolates the
+        dashboard variables (regex matchers: values regex- and string-escaped,
+        All is `.*`; exact matchers: exactly one value) and calls Prometheus
+        `query_range`, or `query` at `end` for instant (table) targets. The
+        Prometheus JSON answer and status are forwarded unchanged. Ranges are
+        limited to 7 days and 11,000 points.
+      security: []
+      parameters:
+        - { name: dashboard, in: query, required: true, schema: { type: string, enum: [dbms-api, dbms-postgres, dbms-containers, dbms-ablation] } }
+        - { name: panel, in: query, required: true, schema: { type: integer } }
+        - { name: ref, in: query, required: true, description: Target refId within the panel., schema: { type: string, pattern: '^[A-Z]$' } }
+        - { name: start, in: query, required: true, description: Unix seconds., schema: { type: number } }
+        - { name: end, in: query, required: true, description: Unix seconds after start., schema: { type: number } }
+        - { name: step, in: query, required: true, description: Resolution in seconds (at least 1); ignored for instant targets., schema: { type: number, minimum: 1 } }
+        - name: var-mode
+          in: query
+          description: Repeatable dashboard variable value (`var-<name>`, as in Grafana URLs); absent or `$__all` means All.
+          schema: { type: array, maxItems: 100, items: { type: string, minLength: 1, maxLength: 200 } }
+          style: form
+          explode: true
+      responses:
+        '200':
+          $ref: '#/components/responses/Prometheus'
+        '400':
+          $ref: '#/components/responses/MonitoringFailure'
+        '403':
+          $ref: '#/components/responses/MonitoringFailure'
+        '404':
+          $ref: '#/components/responses/MonitoringFailure'
+        '503':
+          $ref: '#/components/responses/MonitoringFailure'
+        default:
+          $ref: '#/components/responses/MonitoringFailure'
+  /monitoring/labels/{variable}:
+    get:
+      operationId: monitoringVariableValues
+      tags: [Monitoring]
+      summary: List the values of one dashboard variable
+      description: Calls Prometheus `/api/v1/label/<label>/values` with the variable's fixed series selector (Grafana label_values).
+      security: []
+      parameters:
+        - { name: variable, in: path, required: true, schema: { type: string, enum: [mode, route, step] } }
+        - { name: dashboard, in: query, required: true, schema: { type: string, enum: [dbms-api, dbms-ablation] } }
+        - { name: start, in: query, required: true, schema: { type: number } }
+        - { name: end, in: query, required: true, schema: { type: number } }
+      responses:
+        '200':
+          $ref: '#/components/responses/Prometheus'
+        '400':
+          $ref: '#/components/responses/MonitoringFailure'
+        '404':
+          $ref: '#/components/responses/MonitoringFailure'
+        '503':
+          $ref: '#/components/responses/MonitoringFailure'
+        default:
+          $ref: '#/components/responses/MonitoringFailure'
 components:
   parameters:
     Mode:
@@ -446,6 +518,41 @@ components:
     DemoUserId:
       $ref: 'openapi.yaml#/components/securitySchemes/DemoUserId'
   responses:
+    Prometheus:
+      description: Prometheus HTTP API answer, forwarded unchanged (`data` is a matrix, vector, scalar or label-value list).
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status, data]
+            properties:
+              status:
+                type: string
+                const: success
+              data: {}
+    MonitoringFailure:
+      description: |
+        Prometheus-style error. 400 for a query outside the registry, a bad
+        variable value or range; 403 for a cross-site request; 404 for an
+        unknown dashboard, panel route or variable; 502 when Prometheus or the
+        Grafana datasource proxy is unreachable or rejects the server's
+        credentials; 503 when no upstream is configured; 504 on timeout.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status, error]
+            properties:
+              status:
+                type: string
+                const: error
+              error:
+                type: string
     Failure:
       description: |
         Preserve upstream error statuses and JSON. Gateway failures also use

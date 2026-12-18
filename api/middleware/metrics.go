@@ -10,10 +10,8 @@ import (
 	"time"
 )
 
-// http_request_duration_seconds is the server-side series the gate reads (job "dbms-api" on
-// Host B, loadtest/run-step.sh): p95 and RPS by route. Hand-written Prometheus text format,
-// so the API needs no client library. Buckets resolve the 100 ms gate (ADR-0025) and
-// Mode 1's multi-second tail.
+// Hand-written Prometheus text format, so the API needs no client library. Buckets resolve
+// the 100 ms gate (ADR-0025) and Mode 1's multi-second tail.
 var buckets = []float64{.001, .0025, .005, .01, .025, .05, .075, .1, .15, .25, .5, 1, 2.5, 5, 10, 30}
 
 type series struct {
@@ -22,76 +20,109 @@ type series struct {
 	count  uint64
 }
 
+// labels of one series; code is empty (and not exported) for histograms without it.
 type labels struct{ route, mode, code string }
+
+type histogram struct {
+	name, help string
+	series     map[labels]*series
+}
 
 var (
 	metricsMu sync.Mutex
-	metrics   = map[labels]*series{}
+	// http_request_duration_seconds is the server-side series the gate reads (job "dbms-api"
+	// on Host B, loadtest/run-step.sh): p95 and RPS by route.
+	requestDuration = &histogram{
+		name:   "http_request_duration_seconds",
+		help:   "Server-side request duration, including the Mode 1 queue wait.",
+		series: map[labels]*series{},
+	}
+	// db_query_duration_seconds is the database time of one request: the same value the
+	// response reports in X-Query-Time-Ms and Server-Timing db. Requests without database
+	// work are not observed.
+	dbDuration = &histogram{
+		name:   "db_query_duration_seconds",
+		help:   "Database time per request (X-Query-Time-Ms), including connection setup and every statement.",
+		series: map[labels]*series{},
+	}
 )
 
-func observe(l labels, secs float64) {
+func (h *histogram) observe(l labels, secs float64) {
 	i := sort.SearchFloat64s(buckets, secs) // first bucket with upper bound >= secs
-	metricsMu.Lock()
-	s := metrics[l]
+	s := h.series[l]
 	if s == nil {
 		s = &series{counts: make([]uint64, len(buckets)+1)}
-		metrics[l] = s
+		h.series[l] = s
 	}
 	s.counts[i]++
 	s.sum += secs
 	s.count++
-	metricsMu.Unlock()
 }
 
-// Metrics records http_request_duration_seconds. It sits before Mode1Semaphore so A0 includes
-// the queue wait, and labels by the matched ServeMux pattern, which the inner mux sets on this
-// same *http.Request, so IDs never become label values.
+func (h *histogram) write(b *strings.Builder) {
+	fmt.Fprintf(b, "# HELP %s %s\n# TYPE %s histogram\n", h.name, h.help, h.name)
+	keys := make([]labels, 0, len(h.series))
+	for k := range h.series {
+		keys = append(keys, k)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		a, c := keys[i], keys[j]
+		if a.route != c.route {
+			return a.route < c.route
+		}
+		if a.mode != c.mode {
+			return a.mode < c.mode
+		}
+		return a.code < c.code
+	})
+	for _, k := range keys {
+		s := h.series[k]
+		lbl := fmt.Sprintf(`route=%q,mode=%q`, k.route, k.mode)
+		if k.code != "" {
+			lbl += fmt.Sprintf(`,code=%q`, k.code)
+		}
+		var cum uint64
+		for i, ub := range buckets {
+			cum += s.counts[i]
+			fmt.Fprintf(b, "%s_bucket{%s,le=\"%s\"} %d\n", h.name, lbl, strconv.FormatFloat(ub, 'g', -1, 64), cum)
+		}
+		fmt.Fprintf(b, "%s_bucket{%s,le=\"+Inf\"} %d\n", h.name, lbl, s.count)
+		fmt.Fprintf(b, "%s_sum{%s} %g\n", h.name, lbl, s.sum)
+		fmt.Fprintf(b, "%s_count{%s} %d\n", h.name, lbl, s.count)
+	}
+}
+
+// Metrics records http_request_duration_seconds and db_query_duration_seconds. It sits before
+// Mode1Semaphore so A0 includes the queue wait, and labels by the matched ServeMux pattern,
+// which the inner mux sets on this same *http.Request, so IDs never become label values.
 func Metrics(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(sw, r)
+		elapsed := time.Since(start).Seconds()
 		route := r.Pattern
 		if route == "" {
 			route = "unmatched"
 		}
-		observe(labels{route, ModeFromContext(r.Context()), strconv.Itoa(sw.status)}, time.Since(start).Seconds())
+		mode := ModeFromContext(r.Context())
+		dbMs := timingFromContext(r.Context()).DBMs
+		metricsMu.Lock()
+		requestDuration.observe(labels{route, mode, strconv.Itoa(sw.status)}, elapsed)
+		if dbMs > 0 {
+			dbDuration.observe(labels{route: route, mode: mode}, dbMs/1000)
+		}
+		metricsMu.Unlock()
 	})
 }
 
-// MetricsHandler serves the histogram in the Prometheus text exposition format.
+// MetricsHandler serves both histograms in the Prometheus text exposition format.
 func MetricsHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var b strings.Builder
-		b.WriteString("# HELP http_request_duration_seconds Server-side request duration, including the Mode 1 queue wait.\n")
-		b.WriteString("# TYPE http_request_duration_seconds histogram\n")
 		metricsMu.Lock()
-		keys := make([]labels, 0, len(metrics))
-		for k := range metrics {
-			keys = append(keys, k)
-		}
-		sort.Slice(keys, func(i, j int) bool {
-			a, c := keys[i], keys[j]
-			if a.route != c.route {
-				return a.route < c.route
-			}
-			if a.mode != c.mode {
-				return a.mode < c.mode
-			}
-			return a.code < c.code
-		})
-		for _, k := range keys {
-			s := metrics[k]
-			lbl := fmt.Sprintf(`route=%q,mode=%q,code=%q`, k.route, k.mode, k.code)
-			var cum uint64
-			for i, ub := range buckets {
-				cum += s.counts[i]
-				fmt.Fprintf(&b, "http_request_duration_seconds_bucket{%s,le=\"%s\"} %d\n", lbl, strconv.FormatFloat(ub, 'g', -1, 64), cum)
-			}
-			fmt.Fprintf(&b, "http_request_duration_seconds_bucket{%s,le=\"+Inf\"} %d\n", lbl, s.count)
-			fmt.Fprintf(&b, "http_request_duration_seconds_sum{%s} %g\n", lbl, s.sum)
-			fmt.Fprintf(&b, "http_request_duration_seconds_count{%s} %d\n", lbl, s.count)
-		}
+		requestDuration.write(&b)
+		dbDuration.write(&b)
 		metricsMu.Unlock()
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 		_, _ = w.Write([]byte(b.String()))

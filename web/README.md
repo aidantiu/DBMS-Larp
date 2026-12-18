@@ -23,6 +23,22 @@ The frontend is now on `main`; switch to `main` and pull before following these 
 
 For an optional read-only Grafana link, put `VITE_GRAFANA_URL=https://your-dashboard.example` in untracked `web/.env.local` and restart Vite. No dashboard is embedded. Do not put credentials or signing keys in any `VITE_` variable.
 
+## Monitoring dashboards (`/admin/metrics`)
+
+**Monitoring dashboards** on `/admin` opens `/admin/metrics`: the four Grafana dashboards (`DBMS / 1 API latency`, `2 Postgres`, `3 Containers`, `4 Ablation compare`) rebuilt with the same panels, layout, units, legends, variables and default time ranges, read from the Host B Prometheus. Viewers need no Grafana login, operator session or demo identity; every panel's **PromQL** button shows the exact query. The PromQL uses the labels the API exports: `code` for 5xx and `mode` for the resolved step, where the Grafana JSON still reads `status` and `step`.
+
+The browser only names a panel query; the Vite dev/preview server builds the PromQL from `src/features/monitoring/dashboards.ts` and calls Prometheus with server-side settings in untracked `web/.env.local` (no `VITE_` prefix, never bundled). Set one of:
+
+```sh
+# Direct, e.g. after: kubectl -n monitoring port-forward svc/kube-prometheus-stack-prometheus 9090
+PROMETHEUS_URL=http://127.0.0.1:9090
+# Or through Grafana's datasource proxy with a Viewer service-account token (Grafana must be running)
+GRAFANA_URL=http://100.90.142.25:30300
+GRAFANA_TOKEN=glsa_…
+```
+
+Without either, panels show "Monitoring is not configured on this server". `npm run dev:mock` serves labelled synthetic series instead. To share the page, run `npm run build && npm run preview -- --host <tailscale-ip>`; only `/admin/metrics` works without the operator gateway.
+
 ## Appearance and controls
 
 - Open the profile gear for **User settings**. **Ctrl+Shift+D** toggles the hidden **DBMS controls**, including request mode and links to the workspace/benchmark console. The workspace has no separate lab header.

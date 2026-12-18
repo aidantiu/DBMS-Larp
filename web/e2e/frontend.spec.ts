@@ -208,6 +208,49 @@ test('invalid deep links remain explicit errors instead of selecting a different
   await expect(channelHeading(page)).toBeVisible();
 });
 
+test('/admin links to the Grafana-identical monitoring dashboards with each panel\'s PromQL', async ({ page }) => {
+  await connect(page, '/admin');
+  await page.getByRole('link', { name: 'Monitoring dashboards', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/metrics$/);
+  await expect(page.getByRole('heading', { name: 'DBMS / 1 API latency', level: 1 })).toBeVisible();
+  await expect(page.getByRole('note')).toContainText('SYNTHETIC');
+
+  const rps = page.getByRole('region', { name: 'Requests per second (total)', exact: true });
+  await expect(rps.getByRole('img', { name: 'Time series chart' }).locator('path')).not.toHaveCount(0);
+  await expect(rps.getByRole('row', { name: /^rps/ })).toContainText('req/s');
+  await page.getByRole('button', { name: 'PromQL for Requests per second (total)', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'PromQL for Requests per second (total)', exact: true }))
+    .toContainText('sum(rate(http_request_duration_seconds_count{job="dbms-api",mode=~".*",route=~".*"}[1m]))');
+
+  // Variables are interpolated into the query the proxy runs.
+  await page.locator('.monitor-variable summary').filter({ hasText: 'mode' }).click();
+  const query = page.waitForRequest(request => new URL(request.url()).pathname === '/monitoring/query' && new URL(request.url()).searchParams.getAll('var-mode').includes('A11'));
+  // The URL update runs in a transition, so assert the settled state instead of using check().
+  await page.getByRole('checkbox', { name: 'A11', exact: true }).click();
+  await query;
+  await expect(page.getByRole('checkbox', { name: 'A11', exact: true })).toBeChecked();
+  await expect(page).toHaveURL(/var-mode=A11/);
+
+  // The ablation dashboard repeats its panels per step, keeping the chosen time range.
+  await page.getByRole('combobox', { name: /^Time range/ }).selectOption('now-1h');
+  await page.getByRole('link', { name: 'DBMS / 4 Ablation compare', exact: true }).click();
+  await expect(page).toHaveURL(/dashboard=dbms-ablation.*from=now-1h/);
+  for (const step of ['A0', 'A11']) {
+    await expect(page.getByRole('region', { name: `p95: ${step}`, exact: true }).getByRole('row', { name: /^gate 100 ms/ })).toContainText('100 ms');
+    await expect(page.getByRole('region', { name: `RPS: ${step}`, exact: true })).toBeVisible();
+  }
+  await page.getByRole('link', { name: 'DBMS / 2 Postgres', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Top statements by total time (5m)', exact: true }).getByRole('columnheader', { name: 'Total time (5m)' })).toBeVisible();
+  expect(await hasNoHorizontalOverflow(page)).toBe(true);
+});
+
+test('a production build serves the monitoring page without a session and reports a missing upstream', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/admin/metrics');
+  await expect(page.getByRole('heading', { name: 'DBMS / 1 API latency', level: 1 })).toBeVisible();
+  await expect(page.getByRole('note')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'API up', exact: true })).toContainText('Monitoring is not configured on this server');
+});
+
 test('a production build fails closed without the operator gateway and does not start draft mocks', async ({ page }) => {
   await page.goto('http://127.0.0.1:4173/app');
   await expect(page.getByRole('heading', { name: 'Operator session unavailable' })).toBeVisible();
