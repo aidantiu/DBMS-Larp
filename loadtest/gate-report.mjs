@@ -16,12 +16,13 @@ const dir = process.argv[2] || 'results';
 const only = new Set(process.argv.slice(3));
 
 const STEP = { mode1: 'A0', mode2: 'A11', mode3: 'A13', 1: 'A0', 2: 'A11', 3: 'A13' };
-// Server-side p95 targets per preset (spec "Load targets"); null = reported only.
+// Server-side targets per preset (spec "Load targets", ADR-0030); null = reported only.
+// p99 applies where the SLO sets one; Match Burst keeps its p95-only target (ADR-0025).
 const TARGET = {
-  'mixed-traffic': (step) => (step === 'A11' || step === 'A13' ? 100 : null),
-  'chat-flood': () => 100,
-  'thundering-herd': (step) => (step === 'A13' ? 100 : null),
-  'match-burst': () => 250,
+  'mixed-traffic': (step) => (step === 'A11' || step === 'A13' ? { p95: 200, p99: 400 } : null),
+  'chat-flood': () => ({ p95: 200, p99: 400 }),
+  'thundering-herd': (step) => (step === 'A13' ? { p95: 200, p99: 400 } : null),
+  'match-burst': () => ({ p95: 250, p99: null }),
 };
 const GATE_RPS = 1000;
 
@@ -46,6 +47,7 @@ function rungs(rec) {
       achieved: hold ? reqs / hold : 0,
       errors: m[`http_req_failed${tag}`]?.value ?? m[`http_req_failed${tag}`]?.rate ?? null,
       serverP95: m[`server_total_ms${tag}`]?.['p(95)'] ?? null,
+      serverP99: m[`server_total_ms${tag}`]?.['p(99)'] ?? null,
       clientP95: m[`http_req_duration${tag}`]?.['p(95)'] ?? null,
     };
   });
@@ -77,16 +79,21 @@ function load() {
 // verdict for one group (same label and preset) at one rung rate.
 function verdict(step, preset, rate, cells) {
   const p95 = median(cells.map((c) => c.serverP95).filter((x) => x !== null));
+  const p99 = median(cells.map((c) => c.serverP99).filter((x) => x !== null));
   const err = median(cells.map((c) => c.errors).filter((x) => x !== null));
-  if (!cells.length || p95 === null) return { p95, err, result: 'no valid runs' };
+  if (!cells.length || p95 === null) return { p95, p99, err, result: 'no valid runs' };
   if (step === 'A0') {
     // Mode 1 passes if p95 exceeds 2,000 ms at 200 RPS or less.
-    return { p95, err, result: rate <= 200 && p95 > 2000 ? 'PASS (Mode 1 broke by 200 RPS)' : (rate <= 200 ? 'not yet broken' : 'past 200 RPS') };
+    return { p95, p99, err, result: rate <= 200 && p95 > 2000 ? 'PASS (Mode 1 broke by 200 RPS)' : (rate <= 200 ? 'not yet broken' : 'past 200 RPS') };
   }
   const target = (TARGET[preset] || (() => null))(step);
   const errOk = err !== null && err < 0.01;
-  if (target === null) return { p95, err, result: errOk ? 'reported (no target)' : 'reported, errors >= 1%' };
-  return { p95, err, result: p95 < target && errOk ? `PASS (< ${target} ms)` : `FAIL (target < ${target} ms, errors < 1%)` };
+  if (target === null) return { p95, p99, err, result: errOk ? 'reported (no target)' : 'reported, errors >= 1%' };
+  const label = target.p99 === null ? `p95 < ${target.p95} ms` : `p95 < ${target.p95} ms, p99 < ${target.p99} ms`;
+  // Runs from before p(99) was exported have no p99: judge them on p95 and say so.
+  const p99Ok = target.p99 === null || p99 === null || p99 < target.p99;
+  const note = target.p99 !== null && p99 === null ? ' (no p99 recorded)' : '';
+  return { p95, p99, err, result: p95 < target.p95 && p99Ok && errOk ? `PASS (${label})${note}` : `FAIL (target ${label}, errors < 1%)` };
 }
 
 const runs = load();
@@ -109,8 +116,8 @@ for (const r of runs) {
 }
 
 out.push('## Verdicts', '');
-out.push('| Label | Step | Preset | Hold | Rate (RPS) | Valid runs | Median server p95 (ms) | Spread (ms) | Median errors | Result |');
-out.push('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
+out.push('| Label | Step | Preset | Hold | Rate (RPS) | Valid runs | Median server p95 (ms) | Spread (ms) | Median server p99 (ms) | Median errors | Result |');
+out.push('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
 const knees = [];
 for (const [k, group] of groups) {
   const [label, preset, hold] = k.split('|');
@@ -126,7 +133,7 @@ for (const [k, group] of groups) {
     if (hold === '5m' && cells.length < 3) v.result += ` (provisional: ${cells.length} of 3 repeats)`;
     const p95s = cells.map((c) => c.serverP95).filter((x) => x !== null);
     const spread = p95s.length > 1 ? `${fmt(Math.min(...p95s))} to ${fmt(Math.max(...p95s))}` : '';
-    out.push(`| ${label} | ${step} | ${preset} | ${hold} | ${rate} | ${cells.length} | ${fmt(v.p95)} | ${spread} | ${v.err === null ? 'n/a' : (v.err * 100).toFixed(2) + '%'} | ${v.result} |`);
+    out.push(`| ${label} | ${step} | ${preset} | ${hold} | ${rate} | ${cells.length} | ${fmt(v.p95)} | ${spread} | ${fmt(v.p99)} | ${v.err === null ? 'n/a' : (v.err * 100).toFixed(2) + '%'} | ${v.result} |`);
     // The knee is the last passing rate before the first failure after a pass.
     if (step !== 'A0' && !kneeDone) {
       if (v.result.startsWith('PASS')) knee = rate;

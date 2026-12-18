@@ -266,7 +266,7 @@ export function DemoPage({ isMock }: { isMock: boolean }) {
       {streamError != null && <p className="demo-alert" role="alert">Metric stream interrupted: {errorMessage(streamError)}</p>}
       {readings.length > 0 && <RungStrip readings={readings} current={rung} />}
       {gateRung && (gateRung.verdict === 'measuring' || gateRung.verdict === 'pass' || gateRung.verdict === 'fail' || gateRung.verdict === 'no-data') && <p className="demo-gate" data-verdict={gateRung.verdict}>
-        ADR-0025 gate (server p95 &lt; 100 ms at 1,000 RPS, errors &lt; 1%): <b>{{ measuring: 'measuring', pass: 'PASS', fail: 'FAIL', 'no-data': 'NO DATA' }[gateRung.verdict]}</b>
+        ADR-0030 gate (server p95 &lt; 200 ms at 1,000 RPS, errors &lt; 1%; p99 &lt; 400 ms in the gate report): <b>{{ measuring: 'measuring', pass: 'PASS', fail: 'FAIL', 'no-data': 'NO DATA' }[gateRung.verdict]}</b>
       </p>}
       {verdictSeries.error != null && <p className="muted">Rung verdicts need Prometheus: {errorMessage(verdictSeries.error)}</p>}
       {run && run.status !== 'running' && <div className="demo-after">

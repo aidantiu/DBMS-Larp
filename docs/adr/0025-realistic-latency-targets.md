@@ -13,6 +13,8 @@ spec_section: docs/00-high-level-spec.md#load-targets
 
 # ADR-0025: Realistic latency targets and run validity checks
 
+> Latency targets amended by [ADR-0030](0030-slo-p95-200-p99-400.md): server-side p95 < 200 ms and p99 < 400 ms. Throughput, errors, Match Burst and run validity below still apply.
+
 ## Planned
 
 Modes 2 and 3 hold 1,000 RPS of mixed traffic for 5 minutes with server-side p95 under 50 ms and errors under 0.1%. Chat Flood at 1,500 RPS and the Thundering Herd at p95 under 50 ms; Match Burst at p95 under 100 ms.
