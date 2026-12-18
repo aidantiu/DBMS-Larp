@@ -94,7 +94,7 @@ Before any application code (`api/`, `seeder/`, `web/`, `loadtest/runner/`, SQL 
 
 Reviewers check the gate on every pull request that adds application code: it must link the architecture, interface and design documents it builds on. Spikes and throwaway experiments stay on branches and are never merged. Mocks used by the frontend are built from the approved API contract only. See [ADR-0018](adr/0018-architecture-first-gate.md).
 
-> Drift: [ADR-0028](adr/0028-frontend-draft-branch-exception.md) (frontend-only work may proceed on an unmerged branch against labelled draft-contract mocks; merge and deployment still need the full gate)
+> Drift: [ADR-0028](adr/0028-frontend-draft-branch-exception.md) (frontend-only branch exception and Aidan's explicit owner waiver for PR #44; new components, including the operator gateway, remain gated)
 
 ## Key decisions
 

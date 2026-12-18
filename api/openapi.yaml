@@ -3,10 +3,11 @@ info:
   title: Discord-Lite and Leaderboard DBMS API
   version: 0.1.0-draft
   description: |
-    DRAFT for endpoint-owner review, not an approved implementation contract.
-    Joshua coordinates sign-off from James Russel (messaging), Daniel (matches
-    and ranks), Xian (identity, timing, EXPLAIN and signing), and Aidan
-    (architecture and the existing runner). Review is tracked in issue #11.
+    Application and runner contract with scoped owner-review evidence below.
+    Joshua coordinates James Russel (messaging), Daniel (matches and ranks),
+    Xian (identity, EXPLAIN and signing), and Aidan (architecture and runner).
+    The unimplemented operator gateway remains Proposed under ADR-0027;
+    its browser/security boundary still needs an explicit decision in issue #11.
 
     Application routes use the Go API at localhost:8080 in local development
     and host-a:8080 for Aidan's tailnet demo. Runner routes override the server
@@ -18,11 +19,11 @@ info:
     descending. Mode 1 = A0, Mode 2 = A11, Mode 3 = A13. A1b and A8b are active;
     A9 is skipped by ADR-0019. Mode 3 is Should scope, not a Must dependency.
 
-    Application response envelopes, pagination bounds, match winner encoding,
-    and errors below are proposed details for owner review. The runner section
-    documents existing code, including its separate mode names and signing
-    scheme. No application implementation or generated frontend mocks may use
-    this draft before the architecture-first gate is approved.
+    Scoped application reviews, Joshua's match-key policy acceptance, and
+    Aidan's separate frontend merge waiver are recorded below. The runner
+    section documents its implemented nonce-bound signing scheme. The merged
+    frontend does not establish gateway security acceptance, live browser
+    integration or benchmark evidence.
   contact:
     name: Joshua (contract coordinator)
     url: https://github.com/aidantiu/DBMS-Larp/issues/11
@@ -33,7 +34,7 @@ security:
   - DemoUserId: []
 tags:
   - name: Discovery
-    description: Proposed mode-independent demo identity and membership reads, owned by Xian.
+    description: Mode-independent demo identity and membership reads, owned by Xian.
   - name: Messaging
     description: James Russel owns channel pages, history, search and committed writes.
   - name: Leaderboard
@@ -58,6 +59,21 @@ x-review:
       scope: Messaging envelopes, pagination, search and committed writes.
       evidence:
         - https://github.com/aidantiu/DBMS-Larp/issues/40#issuecomment-7732644729
+    - reviewer: Daniel
+      github: Stobeeney
+      scope: Match shape, exact ranks, cross-mode idempotency and gateway rank/match schema reuse; not benchmark or gate acceptance.
+      evidence:
+        - https://github.com/aidantiu/DBMS-Larp/issues/41#issuecomment-7777620704
+    - reviewer: Xian
+      github: ZeeYan28
+      scope: Posted identity, EXPLAIN and operator-signing sign-off; the exact unimplemented gateway session/proxy boundary still needs explicit confirmation.
+      evidence:
+        - https://github.com/aidantiu/DBMS-Larp/issues/42#issuecomment-7775213063
+    - reviewer: Joshua
+      github: JoshuaHM-p4
+      scope: Accepts original-result replay for the same key/payload and 409 with nothing applied for changed-payload key reuse.
+      evidence:
+        - https://github.com/aidantiu/DBMS-Larp/issues/11#issuecomment-7831430104
     - reviewer: Aidan (owner waiver)
       github: aidantiu
       scope: Waives Daniel's match/rank review (#41) and Xian's security review (#42) for the frontend merge; not a sign-off by either owner. See ADR-0028.
@@ -66,15 +82,9 @@ x-review:
         - https://github.com/aidantiu/DBMS-Larp/issues/41
         - https://github.com/aidantiu/DBMS-Larp/issues/42
   open_points:
-    - Confirm application envelopes, status codes, page bounds and match winner encoding.
-    - Confirm duplicate match keys with conflicting payloads and deterministic retry responses.
-    - Reconcile the single-header design with the implemented runner protocol; proposed ADR-0026 records the discrepancy.
-    - The runner currently checks timestamp skew but does not retain signatures to prevent replay.
-    - Approve the admin signing boundary; never put the HMAC key in a VITE variable or shipped bundle.
-    - The runner has no CORS/preflight support; direct cross-origin browser access is not yet available.
-    - Native EventSource cannot send signing headers; use an approved signed fetch stream or server-side bridge.
-    - Review proposed ADR-0027 for identity/server discovery, per-request mode selection and the loopback operator gateway.
-    - ADR-0027 proposes nonce-bound upstream signing; the runner section below still describes the unmodified two-header implementation.
+    - Record Aidan and Xian's explicit decision on the ADR-0027 loopback gateway session, CSRF, origin/Host checks, fixed-route proxy and streaming boundary before implementation.
+    - Implement the gateway signer for the runner's existing three-header nonce/replay protocol only after that decision; never expose its key, nonce or signature to the browser.
+    - Verify real browser integration and preserve the direct k6-to-API benchmark path; merged endpoints and mock tests are not integration or gate evidence.
 paths:
   /me:
     get:
