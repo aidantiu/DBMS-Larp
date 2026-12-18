@@ -100,7 +100,9 @@ test('every named theme gives the workspace and settings one coherent, readable 
     const [sidebarBox, chatBox, boardBox] = await Promise.all([channels, chat, leaderboard].map(surface => surface.boundingBox()));
     expect(chatBox!.x).toBe(sidebarBox!.x + sidebarBox!.width);
     expect(boardBox!.x).toBe(chatBox!.x + chatBox!.width);
-    expect(chatBox!.height).toBe(page.viewportSize()!.height);
+    // Sidebar and chat share one container under the title bar and reach the bottom of the window.
+    expect(chatBox!.y).toBe(sidebarBox!.y);
+    expect(chatBox!.y + chatBox!.height).toBe(page.viewportSize()!.height);
   }).toPass({ timeout: 3_000 });
   const chatSurface = {} as Record<ThemeName, string>;
 

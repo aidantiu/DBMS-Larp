@@ -4,7 +4,7 @@ import { ReloadIcon, StopIcon } from '@radix-ui/react-icons';
 import { ApiError, errorMessage, runnerRequest, streamRun, type RequestScope } from '../../lib/http';
 import { MODE_LABELS, runnerMode, type RunEvent, type RunRecord, type RunRequest } from '../../lib/models';
 import { ErrorState, LoadingRows } from '../../components/ui';
-import { colors, ui } from '../../lib/styles';
+import { colors } from '../../lib/styles';
 import { admin, badge } from './adminStyles';
 import {
   PRESETS, activeRunIdFromBody, formatErrorRate, formatP95, formatRps, isSyntheticSummary,
@@ -261,29 +261,27 @@ export function RunConsole({ scope, isMock }: { scope: RequestScope; isMock: boo
   const modeChanged = view?.request && view.request.mode_or_step !== runnerMode(scope.mode);
 
   return <section className={admin.panel} aria-labelledby="runner-title">
-    <div className={`${admin.panelHead} ${admin.panelHeadRoomy}`}>
-      <div>
-        <h2 id="runner-title" className={admin.panelTitle}>Load runner</h2>
-        <p className={admin.panelCopy}>Client-side k6 metrics. The server-side gate is measured separately. Selecting a mode never applies migrations.</p>
-      </div>
+    <div className={admin.panelHead}>
+      <h2 id="runner-title" className={admin.panelTitle}>Load runner</h2>
       {synthetic && <span className={badge('synthetic')} data-tone="synthetic">Synthetic mock run, not benchmark evidence</span>}
     </div>
+    <p className={admin.panelCopy}>Client-side k6 metrics. The server-side gate is measured separately. Selecting a mode never applies migrations.</p>
 
     <form className={admin.runForm} onSubmit={event => void submit(event)} noValidate>
-      <label className={ui.field}>Preset
+      <label className={admin.field}>Preset
         <select className={admin.select} value={presetId} onChange={event => changePreset(event.target.value as PresetId)}>
           {PRESETS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
         </select>
       </label>
-      <label className={ui.field}>Rate ladder ({preset.unit})
+      <label className={admin.field}>Rate ladder ({preset.unit})
         <input value={ladder} onChange={event => setLadder(event.target.value)} className={admin.input} autoComplete="off" spellCheck={false}
           aria-invalid={errors.ladder ? true : undefined} aria-describedby={errors.ladder ? 'ladder-error' : 'preset-hint'} />
       </label>
-      <label className={ui.field}>Hold per step
+      <label className={admin.field}>Hold per step
         <input value={hold} onChange={event => setHold(event.target.value)} className={admin.input} autoComplete="off" spellCheck={false}
           aria-invalid={errors.hold ? true : undefined} aria-describedby={errors.hold ? 'hold-error' : undefined} />
       </label>
-      <div className={ui.field}><span id="run-mode-label">Request mode</span>
+      <div className={admin.field}><span id="run-mode-label">Request mode</span>
         <output aria-labelledby="run-mode-label" className={admin.readonlyValue}>{modeNow}</output>
       </div>
       <button className={admin.formButton} type="submit" disabled={start.phase === 'starting' || watching}>
@@ -312,10 +310,10 @@ export function RunConsole({ scope, isMock }: { scope: RequestScope; isMock: boo
 
     <form className={admin.lookup} onSubmit={submitLookup} noValidate>
       <label className={admin.lookupField}>Observe a run by ID
-        <input value={lookupId} onChange={event => { setLookupId(event.target.value); setLookupError(''); }} className={admin.input} autoComplete="off" spellCheck={false}
+        <input value={lookupId} onChange={event => { setLookupId(event.target.value); setLookupError(''); }} className={admin.codeInput} autoComplete="off" spellCheck={false}
           placeholder="20261215T120000Z-000001" aria-invalid={lookupError ? true : undefined} aria-describedby={lookupError ? 'lookup-error' : undefined} />
       </label>
-      <button type="submit" className={ui.secondaryButton}>Observe run</button>
+      <button type="submit" className={admin.lookupButton}>Observe run</button>
     </form>
     {lookupError && <p id="lookup-error" className={admin.fieldError} role="alert">{lookupError}</p>}
     {urlRun && !view && parseRunId(urlRun) !== urlRun && <p className={admin.fieldError} role="alert">The run ID in the address is not valid. Enter a run ID above.</p>}

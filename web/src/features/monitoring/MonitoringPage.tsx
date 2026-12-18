@@ -1,12 +1,17 @@
 import type { CSSProperties } from 'react';
 import { keepPreviousData, useQueries, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeftIcon, ReloadIcon } from '@radix-ui/react-icons';
+import { ArrowLeftIcon, ChevronDownIcon, ReloadIcon } from '@radix-ui/react-icons';
 import { ALL, DASHBOARDS, interpolate, interpolateTitle, type Dashboard, type GridPos, type Panel, type QueryPanel, type Variable, type VariableValues } from './dashboards';
 import { LIVE, queryStep, RANGES, REFRESH, seriesName } from './format';
 import { queryTarget, variableValues } from './api';
 import { InstantTable, NoData, PanelFrame, StatValues, TimeseriesChart, seriesColor, type NamedSeries, type TimeRange } from './Panels';
-import { colors, ui } from '../../lib/styles';
+import { colors, transition, ui } from '../../lib/styles';
+
+const backLink = `inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium no-underline hover:underline [&_svg]:size-3.5 [&_svg]:shrink-0 ${colors.accentText} ${colors.hoverSurface} ${transition}`;
+const toolbarField = `flex min-w-0 max-w-full items-center gap-2 text-xs font-medium whitespace-nowrap ${colors.muted}`;
+const toolbarSelect = `${ui.control} h-8! min-h-8! w-auto! min-w-0 max-w-full rounded-lg! px-2.5! py-0! text-[13px]! ${transition}`;
+const refreshButton = `${ui.secondaryButton} h-8! min-h-8! rounded-lg! px-2.5! py-0! text-[13px]! [&_svg]:size-3.5! active:scale-[0.98] motion-reduce:active:scale-100 no-motion:active:scale-100`;
 
 interface Placed { key: string; panel: Panel; title: string; gridPos: GridPos; values: VariableValues; emptyRepeat: boolean }
 
@@ -100,17 +105,18 @@ function VariablePicker({ dashboard, variable, options, selected, onChange }: {
   dashboard: Dashboard; variable: Variable; options: readonly string[] | undefined; selected: readonly string[]; onChange: (values: string[]) => void;
 }) {
   const all = selected.length === 0;
-  const optionLabel = `flex cursor-pointer items-center gap-2 rounded-sm px-1.5 py-1 text-[13px] whitespace-nowrap ${colors.text} ${colors.hoverSurface}`;
-  return <details data-monitor-variable className="relative">
-    <summary className={`flex cursor-pointer list-none overflow-hidden rounded-md border text-[13px] ${colors.border} [&::-webkit-details-marker]:hidden`}>
-      <span className={`border-r px-2.5 py-1.5 font-medium ${colors.border} ${colors.composer} ${colors.ink}`}>{variable.label}</span>
-      <span className={`max-w-[40ch] truncate px-2.5 py-1.5 ${colors.text}`}>{all ? 'All' : selected.join(' + ')}</span>
+  const optionLabel = `flex min-h-8 cursor-pointer items-center gap-2.5 rounded-lg px-2 text-[13px] whitespace-nowrap ${colors.text} ${colors.hoverSurface} ${transition}`;
+  return <details data-monitor-variable className="group relative">
+    <summary className={`flex h-8 cursor-pointer list-none items-center gap-2 rounded-lg border px-2.5 text-[13px] select-none ${colors.border} ${colors.composer} ${colors.hoverSurface} ${transition} [&::-webkit-details-marker]:hidden`}>
+      <span className={`font-normal ${colors.muted}`}>{variable.label}</span>
+      <span className={`max-w-[32ch] truncate font-medium ${colors.ink}`}>{all ? 'All' : selected.join(' + ')}</span>
+      <ChevronDownIcon aria-hidden="true" className={`size-3.5 shrink-0 transition-transform duration-200 motion-reduce:duration-0 no-motion:duration-0 group-open:rotate-180 ${colors.muted}`} />
     </summary>
-    <fieldset aria-label={`${variable.label} values`} className={`absolute top-[calc(100%+4px)] left-0 z-20 m-0 grid max-h-80 min-w-60 gap-0.5 overflow-auto rounded-md border p-2 shadow-[0_8px_24px_rgb(0_0_0/.35)] ${colors.border} ${colors.menu}`}>
-      <label className={optionLabel}><input type="checkbox" checked={all} onChange={() => onChange([])} />All</label>
-      {options === undefined ? <span className={colors.muted}>Loading values…</span>
-        : options.length === 0 ? <span className={colors.muted}>No values in {dashboard.title}</span>
-        : options.map(option => <label key={option} className={optionLabel}><input type="checkbox" checked={selected.includes(option)}
+    <fieldset aria-label={`${variable.label} values`} className={`absolute top-[calc(100%+6px)] left-0 z-20 m-0 grid max-h-80 min-w-56 gap-0.5 overflow-auto rounded-lg border p-1.5 shadow-[0_12px_32px_rgb(0_0_0/.28)] light:shadow-[0_12px_32px_rgb(15_17_23/.12)] ${colors.border} ${colors.menu}`}>
+      <label className={optionLabel}><input type="checkbox" className="accent-[#5865f2]" checked={all} onChange={() => onChange([])} />All</label>
+      {options === undefined ? <span className={`px-2 py-1.5 text-[13px] ${colors.muted}`}>Loading values…</span>
+        : options.length === 0 ? <span className={`px-2 py-1.5 text-[13px] ${colors.muted}`}>No values in {dashboard.title}</span>
+        : options.map(option => <label key={option} className={optionLabel}><input type="checkbox" className="accent-[#5865f2]" checked={selected.includes(option)}
             onChange={event => onChange(event.target.checked ? [...selected, option] : selected.filter(value => value !== option))} />{option}</label>)}
     </fieldset>
   </details>;
@@ -148,48 +154,51 @@ export function MonitoringPage({ isMock }: { isMock: boolean }) {
     }, { replace: true });
   }
 
-  return <main className="mx-auto grid max-w-[1680px] gap-4 px-8 pt-6 pb-12 max-[900px]:px-3 max-[900px]:pt-4 max-[900px]:pb-10">
-    <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-      <div>
-        <Link to="/admin" className={`inline-flex items-center gap-1.5 text-[13px] ${colors.accentText}`}><ArrowLeftIcon />Benchmark console</Link>
-        <h1 className={`mt-1.5 mb-1 text-[clamp(22px,2.6vw,28px)] ${colors.ink}`}>{dashboard.title}</h1>
-        <p className={`m-0 max-w-[80ch] text-[13px] ${colors.muted}`}>Prometheus on Host B, read through this server: the same panels and PromQL as the Grafana dashboard, no Grafana login.</p>
+  return <main className={`min-h-dvh ${colors.canvas} ${colors.text}`}>
+    <div className="mx-auto grid max-w-[1680px] gap-3 px-6 pb-12 max-[900px]:px-3 max-[900px]:pb-10">
+      <header className={`flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b py-2 ${colors.border}`}>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Link to="/admin" className={backLink}><ArrowLeftIcon />Benchmark console</Link>
+          <span className={`h-4 shrink-0 border-l max-[900px]:hidden ${colors.border}`} aria-hidden="true" />
+          <h1 className={`m-0 truncate text-lg leading-6 font-semibold tracking-normal ${colors.ink}`}>{dashboard.title}</h1>
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-2 max-[900px]:ml-0">
+          <label className={toolbarField}>Time range
+            <select className={toolbarSelect} value={from.from} onChange={event => update(next => next.set('from', event.target.value))}>
+              {RANGES.map(range => <option key={range.from} value={range.from}>{range.label}</option>)}
+            </select>
+          </label>
+          <label className={toolbarField}>Auto refresh
+            {live
+              ? <select className={toolbarSelect} value="live" disabled title="Real time polls every 2 s"><option value="live">2s (real time)</option></select>
+              : <select className={toolbarSelect} value={refresh.value} onChange={event => update(next => next.set('refresh', event.target.value))}>
+                {REFRESH.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>}
+          </label>
+          <button type="button" className={refreshButton} onClick={() => void queryClient.invalidateQueries({ queryKey: ['monitoring'] })}>
+            <ReloadIcon />Refresh
+          </button>
+        </div>
+      </header>
+      <p className={`m-0 max-w-[90ch] text-[13px] leading-5 ${colors.muted}`}>Prometheus on Host B, read through this server: the same panels and PromQL as the Grafana dashboard, no Grafana login.</p>
+      {isMock && <p className={`m-0 w-fit max-w-full rounded-lg px-3 py-1.5 text-[13px] leading-5 ${colors.warning} ${colors.warningSoft}`} role="note"><strong className="font-semibold">Synthetic, not benchmark evidence.</strong> Mock mode serves generated series; no Prometheus is read.</p>}
+      {dashboard.variables.length > 0 && <div className="flex flex-wrap items-center gap-2">
+        {dashboard.variables.map((variable, index) => <VariablePicker key={variable.name} dashboard={dashboard} variable={variable}
+          options={options[index].data} selected={values[variable.name]}
+          onChange={next => update(search => { search.delete(`var-${variable.name}`); next.forEach(value => search.append(`var-${variable.name}`, value)); })} />)}
+        {labelError != null && <span className={`text-xs ${colors.danger}`} role="alert">Could not load variable values.</span>}
+      </div>}
+      <div className="grid auto-rows-[30px] grid-cols-[repeat(24,minmax(0,1fr))] gap-2 max-[900px]:grid-cols-[minmax(0,1fr)]">
+        {placed.map(item => {
+          // Grafana's grid: 24 columns, 30 px rows, 8 px gutters. Below 900 px only the starts are reset, so the row span (height) persists.
+          const style: CSSProperties = { gridColumn: `${item.gridPos.x + 1} / span ${item.gridPos.w}`, gridRow: `${item.gridPos.y + 1} / span ${item.gridPos.h}` };
+          const placement = 'min-h-0 min-w-0 max-[900px]:col-start-1! max-[900px]:col-end-2! max-[900px]:row-start-auto!';
+          if (item.panel.type === 'row') return <h2 key={item.key} className={`${placement} m-0 self-end pb-0.5 text-[14px] leading-5 font-semibold tracking-[-0.01em] ${colors.ink}`} style={style}>{item.title}</h2>;
+          return <div key={item.key} className={placement} style={style}>
+            <QueryPanelView dashboard={dashboard} placed={item} panel={item.panel} rangeSeconds={from.seconds} refreshMs={refreshMs} live={live} />
+          </div>;
+        })}
       </div>
-      <div className="flex flex-wrap items-end gap-3">
-        <label className={`${ui.field} min-w-[160px]`}>Time range
-          <select className={ui.control} value={from.from} onChange={event => update(next => next.set('from', event.target.value))}>
-            {RANGES.map(range => <option key={range.from} value={range.from}>{range.label}</option>)}
-          </select>
-        </label>
-        <label className={`${ui.field} min-w-[160px]`}>Auto refresh
-          {live
-            ? <select className={ui.control} value="live" disabled title="Real time polls every 2 s"><option value="live">2s (real time)</option></select>
-            : <select className={ui.control} value={refresh.value} onChange={event => update(next => next.set('refresh', event.target.value))}>
-              {REFRESH.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>}
-        </label>
-        <button type="button" className={`${ui.secondaryButton} ${ui.compact}`} onClick={() => void queryClient.invalidateQueries({ queryKey: ['monitoring'] })}>
-          <ReloadIcon />Refresh
-        </button>
-      </div>
-    </header>
-    {isMock && <p className={`m-0 rounded-md border border-current px-3.5 py-2.5 text-[13px] ${colors.warning} ${colors.warningSoft}`} role="note"><strong>SYNTHETIC — not benchmark evidence.</strong> Mock mode serves generated series; no Prometheus is read.</p>}
-    {dashboard.variables.length > 0 && <div className="flex flex-wrap items-center gap-2">
-      {dashboard.variables.map((variable, index) => <VariablePicker key={variable.name} dashboard={dashboard} variable={variable}
-        options={options[index].data} selected={values[variable.name]}
-        onChange={next => update(search => { search.delete(`var-${variable.name}`); next.forEach(value => search.append(`var-${variable.name}`, value)); })} />)}
-      {labelError != null && <span className={`text-xs ${colors.danger}`} role="alert">Could not load variable values.</span>}
-    </div>}
-    <div className="grid auto-rows-[30px] grid-cols-[repeat(24,minmax(0,1fr))] gap-2 max-[900px]:grid-cols-[minmax(0,1fr)]">
-      {placed.map(item => {
-        // Grafana's grid: 24 columns, 30 px rows, 8 px gutters. Below 900 px only the starts are reset, so the row span (height) persists.
-        const style: CSSProperties = { gridColumn: `${item.gridPos.x + 1} / span ${item.gridPos.w}`, gridRow: `${item.gridPos.y + 1} / span ${item.gridPos.h}` };
-        const placement = 'min-h-0 min-w-0 max-[900px]:col-start-1! max-[900px]:col-end-2! max-[900px]:row-start-auto!';
-        if (item.panel.type === 'row') return <h2 key={item.key} className={`${placement} m-0 self-end text-sm font-semibold ${colors.ink}`} style={style}>{item.title}</h2>;
-        return <div key={item.key} className={placement} style={style}>
-          <QueryPanelView dashboard={dashboard} placed={item} panel={item.panel} rangeSeconds={from.seconds} refreshMs={refreshMs} live={live} />
-        </div>;
-      })}
     </div>
   </main>;
 }

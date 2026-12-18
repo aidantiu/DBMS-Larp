@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { apiRequest, type ApiResponse, type RequestScope } from '../../lib/http';
 import { MODE_LABELS, type ExplainPlan, type Mode } from '../../lib/models';
 import { ErrorState, LoadingRows, TimingBadge } from '../../components/ui';
-import { mono, ui } from '../../lib/styles';
 import { admin, badge } from './adminStyles';
 import { parseExplainParams, parseQueryName, planIsSynthetic, planTimings } from './explain';
 
@@ -43,10 +42,10 @@ function PlanCard({ title, result, current, isMock }: { title: string; result: S
     {result.phase === 'done' && response && <>
       <div className={admin.planTimings}>
         <TimingBadge response={response} />
-        <span className={mono}>Planning {ms(timings!.planningMs)} · Execution {ms(timings!.executionMs)}</span>
+        <span>Planning {ms(timings!.planningMs)} · Execution {ms(timings!.executionMs)}</span>
       </div>
       <pre className={admin.pre} tabIndex={0} aria-label={`${title} raw plan`}>{JSON.stringify(response.data, null, 2)}</pre>
-      {synthetic && <p className={admin.hintMono}>Synthetic draft plan, not benchmark evidence.</p>}
+      {synthetic && <p className={admin.hintMuted}>Synthetic draft plan, not benchmark evidence.</p>}
     </>}
   </article>;
 }
@@ -113,30 +112,28 @@ export function PlanInspector({ scope, configuredModes, isMock }: { scope: Reque
   const busy = results.left.phase === 'loading' || results.right.phase === 'loading';
 
   return <section className={admin.inspector} aria-labelledby="inspector-title">
-    <div className={`${admin.panelHead} ${admin.panelHeadTight}`}>
-      <div>
-        <h2 id="inspector-title" className={admin.panelTitle}>Plan inspector</h2>
-        <p className={admin.panelCopy}>Compare EXPLAIN (ANALYZE, BUFFERS) output for one named query in two modes. Each side names its own mode. Each comparison sends two requests; the draft contract limits admin EXPLAIN to five per minute.</p>
-      </div>
+    <div className={admin.panelHead}>
+      <h2 id="inspector-title" className={admin.panelTitle}>Plan inspector</h2>
       {isMock && <span className={badge('synthetic')} data-tone="synthetic">Synthetic plans, not benchmark evidence</span>}
     </div>
+    <p className={admin.panelCopy}>Compare EXPLAIN (ANALYZE, BUFFERS) output for one named query in two modes. Each side names its own mode. Each comparison sends two requests; the draft contract limits admin EXPLAIN to five per minute.</p>
     <form className={admin.explainForm} onSubmit={submit} noValidate>
-      <label className={ui.field}>Query name
-        <input list="draft-query-names" value={queryName} onChange={event => setQueryName(event.target.value)} className={admin.input} autoComplete="off" spellCheck={false}
+      <label className={admin.field}>Query name
+        <input list="draft-query-names" value={queryName} onChange={event => setQueryName(event.target.value)} className={admin.codeInput} autoComplete="off" spellCheck={false}
           aria-invalid={errors.query ? true : undefined} aria-describedby={errors.query ? 'query-error' : 'query-hint'} />
         <datalist id="draft-query-names">{DRAFT_QUERY_NAMES.map(name => <option key={name} value={name} />)}</datalist>
       </label>
-      <label className={ui.field}>Parameters (JSON array)
-        <input value={paramsText} onChange={event => setParamsText(event.target.value)} className={admin.input} autoComplete="off" spellCheck={false}
+      <label className={admin.field}>Parameters (JSON array)
+        <input value={paramsText} onChange={event => setParamsText(event.target.value)} className={admin.codeInput} autoComplete="off" spellCheck={false}
           placeholder='["1789000000000000030", 50]' aria-invalid={errors.params ? true : undefined} aria-describedby={errors.params ? 'params-error' : undefined} />
       </label>
-      <label className={ui.field}>Left mode
+      <label className={admin.field}>Left mode
         <select className={admin.select} value={selected.left ?? ''} onChange={event => setLeftMode(event.target.value as Mode)}>
           {selected.left === null && <option value="">Choose a mode</option>}
           {configuredModes.map(mode => <option key={mode} value={mode}>{MODE_LABELS[mode]}</option>)}
         </select>
       </label>
-      <label className={ui.field}>Right mode
+      <label className={admin.field}>Right mode
         <select className={admin.select} value={selected.right ?? ''} onChange={event => setRightMode(event.target.value as Mode)}>
           {selected.right === null && <option value="">Choose a mode</option>}
           {configuredModes.map(mode => <option key={mode} value={mode}>{MODE_LABELS[mode]}</option>)}

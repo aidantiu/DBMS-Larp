@@ -36,17 +36,17 @@ const sectionButton = 'mt-6';
 const iconButton = `${ui.iconButton} ${inkHover}`;
 const anchorIconButton = `${ui.iconButton} ${colors.hoverSurface} ${anchorInkHover}`;
 const linkPrimary = `${ui.button} hover:bg-[#4752c4]`;
-const linkSecondary = `${ui.secondaryButton} ${colors.hoverSurface} hover:border-[#a0a3ad] light:hover:border-[#62646d] night:hover:border-[#a0a9bf] onyx:hover:border-[#a1a1ac]`;
+const linkSecondary = `${ui.secondaryButton} ${colors.hoverSurface} hover:border-[#adb0ba] light:hover:border-[#62646d] night:hover:border-[#a0a9bf] onyx:hover:border-[#a1a1ac]`;
 const textLink = `${colors.accentText} hover:underline`;
 const navButton = 'flex min-h-9 w-full items-center gap-2.5 rounded-md border-0 px-2.5 py-2 text-left text-sm [&_svg]:size-[18px] [&_svg]:shrink-0 max-[580px]:min-h-8 max-[580px]:w-auto max-[580px]:px-[9px] max-[580px]:py-1.5 max-[580px]:text-xs max-[580px]:whitespace-nowrap max-[580px]:[&_svg]:size-[15px]';
 const navIdle = `bg-transparent ${colors.muted} ${colors.hoverSurface} hover:text-[#f2f3f5] light:hover:text-[#202127] night:hover:text-[#eff1fa] onyx:hover:text-[#f4f4f7]`;
 const navCurrent = `font-medium ${colors.selected} ${colors.ink}`;
 const previewOutline = 'peer-focus-visible:outline-2 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-[#a4adff] light:peer-focus-visible:outline-[#4752c4] night:peer-focus-visible:outline-[#abb4ff] onyx:peer-focus-visible:outline-[#a9b1ff]';
 const PREVIEWS: Record<Theme, { surface: string; side: string; line: string }> = {
-  light: { surface: 'bg-white', side: 'bg-[#e3e5e8]', line: 'bg-[#c4c7cd]' },
-  dark: { surface: 'bg-[#202127]', side: 'bg-[#111214]', line: 'bg-[#666971]' },
-  night: { surface: 'bg-[#171b25]', side: 'bg-[#090b11]', line: 'bg-[#626e88]' },
-  onyx: { surface: 'bg-[#0c0c0f]', side: 'bg-black', line: 'bg-[#62626b]' },
+  light: { surface: 'bg-[#fbfbfb]', side: 'bg-[#f3f3f4]', line: 'bg-[#c8c9ce]' },
+  dark: { surface: 'bg-[#313338]', side: 'bg-[#27282d]', line: 'bg-[#787b84]' },
+  night: { surface: 'bg-[#171b25]', side: 'bg-[#10131b]', line: 'bg-[#626e88]' },
+  onyx: { surface: 'bg-[#0c0c0f]', side: 'bg-[#000000]', line: 'bg-[#62626b]' },
 };
 const DOT_COLORS = { demo: colors.warning, loading: colors.warning, offline: colors.danger, online: colors.success } as const;
 

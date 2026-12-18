@@ -142,7 +142,7 @@ test('the runner can disconnect, reconnect and recover a completed run without a
   await expect(page.locator('[data-stale="true"]')).toContainText('Stale');
 
   await selectMode(page, 'A3');
-  await expect(runner.getByText('Mode 2', { exact: true })).toContainText('Mode 2');
+  await expect(runner.getByText('Mode 2 · Tuned SQL', { exact: true })).toBeVisible();
   await expect(page.getByText('This run keeps its original mode.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Reconnect stream', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Final status: passed' })).toBeVisible();
@@ -214,7 +214,7 @@ test('/admin links to the Grafana-identical monitoring dashboards with each pane
   await page.getByRole('link', { name: 'Monitoring dashboards', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/metrics$/);
   await expect(page.getByRole('heading', { name: 'DBMS / Host A', level: 1 })).toBeVisible();
-  await expect(page.getByRole('note')).toContainText('SYNTHETIC');
+  await expect(page.getByRole('note')).toContainText('Synthetic, not benchmark evidence.');
 
   const rps = page.getByRole('region', { name: 'Requests per second (total)', exact: true });
   await expect(rps.getByRole('img', { name: 'Time series chart' }).locator('path')).not.toHaveCount(0);
