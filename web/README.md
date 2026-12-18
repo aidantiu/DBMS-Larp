@@ -1,6 +1,6 @@
 # Frontend
 
-React `/app` workspace and `/admin` console, merged in [PR #44](https://github.com/aidantiu/DBMS-Larp/pull/44) after [ADR-0028](../docs/adr/0028-frontend-draft-branch-exception.md) was accepted in [PR #49](https://github.com/aidantiu/DBMS-Larp/pull/49) and Aidan recorded the frontend owner waiver. Scoped endpoint reviews are recorded in [#40](https://github.com/aidantiu/DBMS-Larp/issues/40#issuecomment-7732644729), [#41](https://github.com/aidantiu/DBMS-Larp/issues/41#issuecomment-7777620704) and [#42](https://github.com/aidantiu/DBMS-Larp/issues/42#issuecomment-7775213063). This does **not** prove real integration or approve the unimplemented operator gateway. The remaining gateway decision is in [ADR-0027](../docs/adr/0027-frontend-operator-gateway.md#gateway-decision-requested), tracked by [#27](https://github.com/aidantiu/DBMS-Larp/issues/27).
+React `/app` workspace and `/admin` console, merged in [PR #44](https://github.com/aidantiu/DBMS-Larp/pull/44) after [ADR-0028](../docs/adr/0028-frontend-draft-branch-exception.md) was accepted in [PR #49](https://github.com/aidantiu/DBMS-Larp/pull/49) and Aidan recorded the frontend owner waiver. Scoped endpoint reviews are recorded in [#40](https://github.com/aidantiu/DBMS-Larp/issues/40#issuecomment-7732644729), [#41](https://github.com/aidantiu/DBMS-Larp/issues/41#issuecomment-7777620704) and [#42](https://github.com/aidantiu/DBMS-Larp/issues/42#issuecomment-7775213063). This does **not** prove Host A integration or benchmark acceptance. Aidan accepted [ADR-0027](../docs/adr/0027-frontend-operator-gateway.md#gateway-decision-requested); the [operator gateway](../gateway/README.md) supplies the real session/proxy/signing boundary for [#27](https://github.com/aidantiu/DBMS-Larp/issues/27).
 
 ## Run the explicit mock workspace
 
@@ -19,7 +19,7 @@ Open <http://127.0.0.1:5173>. Choose the Faker or Chovy fixture. Faker can view 
 - The mock runs in compressed time without k6. Metrics, plans and fixed ±16 rating deltas are **synthetic, not benchmark evidence**. Mock data resets on page reload. Match retry keys/payloads are retained in session storage by user/server until resolved or explicitly discarded; a retry does not silently become a new match.
 - Mock EXPLAIN names remain provisional. The merged match contract in [PR #47](https://github.com/aidantiu/DBMS-Larp/pull/47) returns HTTP 409 with no changes applied for same-key/different-payload reuse; Joshua accepted that policy in [#11](https://github.com/aidantiu/DBMS-Larp/issues/11#issuecomment-7831430104). A fixture does not prove real-server enforcement or integration.
 
-The frontend is now on `main`; switch to `main` and pull before following these commands. Only `npm run dev:mock` enables the development worker. `npm run dev` has no mock fallback: it requires a same-origin operator gateway for `/session`, `/api/*` and `/runner/*`, which is not implemented yet. Production builds do not start mocks or include the mock worker. No browser HMAC key is configured.
+The frontend is on `main`. Only `npm run dev:mock` enables the development worker. For real services, build with `npm run build`, then start the [Go operator gateway](../gateway/README.md) and open **[http://127.0.0.1:3000/app](http://127.0.0.1:3000/app)**. It serves the built assets and `/session`, `/api/*`, `/runner/*` and registry-only `/monitoring/*` on one origin. `npm run dev` has no mock fallback or implicit API proxy. Production builds do not start mocks or include the mock worker. No browser HMAC key is configured.
 
 For an optional read-only Grafana link, put `VITE_GRAFANA_URL=https://your-dashboard.example` in untracked `web/.env.local` and restart Vite. No dashboard is embedded. Do not put credentials or signing keys in any `VITE_` variable.
 
@@ -27,7 +27,7 @@ For an optional read-only Grafana link, put `VITE_GRAFANA_URL=https://your-dashb
 
 **Monitoring dashboards** on `/admin` opens `/admin/metrics`: the Grafana dashboard `DBMS / Host A` (API latency, Postgres, containers and the per-step ablation rows) rebuilt with the same panels, layout, units, legends, `mode`/`step`/`route` variables, PromQL and default time range, read from the Host B Prometheus. Viewers need no Grafana login, operator session or demo identity; every panel's **PromQL** button shows the exact query.
 
-The browser only names a panel query; the Vite dev/preview server builds the PromQL from `src/features/monitoring/dashboards.ts` and calls Prometheus with server-side settings in untracked `web/.env.local` (no `VITE_` prefix, never bundled). Set one of:
+The browser only names a panel query. The Go gateway and Vite dev/preview adapter share the canonical `src/features/monitoring/dashboards.json` registry; each builds PromQL server-side rather than accepting it from the browser. Vite reads server-side settings from untracked `web/.env.local`; the Go gateway reads its process environment (no `VITE_` prefix, never bundled). Set one of:
 
 ```sh
 # Direct, e.g. after: kubectl -n monitoring port-forward svc/kube-prometheus-stack-prometheus 9090
@@ -65,4 +65,4 @@ Regenerate committed contract types after reviewing an OpenAPI change:
 npm run generate:types
 ```
 
-The gateway draft is bundled before type generation to resolve its cross-file references. The generated declarations are not a contract approval.
+The gateway contract is bundled before type generation to resolve its cross-file references. Generated declarations do not establish implementation review or live-service acceptance.

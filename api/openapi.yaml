@@ -6,8 +6,8 @@ info:
     Application and runner contract with scoped owner-review evidence below.
     Joshua coordinates James Russel (messaging), Daniel (matches and ranks),
     Xian (identity, EXPLAIN and signing), and Aidan (architecture and runner).
-    The unimplemented operator gateway remains Proposed under ADR-0027;
-    its browser/security boundary still needs an explicit decision in issue #11.
+    Aidan accepted the ADR-0027 gateway design in issue #11, comment 7838789433,
+    on Xian's existing scoped sign-off; no separate detailed gateway review is claimed.
 
     Application routes use the Go API at localhost:8080 in local development
     and host-a:8080 for Aidan's tailnet demo. Runner routes override the server
@@ -66,7 +66,7 @@ x-review:
         - https://github.com/aidantiu/DBMS-Larp/issues/41#issuecomment-7777620704
     - reviewer: Xian
       github: ZeeYan28
-      scope: One-line sign-off comment for identity, EXPLAIN and operator signing, without a detailed review; a detailed security review and the exact unimplemented gateway session/proxy boundary still need explicit confirmation.
+      scope: One-line identity, EXPLAIN and operator-signing comment without a detailed review; Aidan later accepted the exact ADR-0027 gateway design on this existing scoped sign-off.
       evidence:
         - https://github.com/aidantiu/DBMS-Larp/issues/42#issuecomment-7775213063
     - reviewer: Joshua
@@ -74,6 +74,11 @@ x-review:
       scope: Accepts original-result replay for the same key/payload and 409 with nothing applied for changed-payload key reuse.
       evidence:
         - https://github.com/aidantiu/DBMS-Larp/issues/11#issuecomment-7831430104
+    - reviewer: Aidan (gateway ADR approver)
+      github: aidantiu
+      scope: Accepts ADR-0027 session/CSRF/Host/Origin, fixed proxy and signing/streaming design for implementation on Xian's existing scoped comment; not Host A integration or benchmark acceptance.
+      evidence:
+        - https://github.com/aidantiu/DBMS-Larp/issues/11#issuecomment-7838789433
     - reviewer: Aidan (owner waiver)
       github: aidantiu
       scope: Waives Daniel's match/rank review (#41) and Xian's security review (#42) for the frontend merge; not a sign-off by either owner. See ADR-0028.
@@ -82,8 +87,6 @@ x-review:
         - https://github.com/aidantiu/DBMS-Larp/issues/41
         - https://github.com/aidantiu/DBMS-Larp/issues/42
   open_points:
-    - Record Aidan and Xian's explicit decision on the ADR-0027 loopback gateway session, CSRF, origin/Host checks, fixed-route proxy and streaming boundary before implementation.
-    - Implement the gateway signer for the runner's existing three-header nonce/replay protocol only after that decision; never expose its key, nonce or signature to the browser.
     - Verify real browser integration and preserve the direct k6-to-API benchmark path; merged endpoints and mock tests are not integration or gate evidence.
 paths:
   /me:
@@ -92,11 +95,11 @@ paths:
       tags: [Discovery]
       summary: Resolve the selected existing demo identity
       description: |
-        Proposed by ADR-0027, owned by Xian and reviewed by frontend consumers.
+        Implements the accepted ADR-0027 discovery contract, owned by Xian.
         Resolve X-User-Id to a reference user; invalid/nonexistent identity is
         401. Return metadata only, with no invented default user or server.
         This read is mode-independent and outside the measured workload.
-      x-status: proposed
+      x-status: implemented
       responses:
         '200':
           description: The selected existing demo user's public identity.
@@ -121,13 +124,13 @@ paths:
       tags: [Discovery]
       summary: List the selected demo user's server memberships
       description: |
-        Proposed by ADR-0027, owned by Xian and reviewed by James Russel.
+        Implements the accepted ADR-0027 discovery contract, reviewed by James Russel.
         Use the selected user's reference memberships, in numeric server-ID
         ascending order. after is exclusive. Return next_after only when more
         rows exist; empty membership lists return servers=[] and next_after=null.
         Metadata is mode-independent, outside the ablation workload, and does
         not add normalized joins to Mode 1's measured queries.
-      x-status: proposed
+      x-status: implemented
       parameters:
         - $ref: '#/components/parameters/ServerAfter'
         - $ref: '#/components/parameters/ServerLimit'

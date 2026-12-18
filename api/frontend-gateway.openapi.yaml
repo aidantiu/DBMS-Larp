@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
-  title: DBMS-Larp operator gateway (proposal)
-  version: 0.1.0-proposed
+  title: DBMS-Larp operator gateway
+  version: 0.1.0
   description: |
-    Proposed browser-facing contract for ADR-0027, not implemented or approved.
-    Aidan reviews architecture, Xian reviews session/CSRF/signing, and James
-    Russel and Daniel review application interoperability. No code or mocks
-    are authorized by this draft. The application schemas remain defined in
-    openapi.yaml; the proxy does not invent a second message or rank format.
+    Browser-facing contract for ADR-0027, accepted by Aidan on 2026-12-18 in
+    issue #11 (comment 7838789433), on Xian's existing scoped sign-off.
+    No separate detailed gateway security review is claimed. James Russel
+    and Daniel reviewed application interoperability. Application schemas
+    remain defined in openapi.yaml; the proxy invents no second message or rank format.
 
     The gateway binds to 127.0.0.1 only, serves the built UI on the same origin,
     and accepts only its configured Host and same-origin browser requests.
@@ -20,7 +20,7 @@ info:
     Forward application bodies and statuses unchanged, preserving Server-Timing
     and X-Query-Time-Ms. Never accept arbitrary upstream URLs, SQL or commands.
     Browser requests never carry runner HMAC keys, signatures or nonces: the
-    server signs upstream requests after the reviewed ADR-0027 cutover.
+    server signs upstream requests using the implemented ADR-0027 protocol.
     Missing/expired sessions return 401; invalid CSRF/origin returns 403;
     oversized bodies return 413; unavailable upstreams return 502 and timeouts
     504. Do not automatically retry an ambiguously failed write or run start.
@@ -29,8 +29,8 @@ info:
     url: https://github.com/aidantiu/DBMS-Larp/issues/11
 servers:
   - url: http://127.0.0.1:3000
-    description: Proposed loopback-only operator gateway on Aidan's laptop.
-x-status: proposed
+    description: Loopback-only operator gateway on Aidan's laptop.
+x-status: accepted
 x-architecture: ../docs/adr/0027-frontend-operator-gateway.md
 security:
   - OperatorSession: []
@@ -47,7 +47,7 @@ tags:
     description: |
       Read-only Prometheus reads for the /admin/metrics dashboard (the Grafana
       "DBMS / Host A" dashboard). The browser names a registry query
-      (web/src/features/monitoring/dashboards.ts); the server builds the PromQL,
+      (web/src/features/monitoring/dashboards.json); the server builds the PromQL,
       so this is not an open Prometheus proxy. No operator session or demo
       identity is required, so the page can be shared without Grafana access;
       requests are still same-origin only (Fetch Metadata). The Prometheus
@@ -129,7 +129,7 @@ paths:
       operationId: proxyCurrentUser
       tags: [Application proxy]
       summary: Resolve the selected existing demo user
-      description: Forward X-User-Id to the proposed Go API metadata read, without treating it as operator authentication.
+      description: Forward X-User-Id to the Go API metadata read, without treating it as operator authentication.
       responses:
         '200':
           $ref: 'openapi.yaml#/paths/~1me/get/responses/200'
@@ -354,7 +354,7 @@ paths:
       summary: Start one configured benchmark preset with server-side signing
       description: |
         Require operator session/CSRF, validate the project preset and allowed
-        mode, then sign upstream bytes with a fresh nonce under proposed
+        mode, then sign upstream bytes with a fresh nonce under accepted
         ADR-0027. The browser never supplies signing headers. A run starts
         load only; it does not prepare SQL migrations. Aidan prepares a step
         with the CLI before selecting it. Do not automatically retry this POST.

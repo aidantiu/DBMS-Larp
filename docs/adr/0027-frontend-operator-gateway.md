@@ -1,6 +1,6 @@
 ---
 owner: Aidan
-status: Proposed
+status: Accepted
 spec_version: 2
 last_updated: 2026-12-18
 id: ADR-0027
@@ -13,11 +13,11 @@ spec_section: docs/roles/01-project-lead-joshua.md#low-level-design-frontend
 
 # ADR-0027: Frontend discovery and a loopback operator gateway
 
-**Status of reviews.** Aidan approved the architecture in [PR #32](https://github.com/aidantiu/DBMS-Larp/pull/32). James Russel approved messaging/discovery in [#40](https://github.com/aidantiu/DBMS-Larp/issues/40#issuecomment-7732644729). Daniel recorded scoped match/rank and gateway-consumer approval in [#41](https://github.com/aidantiu/DBMS-Larp/issues/41#issuecomment-7777620704); Joshua accepted the 409 conflict policy in [#11](https://github.com/aidantiu/DBMS-Larp/issues/11#issuecomment-7831430104). Xian posted a one-line identity, EXPLAIN and operator-signing sign-off comment, without a detailed review, in [#42](https://github.com/aidantiu/DBMS-Larp/issues/42#issuecomment-7775213063). Separately, Aidan recorded an [owner waiver](0028-frontend-draft-branch-exception.md#owner-waiver-17-december-2026) for the frontend merge. These are distinct records: neither that waiver nor the existing API/runner sign-offs accepts an unimplemented browser gateway. This ADR remains Proposed pending the explicit gateway decision below.
+**Accepted by Aidan on 18 December 2026:** [explicit gateway decision in #11](https://github.com/aidantiu/DBMS-Larp/issues/11#issuecomment-7838789433). He authorized implementation on Xian's existing [identity/EXPLAIN/operator-signing comment](https://github.com/aidantiu/DBMS-Larp/issues/42#issuecomment-7775213063); no separate detailed gateway security review is claimed. James Russel's [messaging/discovery approval](https://github.com/aidantiu/DBMS-Larp/issues/40#issuecomment-7732644729), Daniel's [match/rank and gateway-consumer approval](https://github.com/aidantiu/DBMS-Larp/issues/41#issuecomment-7777620704), Joshua's [409 policy acceptance](https://github.com/aidantiu/DBMS-Larp/issues/11#issuecomment-7831430104), and Aidan's earlier [frontend owner waiver](0028-frontend-draft-branch-exception.md#owner-waiver-17-december-2026) remain separate scoped records.
 
 ## Planned
 
-The frontend needs a server rail, channel navigation, per-request mode selection, exact rank badges, a leaderboard drawer, Play match, and an admin console that starts and observes k6 runs. The merged frontend in [PR #44](https://github.com/aidantiu/DBMS-Larp/pull/44) exercises these interactions against explicit development fixtures. Discovery and messaging routes merged in [PR #48](https://github.com/aidantiu/DBMS-Larp/pull/48); rank/match routes merged in [PR #47](https://github.com/aidantiu/DBMS-Larp/pull/47). The runner's nonce/replay implementation merged in [PR #46](https://github.com/aidantiu/DBMS-Larp/pull/46), as recorded in [ADR-0026](0026-runner-signing-contract.md). The missing component is the browser-to-service bridge: the browser must not hold the runner HMAC key or call the runner cross-origin.
+The frontend in [PR #44](https://github.com/aidantiu/DBMS-Larp/pull/44), API endpoints in [PR #47](https://github.com/aidantiu/DBMS-Larp/pull/47)/[#48](https://github.com/aidantiu/DBMS-Larp/pull/48), and runner nonce/replay implementation in [PR #46](https://github.com/aidantiu/DBMS-Larp/pull/46) preceded this bridge. The [Go operator gateway](../../gateway/README.md) now supplies the approved session, fixed proxy, signing and streaming boundary. The browser never holds the runner key or calls the runner cross-origin.
 
 ## Proposed deployment
 
@@ -48,7 +48,7 @@ Discovery uses the normalized reference users, servers and memberships seeded al
 
 Frontend entry starts with an existing seeded user ID supplied by the operator. IDs remain strings, including cursors and team members. Load that user's server pages, then the existing channel-list endpoint. Default navigation uses the first returned server and channel only when they exist. For a deep link, load membership pages until its server is found or the list ends; a nonexistent or inaccessible target shows an error rather than navigating to a fabricated replacement.
 
-The [gateway OpenAPI draft](../../api/frontend-gateway.openapi.yaml) defines the browser-facing session and `/api` and `/runner` surfaces. The proxy reuses the application schemas rather than introducing a second message, match or rank format.
+The [gateway OpenAPI contract](../../api/frontend-gateway.openapi.yaml) defines the browser-facing session, `/api`, `/runner` and registry-only `/monitoring` surfaces. The proxy reuses the application schemas rather than introducing a second message, match or rank format.
 
 ### Mode and query state
 
@@ -76,7 +76,7 @@ The browser reads SSE with `fetch` so it can send the CSRF header and cookies. A
 
 ## Proposed upstream signing cutover
 
-**Runner side implemented in PR #46** (verifier, `loadtest/run-step.sh`, README, OpenAPI runner security section, tests). Xian's one-line identity/EXPLAIN/operator-signing comment and Aidan's separate frontend waiver are linked above. The gateway signer does not exist yet; approval of its session, proxy and signing boundary remains a separate decision.
+**Runner side implemented in PR #46; gateway caller implemented in [gateway/proxy.go](../../gateway/proxy.go).** Aidan's explicit acceptance above authorizes this session/proxy/signing design. The gateway uses the existing nonce-bound protocol; the verifier does not accept the obsolete two-header format.
 
 Timestamp-only signature deduplication would reject legitimate identical GETs made within the same second. Refine ADR-0026 with a per-request nonce, rather than weakening replay protection or delaying requests:
 
@@ -91,11 +91,7 @@ The runner section of `api/openapi.yaml` describes the implemented three-header 
 
 ## Gateway decision requested
 
-This is the remaining design review for [integration task #27](https://github.com/aidantiu/DBMS-Larp/issues/27), not a request to repeat the completed endpoint reviews.
-
-- **Aidan:** explicitly approve or request changes to the loopback deployment, fixed upstreams and route allowlist, session lifecycle, and benchmark separation described here and in the gateway OpenAPI contract.
-- **Xian:** explicitly approve or request changes to the browser session/CSRF/Origin/Host boundary, header stripping, bounded request signing and stream revocation. Confirm whether the existing scoped sign-off covers this exact gateway design; do not infer that from issue closure.
-- **Joshua:** implement only after the required decision is recorded. Keep this ADR Proposed until its approver accepts it; frontend merge approval is not gateway approval.
+Resolved by [Aidan's explicit 18 December acceptance](https://github.com/aidantiu/DBMS-Larp/issues/11#issuecomment-7838789433) for [integration task #27](https://github.com/aidantiu/DBMS-Larp/issues/27). He accepted the session, fixed proxy and signing/streaming boundary on the existing scoped Xian comment; implementation does not wait for another design approval. Implementation review, real service integration and delivery acceptance remain distinct from that design decision.
 
 ### Implementation and evidence handoff after approval
 
@@ -109,7 +105,7 @@ This is the remaining design review for [integration task #27](https://github.co
 
 | Check | Required evidence before implementation is accepted |
 | --- | --- |
-| Ownership | Aidan architecture approval; Xian security approval; endpoint-consumer reviews from James Russel and Daniel |
+| Ownership | Aidan's explicit ADR-0027 acceptance in #11 on Xian's existing scoped comment; endpoint-consumer reviews from James Russel and Daniel; no separate detailed Xian review claimed |
 | Discovery | Correct selected user, ordered memberships, empty list, multi-page/deep-link resolution, invalid cursor and string IDs above JavaScript's safe integer limit |
 | Mode isolation | Switching user/mode cannot reuse another query namespace; A9 rejected; optional modes not silently substituted; no migration from a UI selector |
 | Session boundary | Cross-site/DNS-rebinding requests, absent/expired cookie, wrong CSRF, logout/restart and framing are rejected; no browser-accessible HMAC secret |
@@ -120,7 +116,7 @@ This is the remaining design review for [integration task #27](https://github.co
 
 ## Consequences
 
-One additional local Go service must be reviewed and implemented before the real operator demo. It avoids browser-held secrets and cross-origin runner access while keeping Host A unchanged. Discovery reads remain outside the measured workload. Merged frontend and endpoint implementations do not prove live browser integration, security acceptance, a full-data benchmark, feature freeze or rehearsals.
+The additional local Go service keeps browser-held secrets and cross-origin runner access out of the operator demo while leaving Host A unchanged. Its [startup/configuration guide](../../gateway/README.md) describes the built assets, shared dashboard registry, exact loopback origin and existing API/runner prerequisites. Discovery reads remain outside the measured workload. Local service tests do not prove Host A deployment, a full-data benchmark, feature freeze or rehearsals.
 
 ## Evidence
 

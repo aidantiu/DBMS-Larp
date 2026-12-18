@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Resolve the selected existing demo identity
-         * @description Proposed by ADR-0027, owned by Xian and reviewed by frontend consumers.
+         * @description Implements the accepted ADR-0027 discovery contract, owned by Xian.
          *     Resolve X-User-Id to a reference user; invalid/nonexistent identity is
          *     401. Return metadata only, with no invented default user or server.
          *     This read is mode-independent and outside the measured workload.
@@ -36,7 +36,7 @@ export interface paths {
         };
         /**
          * List the selected demo user's server memberships
-         * @description Proposed by ADR-0027, owned by Xian and reviewed by James Russel.
+         * @description Implements the accepted ADR-0027 discovery contract, reviewed by James Russel.
          *     Use the selected user's reference memberships, in numeric server-ID
          *     ascending order. after is exclusive. Return next_after only when more
          *     rows exist; empty membership lists return servers=[] and next_after=null.
