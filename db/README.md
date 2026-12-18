@@ -2,23 +2,25 @@
 owner: JC
 status: Proposed
 spec_version: 2
-last_updated: 2026-12-15
+last_updated: 2026-12-18
 ---
 
 # SQL handoff
 
-Implementation for [#13](https://github.com/aidantiu/DBMS-Larp/issues/13) and [#20](https://github.com/aidantiu/DBMS-Larp/issues/20). [ADR-0029](../docs/adr/0029-sql-delivery-and-reproducible-ablation.md) records the changes needing owner review. Local checks are not merge approval, full-seed acceptance or a benchmark result.
+Implementation for [#13](https://github.com/aidantiu/DBMS-Larp/issues/13) and [#20](https://github.com/aidantiu/DBMS-Larp/issues/20), delivered in merged PRs #45/#50. [ADR-0029](../docs/adr/0029-sql-delivery-and-reproducible-ablation.md) is Accepted; API integrations #47/#48 are also merged. Local checks are not full-seed acceptance or a benchmark result. Full-seed acceptance remains blocked on Ethan's #14.
+
+[18 December Docker evidence](../results/jc-docker-2026-12-18/README.md) validates merged main, verified PostgreSQL 17.12 container limits, 40 SQL checks/10,000-match burst and all 64 API tests plus vet, with no tests skipped. It preserves the earlier Docker run under its original commit and records the resolved consumer findings.
 
 ## Dependency handoffs
 
 | Owner | Available now | Still required |
 | --- | --- | --- |
 | Ethan | A0 bootstrap, exact COPY columns, paired-seed checks and fixture IDs | Approved real/synthetic seed, bloat and full-seed arguments |
-| James Russel | Message/history/search/write SQL and result columns | Query review and real API wiring, with Daniel's ranks |
-| Daniel | Exact rank variants, bucket guard and transactional retry ledger | Ingestion-policy approval, shared Elo integration and endpoint tests |
-| Xian | Logical query allowlist, parameter types and variant mapping | Bound-parameter sandbox integration and security review |
-| Aidan | Migration pairs, dirty-state/reset harness and snapshot helper | ADR/harness review, cold-restore trial, full-size costs and benchmark runs |
-| Joshua | Confirmed proposed query names matching the draft inspector | Real API/gateway integration after owner reviews |
+| James Russel | Merged messaging queries, shared ranks/connections and membership-checked COPY | Full-seed equivalence and workload evidence |
+| Daniel | Merged exact ranks, shared Elo, ingestion and integration tests | Full-seed workload evidence and optional Redis ranks |
+| Xian | Merged bound-parameter sandbox, allowlist and EXPLAIN server-lock fix | Any further security-owner follow-ups; full-seed plan arguments |
+| Aidan | Accepted ADR, merged migrations, reset harness and snapshot helper | Cold-restore trial, full-size costs and benchmark runs |
+| Joshua | Merged frontend and matching logical inspector names | Live gateway/API acceptance with its owners |
 | Jerico | Local plan bundle and [analysis](../results/local-jc/analysis.md) | Full-seed/Host A results before performance claims |
 
 ## Entrypoints and loading

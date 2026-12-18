@@ -1,0 +1,66 @@
+{
+  "tested_at_utc": "2026-12-18T05:28:25.180Z",
+  "client_date": "2026-12-18",
+  "timezone": "Asia/Manila",
+  "source_commit": "6d702707a2a8c26aaa0e7a8bca88b20b1152e72a",
+  "node": "v24.10.0",
+  "go": "go version go1.27.5 windows/amd64",
+  "postgres": "PostgreSQL 17.12 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+  "registry": {
+    "queries": 25,
+    "variants": 43,
+    "steps": 13
+  },
+  "engine": {
+    "server_version": "29.10.1",
+    "os_type": "linux",
+    "cpus": 4,
+    "memory_bytes": 4108902400
+  },
+  "container": {
+    "image": "postgres:17.12-alpine",
+    "nano_cpus": 2500000000,
+    "memory_bytes": 536870912,
+    "memory_swap_bytes": 536870912,
+    "health": "healthy"
+  },
+  "image_id": "sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428",
+  "sql": {
+    "status": "passed",
+    "checks": 40,
+    "burst_matches": 10000
+  },
+  "api": {
+    "status": "passed",
+    "vet": "passed",
+    "command": "go test -json -count=1 -p 1 ./...",
+    "test_and_subtest_passes": 64,
+    "top_level_test_passes": 64,
+    "skipped_tests": 0,
+    "required_database_tests": [
+      "TestMessagingOffsetPagesAdvance",
+      "TestMessagingStepsReturnSameHistory",
+      "TestMessagingWritersAreRejectedAlike",
+      "TestMessagingRankFailuresAreNotRankZero",
+      "TestMessagingBatchIsolatesBadRows",
+      "TestMessagingShutdownFlushesQueuedWrites",
+      "TestMessagingConcurrentMixedWriters",
+      "TestRankEquivalence",
+      "TestMatchIngestion",
+      "TestMatchBurst",
+      "TestPostgres",
+      "TestRatingWritePlansRespectPhysicalA11"
+    ],
+    "race_detector": false
+  },
+  "cleanup": {
+    "temporary_databases_and_schemas_removed": true,
+    "health": "healthy",
+    "oom_killed": false,
+    "image_id": "sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428"
+  },
+  "fixture": true,
+  "full_seed": false,
+  "benchmark": false,
+  "host_a": false
+}

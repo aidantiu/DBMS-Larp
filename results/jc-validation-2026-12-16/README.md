@@ -2,10 +2,14 @@
 owner: JC
 status: Proposed
 spec_version: 2
-last_updated: 2026-12-16
+last_updated: 2026-12-18
 ---
 
 # JC validation: 16 December
+
+Historical evidence for the exact commits below. PRs #47/#48/#50 merged on 17 December; the messaging findings at `b12c2c6` were corrected before merge. See the [updated consumer review](../../docs/reviews/2026-12-16-jc-sql-integration.md#resolution-on-merged-main) for the resolution. The original results and their source commits are preserved here.
+
+The [18 December Docker validation](../jc-docker-2026-12-18/README.md) independently checks the merged integration and publishes the earlier 17 December container result with its original source commit.
 
 [validation.json](validation.json) records fixture correctness against native PostgreSQL 17.11 and Go 1.27.5 on Windows. The SQL source is merged main at `2266d8b`; the EXPLAIN fix is on this follow-up branch. Full-seed and Host A acceptance remain pending.
 
