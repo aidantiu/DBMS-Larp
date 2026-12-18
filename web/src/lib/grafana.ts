@@ -4,7 +4,7 @@ export function grafanaUrl(): URL | null {
   if (!raw) return null;
   try {
     const url = new URL(raw);
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url : null;
+    return (url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password ? url : null;
   } catch {
     return null;
   }

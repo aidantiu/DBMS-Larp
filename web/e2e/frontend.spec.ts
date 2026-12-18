@@ -132,6 +132,7 @@ test('the runner can disconnect, reconnect and recover a completed run without a
   await expect(channelHeading(page)).toBeVisible();
   await openWithSettingsLink(page, 'Benchmark console');
   await expect(page.getByRole('heading', { name: 'Benchmark console', exact: true, level: 1 })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Request mode', exact: true }).selectOption('A1b');
   const starts: Request[] = [];
   page.on('request', request => { if (new URL(request.url()).pathname === '/runner/runs' && request.method() === 'POST') starts.push(request); });
   await page.getByRole('button', { name: 'Simulate load run', exact: true }).click();
@@ -142,7 +143,7 @@ test('the runner can disconnect, reconnect and recover a completed run without a
   await expect(page.locator('[data-stale="true"]')).toContainText('Stale');
 
   await selectMode(page, 'A3');
-  await expect(runner.getByText('Mode 2 · Tuned SQL', { exact: true })).toBeVisible();
+  await expect(runner.getByText('A1b · Remove seeded bloat', { exact: true })).toBeVisible();
   await expect(page.getByText('This run keeps its original mode.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Reconnect stream', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Final status: passed' })).toBeVisible();
@@ -164,6 +165,7 @@ test('the runner can disconnect, reconnect and recover a completed run without a
   await page.getByRole('button', { name: 'Observe run', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Final status: passed' })).toBeVisible();
   expect(starts).toHaveLength(1);
+  expect(starts[0].postDataJSON()).toMatchObject({ mode_or_step: 'A1b' });
 });
 
 test('EXPLAIN rejects imprecise IDs and sends each submitted mode explicitly', async ({ page }) => {
@@ -180,12 +182,35 @@ test('EXPLAIN rejects imprecise IDs and sends each submitted mode explicitly', a
   await expect(page.getByLabel('Left raw plan')).toContainText('Seq Scan');
   await expect(page.getByLabel('Right raw plan')).toContainText('Index Only Scan');
   expect(explains).toHaveLength(2);
+
+  const left = page.getByLabel('Left raw plan').locator('..');
+  await page.getByRole('combobox', { name: 'Left mode', exact: true }).selectOption('A1b');
+  await expect(left).toContainText('The inputs above changed after this plan was requested.');
+  await expect(left.getByRole('heading')).toHaveText('Mode 1 · Denormalized baseline');
+  await page.getByRole('button', { name: 'Compare plans', exact: true }).click();
+  await expect(left.getByRole('heading')).toHaveText('A1b · Remove seeded bloat');
+  await expect(page.getByLabel('Left raw plan')).toContainText('Seq Scan');
+  await expect(left).not.toContainText('The inputs above changed');
+  expect(explains).toHaveLength(4);
+
+  await page.getByRole('combobox', { name: 'Query name', exact: true }).fill('channel_history_offset');
+  await params.fill('["1789000000000000030", 2, 50]');
+  await page.getByRole('button', { name: 'Compare plans', exact: true }).click();
+  await expect(page.getByLabel('Left raw plan')).toContainText('Seq Scan');
+  await expect(page.getByRole('alert')).toContainText('query has no variant for this step');
+
+  await page.getByRole('combobox', { name: 'Right mode', exact: true }).selectOption('A2');
+  await params.fill('["1789000000000000030", 2]');
+  await page.getByRole('button', { name: 'Compare plans', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveCount(2);
+  for (const alert of await page.getByRole('alert').all()) await expect(alert).toContainText('takes 3 params, got 2');
+  expect(explains).toHaveLength(8);
   for (const request of explains) {
     const body = request.postDataJSON() as { params: unknown[]; mode_or_step: string };
     expect(body.params[0]).toBe('1789000000000000030');
     expect(request.headers()['x-db-mode']).toBe(body.mode_or_step);
   }
-  expect(new Set(explains.map(request => request.headers()['x-db-mode'])).size).toBe(2);
+  expect(new Set(explains.map(request => request.headers()['x-db-mode']))).toEqual(new Set(['1', '2', 'A1b', 'A2']));
 });
 
 test('mobile composition, leaderboard and match modal dismissal stay usable without horizontal overflow', async ({ page }) => {
@@ -222,6 +247,7 @@ test('/admin links to the Grafana-identical monitoring dashboards with each pane
   const consoleLink = navigation.getByRole('link', { name: 'Benchmark console', exact: true });
   const monitoringLink = navigation.getByRole('link', { name: 'Monitoring', exact: true });
   await expect(consoleLink).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('iframe')).toHaveCount(0);
   await expect(page.getByText(/No Grafana link configured|VITE_GRAFANA_URL|Real integration and approvals|Suggested names|ADR-0025 default/)).toHaveCount(0);
   await monitoringLink.click();
   await expect(page).toHaveURL(/\/admin\/metrics$/);
