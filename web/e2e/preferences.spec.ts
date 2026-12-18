@@ -48,10 +48,10 @@ function workspaceSurfaces(page: Page) {
     },
     texts: {
       channel: channelHeading(page),
-      author: feed.locator('.ws-message-head strong').first(),
-      message: feed.locator('.ws-message-text').first(),
+      author: feed.locator('[data-message-header] strong').first(),
+      message: feed.locator('[data-message-content]').first(),
     },
-    muted: feed.locator('.ws-message-head time').first(),
+    muted: feed.locator('[data-message-header] time').first(),
   };
 }
 
@@ -100,7 +100,9 @@ test('every named theme gives the workspace and settings one coherent, readable 
     const [sidebarBox, chatBox, boardBox] = await Promise.all([channels, chat, leaderboard].map(surface => surface.boundingBox()));
     expect(chatBox!.x).toBe(sidebarBox!.x + sidebarBox!.width);
     expect(boardBox!.x).toBe(chatBox!.x + chatBox!.width);
-    expect(chatBox!.height).toBe(page.viewportSize()!.height);
+    // Sidebar and chat share one container under the title bar and reach the bottom of the window.
+    expect(chatBox!.y).toBe(sidebarBox!.y);
+    expect(chatBox!.y + chatBox!.height).toBe(page.viewportSize()!.height);
   }).toPass({ timeout: 3_000 });
   const chatSurface = {} as Record<ThemeName, string>;
 
@@ -142,8 +144,8 @@ test('the chat font size slider is keyboard operable, resizes only message text 
   await expect(channelHeading(page)).toBeVisible();
   // Radix hides the workspace from the accessibility tree while settings are open; it is still rendered.
   const feed = page.getByRole('region', { name: 'Messages in #general', exact: true, includeHidden: true });
-  const message = feed.locator('.ws-message-text').first();
-  const author = feed.locator('.ws-message-head strong').first();
+  const message = feed.locator('[data-message-content]').first();
+  const author = feed.locator('[data-message-header] strong').first();
   await expect(message).toBeVisible();
   expect(await computedFontSize(message)).toBe('16px');
   const authorSize = await computedFontSize(author);
@@ -361,7 +363,7 @@ test('on mobile the navigation panel opens the profile gear and settings fit the
   await gear.click();
   const settings = settingsDialog(page);
   await expect(settingsHeading(settings, 'Account')).toBeVisible();
-  const body = settings.locator('.settings-body');
+  const body = settings.locator('[data-settings-body]');
   await expectInsideViewport(page, settings);
   await expectInsideViewport(page, settings.getByRole('button', { name: 'Close settings', exact: true }));
   await expectInsideViewport(page, settings.getByRole('button', { name: 'Change player', exact: true }));

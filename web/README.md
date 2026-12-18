@@ -30,17 +30,18 @@ npm run dev:mock
 Open <http://127.0.0.1:5173>. Choose the Faker or Chovy fixture. Faker can view both synthetic servers; Chovy can view only LEC. All Snowflake IDs remain decimal strings.
 
 - `/app`: servers/channels, ranked messages, older history, committed sends, leaderboard and two-team match simulation. Mode 1 and A0–A2 (including A1b) use OFFSET; Mode 2/3 and A3 onward use keyset cursors. Search and Jump to Oldest remain optional, unimplemented UI.
-- `/admin`: load preset/ladder/hold form, run observation/reconnection/status recovery and two-mode EXPLAIN comparison. Copy the observed run ID to recover it after leaving the console; `?run=` also restores observation on remount. Stopping observation does not cancel the runner.
+- `/admin`: load preset/ladder/hold form, run observation/reconnection/status recovery and two-mode EXPLAIN comparison. `?run=` restores observation on remount. Stopping observation does not cancel the runner.
+- `/admin`, `/admin/metrics` and `/demo` share one shell. The sidebar links **Benchmark console**, **Monitoring**, **Live load test** and **Back to workspace**; at 820px and below it becomes a bar across the top. Switching pages in the sidebar keeps the chosen player and request mode, and each admin page gets back its last address, so `?run=` and the monitoring time range, refresh and variables return with it. Plan comparisons are not kept. A full reload clears the player, the mode and the remembered addresses; choose the player again and `?run=` in the address resumes observation.
 - The mock runs in compressed time without k6. Metrics, plans and fixed ±16 rating deltas are **synthetic, not benchmark evidence**. Mock data resets on page reload. Match retry keys/payloads are retained in session storage by user/server until resolved or explicitly discarded; a retry does not silently become a new match.
 - Mock EXPLAIN names remain provisional. The merged match contract in [PR #47](https://github.com/aidantiu/DBMS-Larp/pull/47) returns HTTP 409 with no changes applied for same-key/different-payload reuse; Joshua accepted that policy in [#11](https://github.com/aidantiu/DBMS-Larp/issues/11#issuecomment-7831430104). A fixture does not prove real-server enforcement or integration.
 
 The frontend is now on `main`; switch to `main` and pull before following these commands. `npm run dev:mock` mocks every route, including `/demo` and `/admin/metrics`; `npm run dev` mocks only `/session`, `/api/*` and `/runner/*`; `npm run dev:vite` mocks nothing and needs a same-origin operator gateway, which is not implemented yet. Production builds do not start mocks or include the mock worker. No browser HMAC key is configured.
 
-For an optional read-only Grafana link, put `VITE_GRAFANA_URL=https://your-dashboard.example` in untracked `web/.env.local` and restart Vite. No dashboard is embedded. Do not put credentials or signing keys in any `VITE_` variable.
+Do not put credentials or signing keys in any `VITE_` variable.
 
 ## Monitoring dashboards (`/admin/metrics`)
 
-**Monitoring dashboards** on `/admin` opens `/admin/metrics`: the Grafana dashboard `DBMS / Host A` (API latency, Postgres, containers and the per-step ablation rows) rebuilt with the same panels, layout, units, legends, `mode`/`step`/`route` variables, PromQL and default time range, read from the Host B Prometheus. Viewers need no Grafana login, operator session or demo identity; every panel's **PromQL** button shows the exact query.
+**Monitoring** in the admin sidebar opens `/admin/metrics`: the Grafana dashboard `DBMS / Host A` (API latency, Postgres, containers and the per-step ablation rows) rebuilt with the same panels, layout, units, legends, `mode`/`step`/`route` variables, PromQL and default time range, read from the Host B Prometheus. Viewers need no Grafana login, operator session or demo identity; every panel's **PromQL** button shows the exact query.
 
 The browser only names a panel query; the Vite dev/preview server builds the PromQL from `src/features/monitoring/dashboards.ts` and calls Prometheus with server-side settings in untracked `web/.env.local` (no `VITE_` prefix, never bundled). Set one of:
 
@@ -56,15 +57,15 @@ Without either, panels show "Monitoring is not configured on this server". `npm 
 
 ## Live load test (`/demo`)
 
-**Live load test** (from `/admin` or `/admin/metrics`) opens `/demo`, the page shown to the professor (#58). **Start load test** starts one of two fixed presets through the k6 runner: Mode 2 (`mixed-traffic`, `100,200,400,600,800,1000` RPS) or Mode 1 (`25,50,100,200` RPS), 60 s per rung. k6 sends traffic from this laptop straight to Host A; the browser and Vite only start and watch the run.
+**Live load test** in the admin sidebar opens `/demo`, the page shown to the professor (#58). **Start load test** starts one of two fixed presets through the k6 runner: **Before optimization** (Mode 1, `25,50,100,200` RPS) or **After optimization** (Mode 2, `100,200,400,600,800,1000` RPS), 30 s per rung. First it restores Host A to the matching snapshot (Before: `baseline`, A0 bloated; After: `prepared-A11`, made by `loadtest/demo-snapshots.sh`) with `loadtest/pg-snapshot.sh` over SSH, then runs a discarded 30 s warm-up; the page shows each phase (#64). It refuses while `run-step.sh` or `run-ablation.sh` is using Host A; `DEMO_DB_SWITCH=off` skips the restore. k6 sends traffic from this laptop straight to Host A; the browser and Vite only start and watch the run.
 
 - Header: run ID, preset, ladder, current rung, elapsed time and k6's live client-side RPS / p95 / errors from the runner stream.
-- Rung strip: per rung, server RPS, median server p95 and error ratio from Prometheus after the first 30 s of the rung, with PASS (p95 < 100 ms, errors < 1%, at least 95% of the target served) or FAIL, and the ADR-0025 gate at the 1,000 RPS rung. These are live readings; gate evidence is the stored `run-step.sh` run.
+- Rung strip: per rung, server RPS, median server p95 and error ratio from Prometheus after the first 15 s of the rung, with PASS (p95 < 200 ms, errors < 1%, at least 95% of the target served) or FAIL, and the ADR-0030 gate at the 1,000 RPS rung. These are live readings; gate evidence is the stored `run-step.sh` run.
 - Left: the Grafana `DBMS / Host A` panels (RPS, latency, errors, Postgres and container CPU). Grafana sends `X-Frame-Options: deny`, so they are drawn here from the same Prometheus; **Open in Grafana** links the run's time range when `VITE_GRAFANA_URL` is set.
-- Right: the raw PromQL (30 s windows) under each chart, with the 1,000 RPS and 100 ms gate lines.
+- Right: the raw PromQL under each chart (API: 10 s windows, scraped every 2 s; cAdvisor and Postgres: 30 s), with the 1,000 RPS gate and the 200 ms / 400 ms SLO lines.
 - After the run: k6's summary, the runner record path `results/<mode>/<run-id>.json`, a Prometheus snapshot download and the Grafana range link. **Stop** cancels a run this page started (status `cancelled`, never evidence); a run started elsewhere, such as the overnight ablation, is shown but not stoppable.
 
-The mode only sets `X-DB-Mode`; prepare Host A's schema state first. `npm run dev` on this laptop starts (or reuses) the runner; open <http://127.0.0.1:5173/demo>. The server reads `K6_RUNNER_HMAC_KEY` and `RUNNER_URL` from `loadtest/.env` (or `web/.env.local`) and signs each runner request; the key never reaches the browser. Runner routes answer only loopback clients on a `localhost`/`127.0.0.1` Host, so sharing `vite preview --host <tailscale-ip>` exposes no load-test control. Prometheus settings are the same as for `/admin/metrics`. `npm run dev:mock` runs a compressed, labelled synthetic ladder.
+`npm run dev` on this laptop starts (or reuses) the runner; open <http://127.0.0.1:5173/demo>. The server reads `K6_RUNNER_HMAC_KEY` and `RUNNER_URL` from `loadtest/.env` (or `web/.env.local`) and signs each runner request; the key never reaches the browser. Runner routes answer only loopback clients on a `localhost`/`127.0.0.1` Host, so sharing `vite preview --host <tailscale-ip>` exposes no load-test control. Prometheus settings are the same as for `/admin/metrics`. `npm run dev:mock` runs a compressed, labelled synthetic ladder.
 
 ## Appearance and controls
 

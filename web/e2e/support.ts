@@ -73,7 +73,7 @@ export async function openWithSettingsLink(page: Page, name: 'Workspace' | 'Benc
 }
 
 export function messageRow(page: Page, id: string) {
-  return page.locator(`.ws-message[data-message-id="${id}"]`);
+  return page.locator(`[data-message-id="${id}"]`);
 }
 
 export function isMessageRead(response: Response, mode: string, kind: 'latest' | 'older', channelId = generalOne) {
