@@ -3,7 +3,7 @@ import { adminUi } from './AdminLayout';
 
 /** Literal Tailwind utilities for the benchmark console. Shared shell pieces live in `adminUi`. */
 
-export type Tone = 'synthetic' | 'passed' | 'failed' | 'error' | 'running';
+export type Tone = 'synthetic' | 'passed' | 'failed' | 'error' | 'running' | 'cancelled';
 
 const tones: Record<Tone, string> = {
   synthetic: `${colors.warningSoft} ${colors.warning}`,
@@ -11,6 +11,7 @@ const tones: Record<Tone, string> = {
   failed: `${colors.dangerSoft} ${colors.danger}`,
   error: `${colors.dangerSoft} ${colors.danger}`,
   running: `${colors.selected} ${colors.ink}`,
+  cancelled: `${colors.selected} ${colors.muted}`,
 };
 
 export function tag(tone: Tone): string {
