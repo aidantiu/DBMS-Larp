@@ -22,13 +22,18 @@ type DB interface {
 
 // Store opens connections for a resolved step.
 type Store struct {
-	url  string
+	conn *pgx.ConnConfig // A0's per-request connections: the URL without its pool_* settings
 	pool *pgxpool.Pool
 }
 
-// Open connects the pool and checks the database is reachable.
+// Open connects the pool and checks the database is reachable. Pool settings such as
+// pool_max_conns come from url (pgxpool's connection-string parameters).
 func Open(ctx context.Context, url string) (*Store, error) {
-	pool, err := pgxpool.New(ctx, url)
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		return nil, err
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -38,7 +43,7 @@ func Open(ctx context.Context, url string) (*Store, error) {
 		pool.Close()
 		return nil, err
 	}
-	return &Store{url: url, pool: pool}, nil
+	return &Store{conn: cfg.ConnConfig, pool: pool}, nil
 }
 
 // Close closes the pool.
@@ -47,7 +52,7 @@ func (s *Store) Close() { s.pool.Close() }
 // Conn returns a connection for step and the function that gives it back.
 func (s *Store) Conn(ctx context.Context, step string) (DB, func(), error) {
 	if step == "A0" {
-		c, err := pgx.Connect(ctx, s.url)
+		c, err := pgx.ConnectConfig(ctx, s.conn.Copy())
 		if err != nil {
 			return nil, nil, err
 		}
