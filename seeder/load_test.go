@@ -147,6 +147,35 @@ func TestLoadBothSchemasAndRedisSync(t *testing.T) {
 	if count != 1000 {
 		t.Fatal("historical replay ledger missing")
 	}
+	var exported []byte
+	if err = conn.QueryRow(ctx, bootstrapSQL(t, "k6-data.sql")).Scan(&exported); err != nil {
+		t.Fatal(err)
+	}
+	var data struct {
+		Servers []struct {
+			ID       string   `json:"id"`
+			Users    []string `json:"users"`
+			Channels []string `json:"channels"`
+			Summary  string   `json:"match_results_channel"`
+		} `json:"servers"`
+	}
+	if err = json.Unmarshal(exported, &data); err != nil {
+		t.Fatal(err)
+	}
+	if len(data.Servers) != 2 {
+		t.Fatal("k6 export omitted eligible servers")
+	}
+	for _, server := range data.Servers {
+		if len(server.Users) < 10 || len(server.Channels) < 2 || server.Summary == "" {
+			t.Fatal("k6 server cannot supply a ten-player match")
+		}
+		if err = conn.QueryRow(ctx, "SELECT count(*) FROM server_members WHERE server_id=$1::bigint AND user_id=ANY($2::text[]::bigint[])", server.ID, server.Users).Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		if count != len(server.Users) {
+			t.Fatal("k6 export contains nonmembers")
+		}
+	}
 	if err = loadDataset(mixed); err == nil {
 		t.Fatal("populated database overwritten")
 	}

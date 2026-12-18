@@ -139,6 +139,10 @@ relation sizes, physical A0 snapshot ID and validation output with every benchma
 bundle. [PR #77](https://github.com/aidantiu/DBMS-Larp/pull/77) supplies JC's full-seed
 plan auditor/export handoff; actual Host A EXPLAIN and migration evidence still
 comes from Aidan for [issue #20](https://github.com/aidantiu/DBMS-Larp/issues/20).
+Export fresh k6 IDs from `seeder/k6-data.sql` for each loaded candidate. It selects
+up to 20 servers by their hottest channel and includes actual server members.
+Set `K6_DATA` to that JSON; the currently committed full-seed IDs belong to Aidan's
+earlier dataset and must not be reused against different generated IDs.
 
 ## Redis and remaining acceptance
 

@@ -24,6 +24,7 @@ seeder verify --dir /data/mixed-2024
 seeder load --dir /data/mixed-2024 --target both
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f seeder/bloat.sql
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/validate-seed.sql
+psql "$DATABASE_URL" -X -At -v ON_ERROR_STOP=1 -f seeder/k6-data.sql > /data/k6-candidate.json
 ```
 
 Import and compose refuse an existing output directory. Both produce `DATASET.json`
@@ -41,6 +42,11 @@ never drops a database, resets a schema, applies ablations or silently creates b
 leave room for at least ten synthetic users and one synthetic server/match/message.
 Its `.synthetic` staging directory is retained; allow room for both copies.
 Neither command changes the deployed Host A seed or existing physical snapshots.
+The read-only k6 export selects up to 20 servers by hottest channel, orders their
+channels by activity, and includes up to 100 actual members per server. Only
+servers with ten or more members are eligible for match traffic. IDs are JSON
+strings. Set `K6_DATA` to this export when running against that same dataset;
+the committed `loadtest/k6/data/full-seed.json` belongs to the earlier Host A seed.
 
 ## Import rules
 

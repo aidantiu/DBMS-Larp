@@ -17,7 +17,7 @@
                             "file":  "seeder/load.go"
                         },
                         {
-                            "sha256":  "78b603fb88cc5e7fa17ca861d9b9ee7308ea84989ca887715310f77fdb19350f",
+                            "sha256":  "27a2b783f6fc7b2c8147efb4d714a07b83876e1ba746de988ca6205e89f169b6",
                             "file":  "seeder/load_test.go"
                         },
                         {
@@ -55,15 +55,15 @@
     "tests":  [
                   {
                       "Test":  "TestLoadBothSchemasAndRedisSync",
-                      "Elapsed":  36.4
+                      "Elapsed":  11.23
                   },
                   {
                       "Test":  "TestImportDeterminismAndReplay",
-                      "Elapsed":  0.05
+                      "Elapsed":  0.04
                   },
                   {
                       "Test":  "TestImportExclusions/incomplete",
-                      "Elapsed":  0.03
+                      "Elapsed":  0.02
                   },
                   {
                       "Test":  "TestImportExclusions/duplicate",
@@ -75,7 +75,7 @@
                   },
                   {
                       "Test":  "TestImportExclusions/old_date",
-                      "Elapsed":  0.02
+                      "Elapsed":  0.03
                   },
                   {
                       "Test":  "TestImportExclusions",
@@ -87,7 +87,7 @@
                   },
                   {
                       "Test":  "TestComposeTargetsAndProvenance",
-                      "Elapsed":  0.24
+                      "Elapsed":  0.16
                   },
                   {
                       "Test":  "TestAmbiguousLeaguepediaHandle",
@@ -99,7 +99,7 @@
                   },
                   {
                       "Test":  "TestRankRebuildAtomicPublishAndNumericTies",
-                      "Elapsed":  0.01
+                      "Elapsed":  0
                   },
                   {
                       "Test":  "TestRankEmptySnapshotAndKeyBoundary",
