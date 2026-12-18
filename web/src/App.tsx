@@ -38,13 +38,13 @@ function ConnectIdentity({ isMock, onConnect }: { isMock: boolean; onConnect: (i
   </section>;
 }
 
-export function App({ isMock }: { isMock: boolean }) {
+export function App({ isMock, workspaceMock }: { isMock: boolean; workspaceMock: boolean }) {
   // Monitoring needs no operator session or demo identity, so it can be shared as a link. The live
   // demo needs neither: its runner routes accept only loopback clients (server/demoRunner.ts).
   return <Routes>
     <Route path="/admin/metrics" element={<MonitoringPage isMock={isMock} />} />
     <Route path="/demo" element={<DemoPage isMock={isMock} />} />
-    <Route path="*" element={<Workspace isMock={isMock} />} />
+    <Route path="*" element={<Workspace isMock={workspaceMock} />} />
   </Routes>;
 }
 

@@ -9,3 +9,9 @@ export function startDraftMocks() {
   const worker = setupWorker(...createDraftHandlers(), ...createMonitoringHandlers(), ...createDemoHandlers());
   return worker.start({ onUnhandledFrame: 'bypass', serviceWorker: { url: '/mockServiceWorker.js' } });
 }
+
+// Discord view and /admin fixtures only; /demo and /admin/metrics reach the real runner and Prometheus.
+export function startWorkspaceMocks() {
+  const worker = setupWorker(...createDraftHandlers());
+  return worker.start({ onUnhandledFrame: 'bypass', serviceWorker: { url: '/mockServiceWorker.js' } });
+}

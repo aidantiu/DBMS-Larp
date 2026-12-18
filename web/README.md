@@ -2,6 +2,21 @@
 
 React `/app` workspace and `/admin` console, merged in [PR #44](https://github.com/aidantiu/DBMS-Larp/pull/44) after [ADR-0028](../docs/adr/0028-frontend-draft-branch-exception.md) was accepted in [PR #49](https://github.com/aidantiu/DBMS-Larp/pull/49) and Aidan recorded the frontend owner waiver. Scoped endpoint reviews are recorded in [#40](https://github.com/aidantiu/DBMS-Larp/issues/40#issuecomment-7732644729), [#41](https://github.com/aidantiu/DBMS-Larp/issues/41#issuecomment-7777620704) and [#42](https://github.com/aidantiu/DBMS-Larp/issues/42#issuecomment-7775213063). This does **not** prove real integration or approve the unimplemented operator gateway. The remaining gateway decision is in [ADR-0027](../docs/adr/0027-frontend-operator-gateway.md#gateway-decision-requested), tracked by [#27](https://github.com/aidantiu/DBMS-Larp/issues/27).
 
+## Run everything (`npm run dev`)
+
+```sh
+cd web
+npm ci
+npm run dev
+```
+
+One command starts the k6 runner (`go run .` in `loadtest/runner`, with `loadtest/.env`) and Vite. If something already listens on `RUNNER_URL`'s port (an ablation's runner, say), it is reused and left running. Ctrl-C stops what the command started.
+
+- `/app` (Discord view) and `/admin`: local fixtures, labelled synthetic, because the operator gateway (#27) is not built yet.
+- `/admin/metrics` and `/demo`: real Prometheus and the real runner, as described below.
+
+`npm run dev:vite` is plain Vite with no fixtures (needs the gateway for `/app` and `/admin`).
+
 ## Run the explicit mock workspace
 
 Use Node 22.12 or newer.
@@ -19,7 +34,7 @@ Open <http://127.0.0.1:5173>. Choose the Faker or Chovy fixture. Faker can view 
 - The mock runs in compressed time without k6. Metrics, plans and fixed ±16 rating deltas are **synthetic, not benchmark evidence**. Mock data resets on page reload. Match retry keys/payloads are retained in session storage by user/server until resolved or explicitly discarded; a retry does not silently become a new match.
 - Mock EXPLAIN names remain provisional. The merged match contract in [PR #47](https://github.com/aidantiu/DBMS-Larp/pull/47) returns HTTP 409 with no changes applied for same-key/different-payload reuse; Joshua accepted that policy in [#11](https://github.com/aidantiu/DBMS-Larp/issues/11#issuecomment-7831430104). A fixture does not prove real-server enforcement or integration.
 
-The frontend is now on `main`; switch to `main` and pull before following these commands. Only `npm run dev:mock` enables the development worker. `npm run dev` has no mock fallback: it requires a same-origin operator gateway for `/session`, `/api/*` and `/runner/*`, which is not implemented yet. Production builds do not start mocks or include the mock worker. No browser HMAC key is configured.
+The frontend is now on `main`; switch to `main` and pull before following these commands. `npm run dev:mock` mocks every route, including `/demo` and `/admin/metrics`; `npm run dev` mocks only `/session`, `/api/*` and `/runner/*`; `npm run dev:vite` mocks nothing and needs a same-origin operator gateway, which is not implemented yet. Production builds do not start mocks or include the mock worker. No browser HMAC key is configured.
 
 For an optional read-only Grafana link, put `VITE_GRAFANA_URL=https://your-dashboard.example` in untracked `web/.env.local` and restart Vite. No dashboard is embedded. Do not put credentials or signing keys in any `VITE_` variable.
 
@@ -49,7 +64,7 @@ Without either, panels show "Monitoring is not configured on this server". `npm 
 - Right: the raw PromQL (30 s windows) under each chart, with the 1,000 RPS and 100 ms gate lines.
 - After the run: k6's summary, the runner record path `results/<mode>/<run-id>.json`, a Prometheus snapshot download and the Grafana range link. **Stop** cancels a run this page started (status `cancelled`, never evidence); a run started elsewhere, such as the overnight ablation, is shown but not stoppable.
 
-The mode only sets `X-DB-Mode`; prepare Host A's schema state first. Start the runner (`go run .` in `loadtest/runner`), then `npm run dev` on this laptop and open <http://127.0.0.1:5173/demo>. The server reads `K6_RUNNER_HMAC_KEY` and `RUNNER_URL` from `loadtest/.env` (or `web/.env.local`) and signs each runner request; the key never reaches the browser. Runner routes answer only loopback clients on a `localhost`/`127.0.0.1` Host, so sharing `vite preview --host <tailscale-ip>` exposes no load-test control. Prometheus settings are the same as for `/admin/metrics`. `npm run dev:mock` runs a compressed, labelled synthetic ladder.
+The mode only sets `X-DB-Mode`; prepare Host A's schema state first. `npm run dev` on this laptop starts (or reuses) the runner; open <http://127.0.0.1:5173/demo>. The server reads `K6_RUNNER_HMAC_KEY` and `RUNNER_URL` from `loadtest/.env` (or `web/.env.local`) and signs each runner request; the key never reaches the browser. Runner routes answer only loopback clients on a `localhost`/`127.0.0.1` Host, so sharing `vite preview --host <tailscale-ip>` exposes no load-test control. Prometheus settings are the same as for `/admin/metrics`. `npm run dev:mock` runs a compressed, labelled synthetic ladder.
 
 ## Appearance and controls
 
