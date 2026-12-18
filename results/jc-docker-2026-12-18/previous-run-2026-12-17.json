@@ -1,0 +1,38 @@
+{
+  "tested_at_utc": "2026-12-16T16:28:40.9474392Z",
+  "client_date": "2026-12-17",
+  "timezone": "Asia/Manila",
+  "source_commit": "b3f9eeb3fe07b0648aadc62e59702fa3e1a34a42",
+  "engine": {
+    "server_version": "29.10.1",
+    "os_type": "linux",
+    "cpus": 4,
+    "memory_bytes": 4108902400
+  },
+  "container": {
+    "image": "postgres:17.12-alpine",
+    "nano_cpus": 2500000000,
+    "memory_bytes": 536870912,
+    "memory_swap_bytes": 536870912,
+    "health": "healthy"
+  },
+  "image_id": "sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428",
+  "binding": "127.0.0.1:55433",
+  "postgres": "PostgreSQL 17.12 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+  "sql_checks": 40,
+  "burst_matches": 10000,
+  "sql": "passed",
+  "explain": "passed",
+  "real_database_tests": [
+    "TestPostgres",
+    "TestRatingWritePlansRespectPhysicalA11"
+  ],
+  "database_tests_skipped": false,
+  "temporary_databases_and_schemas_removed": true,
+  "oom_killed": false,
+  "health": "healthy",
+  "fixture": true,
+  "full_seed": false,
+  "benchmark": false,
+  "host_a": false
+}

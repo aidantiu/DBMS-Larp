@@ -1,0 +1,378 @@
+{
+  "source_commit": "6d702707a2a8c26aaa0e7a8bca88b20b1152e72a",
+  "packages": [
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api",
+      "status": "skip",
+      "reason": "no test files"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/cache",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/elo",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/explain",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/handler",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/itest",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/match",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/middleware",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/model",
+      "status": "skip",
+      "reason": "no test files"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/rank",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/snowflake",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/store",
+      "status": "skip",
+      "reason": "no test files"
+    }
+  ],
+  "tests": [
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/cache",
+      "test": "TestPageKey",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/cache",
+      "test": "TestUsesCacheStartsAtA13",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/cache",
+      "test": "TestNilCacheIsNoOp",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/cache",
+      "test": "TestLatestPageIsCachedUntilTTLOrWrite",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/cache",
+      "test": "TestInvalidationIsPerChannel",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/cache",
+      "test": "TestHistoryPagesAreNotCached",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/cache",
+      "test": "TestSlowReadCannotPoisonAfterWrite",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/cache",
+      "test": "TestSingleflightSurvivesFirstCallerCancel",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/elo",
+      "test": "TestEvenMatch",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/elo",
+      "test": "TestUpsetPaysMore",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/elo",
+      "test": "TestTeamAverageNotIndividual",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/elo",
+      "test": "TestSumPreservedAndBounded",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/elo",
+      "test": "TestRejectsBadInput",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/explain",
+      "test": "TestLoadRegistry",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/explain",
+      "test": "TestSelectsVariantByStepAndBindsParams",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/explain",
+      "test": "TestRejections",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/explain",
+      "test": "TestRequiresIdentity",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/explain",
+      "test": "TestNoDatabaseIs503",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/explain",
+      "test": "TestRateLimitFivePerRollingMinute",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/explain",
+      "test": "TestDatabaseErrorsAreClassified",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/explain",
+      "test": "TestPostgres",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/explain",
+      "test": "TestRatingWritersAreInLockSet",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/explain",
+      "test": "TestRatingWritePlansRespectPhysicalA11",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/handler",
+      "test": "TestLeaderboardValidation",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/handler",
+      "test": "TestModeThreeIsNotSilentSQL",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/handler",
+      "test": "TestHistoryQueryFollowsStepAndPage",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/handler",
+      "test": "TestMode3RunsMode2SQL",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/handler",
+      "test": "TestUsesMicroBatch",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/handler",
+      "test": "TestEnqueueAfterStopFailsWithoutPanic",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/handler",
+      "test": "TestStopRacingEnqueueNeverPanics",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/handler",
+      "test": "TestRejectsInvalidInput",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/handler",
+      "test": "TestNoDatabaseAnswers503",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/itest",
+      "test": "TestRankEquivalence",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/itest",
+      "test": "TestMatchIngestion",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/itest",
+      "test": "TestMatchBurst",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/itest",
+      "test": "TestMessagingOffsetPagesAdvance",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/itest",
+      "test": "TestMessagingStepsReturnSameHistory",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/itest",
+      "test": "TestMessagingLatestAndOldest",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/itest",
+      "test": "TestMessagingRankFailuresAreNotRankZero",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/itest",
+      "test": "TestMessagingTimingIsMeasured",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/itest",
+      "test": "TestMessagingWritersAreRejectedAlike",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/itest",
+      "test": "TestMessagingBatchIsolatesBadRows",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/itest",
+      "test": "TestMessagingShutdownFlushesQueuedWrites",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/itest",
+      "test": "TestMessagingConcurrentMixedWriters",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/itest",
+      "test": "TestMessagingChannelsAndSearch",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/match",
+      "test": "TestValidate",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/match",
+      "test": "TestQueriesMatchFiles",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/middleware",
+      "test": "TestMetricsLabelsByPatternAndMode",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/middleware",
+      "test": "TestNormalizeMode",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/middleware",
+      "test": "TestIdentityRejectsInvalid",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/middleware",
+      "test": "TestModeAndTiming",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/middleware",
+      "test": "TestModeRejectsA9",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/middleware",
+      "test": "TestCORSOnlyFrontendOrigin",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/rank",
+      "test": "TestReferenceTieBreak",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/rank",
+      "test": "TestKindFor",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/rank",
+      "test": "TestRawSteps",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/rank",
+      "test": "TestQueriesMatchFiles",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/snowflake",
+      "test": "TestLayout",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/snowflake",
+      "test": "TestPackRejectsOutOfRange",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/snowflake",
+      "test": "TestWorkerValidation",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/snowflake",
+      "test": "TestSequenceOverflowWaitsForNextMillisecond",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/snowflake",
+      "test": "TestSmallClockRegressionWaits",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/snowflake",
+      "test": "TestLargeClockRegressionFails",
+      "status": "pass"
+    },
+    {
+      "package": "github.com/aidantiu/DBMS-Larp/api/snowflake",
+      "test": "TestConcurrentUniqueAndOrderedPerWorker",
+      "status": "pass"
+    }
+  ]
+}

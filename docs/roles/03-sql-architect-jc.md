@@ -2,7 +2,7 @@
 owner: JC
 status: Accepted
 spec_version: 2
-last_updated: 2026-12-16
+last_updated: 2026-12-18
 ---
 
 # 03 SQL architecture: JC
@@ -90,9 +90,11 @@ Only A1b/A2/A5/A6/A7/A8/A8b/A11 have SQL migrations. Ordinary down files reverse
 
 - [PR #45](https://github.com/aidantiu/DBMS-Larp/pull/45) merged on 16 December with Aidan's approval and Accepted ADR-0029. It includes the schemas, migration pairs, 21 logical queries, buckets and harness corrections. Its final pinned PostgreSQL 17.12 CI passed 40 SQL checks including the 10,000-match burst.
 - [Onboarding deep-history handoff](../../results/jc-deep-history/README.md) records matching 50-row OFFSET/keyset results after skipping 20,000 messages. Peer acceptance remains pending.
-- [Consumer review](../reviews/2026-12-16-jc-sql-integration.md) covers Daniel's PR #47, reproduced OFFSET/COPY integration findings in James's PR #48 and the EXPLAIN rating-lock regression. PR #47 proposes two additional named queries; they are not yet part of merged main.
+- [PR #47](https://github.com/aidantiu/DBMS-Larp/pull/47) and [PR #48](https://github.com/aidantiu/DBMS-Larp/pull/48) merged on 17 December. The registry on main now has 25 logical queries and 43 variants over 13 Must steps. Messaging uses the shared rank/connection services, advancing OFFSET pages and membership-checked COPY; the earlier consumer-review defects describe superseded PR heads.
+- [PR #50](https://github.com/aidantiu/DBMS-Larp/pull/50) merged on 17 December with Aidan's approval. It supplies the EXPLAIN server-lock correction and database regressions, including manifest lock coverage and DSN handling. The [consumer review](../reviews/2026-12-16-jc-sql-integration.md) preserves the original findings and their resolution.
 - [Local validation](../../results/local-jc/README.md) remains fixture evidence. Full-seed sizes/bloat/arguments, restore and A6/A8 timings, real cold-restore acceptance and benchmark plans remain pending Ethan/Aidan.
 - [16 December validation](../../results/jc-validation-2026-12-16/README.md) records the updated 40-check SQL run, EXPLAIN endpoint regression and independent native tests of Daniel's integration.
+- [18 December Docker validation](../../results/jc-docker-2026-12-18/README.md) records current main at `6d70270`: PostgreSQL 17.12 with verified local quotas, all 40 SQL checks/10,000-match burst, all 64 API tests and vet passed without skipped tests. It also publishes the original 17 December Docker result separately, preserving its tested commit.
 - Keep issues #13/#20 open until their remaining full-seed and measured-evidence criteria are met.
 
 ### Maintenance settings
@@ -108,8 +110,22 @@ Only A1b/A2/A5/A6/A7/A8/A8b/A11 have SQL migrations. Ordinary down files reverse
 - [ ] Tue 15 Dec remaining acceptance: load Ethan's approved seed, vacuum normalized data/ANALYZE bloated raw data, record sizes and real/synthetic split
 - [x] Wed 16 Dec: SQL migration pairs through A11, bucket trigger and 10,000-match fixture correctness
 - [x] Wed 16 Dec: review current messaging and leaderboard SQL integration; findings and remaining API-owner work recorded in the consumer review
+- [x] Fri 18 Dec independent follow-up: synchronize merged integrations, validate against Docker, publish sanitized runtime/test evidence and reconcile the role/handoff/review status
 - [ ] Thu 17 Dec: full-seed EXPLAIN evidence for every step, heap fetches and partition/bucket write-cost measurements with Aidan
 - [ ] Fri 18 Dec: final EXPLAIN analysis for Jerico from measured benchmark results; preliminary local analysis is available
+
+### Remaining acceptance and dependencies
+
+| Work | Original deadline | Prerequisite / consumer |
+| --- | --- | --- |
+| Approved paired seed validation, real/synthetic split, table/index sizes and baseline bloat | 15 Dec | Ethan's #14 seed and provenance; unblocks JC/Aidan |
+| Full-seed query arguments and valid write fixtures | Before full runs | Ethan's representative IDs, reviewed by JC; consumed through `QUERY_ARGS_DIR` |
+| Physical baseline restore, A6/A8 timings, free-space checks and overnight estimate | Before full ablation | Ethan's seed and Aidan's Host A maintenance window |
+| Full-seed plans, heap fetches, partitioning and A11 write-cost evidence | 17 Dec | Approved seed and Aidan/Daniel's runs; needed for #20 |
+| Final measured SQL analysis for Jerico | 18 Dec | Benchmark evidence above; fixture analysis remains preliminary |
+| Deep-history peer acceptance | Pending reviewer | Exercise and row/plan evidence are complete |
+
+Host A is off by default under amended ADR-0024. Coordinate its start/stop with Aidan for actual operations. Local container validation does not satisfy the seed, full-size, physical-restore or benchmark acceptance rows.
 
 ## Risks and open questions
 

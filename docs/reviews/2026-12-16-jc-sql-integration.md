@@ -2,12 +2,14 @@
 owner: JC
 status: Proposed
 spec_version: 2
-last_updated: 2026-12-16
+last_updated: 2026-12-18
 ---
 
 # JC SQL integration review: 16 December
 
 Reviewed main at `2266d8b` after [PR #45](https://github.com/aidantiu/DBMS-Larp/pull/45) merged, and Daniel's [PR #47](https://github.com/aidantiu/DBMS-Larp/pull/47) at `a5c147da132c75337d4322ecdb6448ce04c5b443`. This is a source and fixture review; full-seed acceptance remains dependent on [Ethan's #14](https://github.com/aidantiu/DBMS-Larp/issues/14).
+
+**18 December update:** PRs #47, #48 and [#50](https://github.com/aidantiu/DBMS-Larp/pull/50) merged on 17 December. The sections below preserve findings against the stated historical heads; they are not current merge blockers. Main at `6d70270` resolves the OFFSET/COPY and A0 connection findings, and includes the EXPLAIN fix. The shared registry now has 25 logical queries, 43 variants and 13 Must steps.
 
 ## Daniel: ranks and match ingestion
 
@@ -50,6 +52,17 @@ The endpoint suite passed against native PostgreSQL 17.11, including the existin
 
 The prior API CI run skipped the separate `TestPostgres` because only `TEST_DATABASE_URL` was set. This branch makes both supported test URL variables usable, isolates the tests in their own schemas, and adds EXPLAIN database coverage to the pinned PostgreSQL workflow.
 
+## Resolution on merged main
+
+- `historyQuery` selects `channel_history_offset` for OFFSET pages after page 1. `TestMessagingOffsetPagesAdvance` checks successive pages, the last full page and history exhaustion.
+- COPY validates each `(channel_id,author_id)` through `message_batch_members` inside its transaction. `TestMessagingWritersAreRejectedAlike` covers valid and invalid writers in A0/A6/A10; mixed-batch tests ensure an invalid row does not fail valid neighbours. A successful response follows commit.
+- Messaging borrows connections through the shared step-aware provider. A0 opens a fresh connection; A1 onward uses the pool. Rank failures are returned instead of silently producing rank zero; `TestMessagingRankFailuresAreNotRankZero` covers that boundary.
+- EXPLAIN uses the bound server lock and always rolls back. PR #50 also added manifest-driven lock-set coverage, keyword/value DSN support and regression coverage for lock timeout.
+
+These are source and regression-coverage resolutions. They do not establish full-seed performance or Redis/Host A acceptance.
+
+The [18 December Docker run](../../results/jc-docker-2026-12-18/README.md) independently executed these merged regressions on PostgreSQL 17.12: all 64 API tests and vet passed, including messaging page advancement, writer rejection, mixed-batch isolation/shutdown, ranks, ingestion and EXPLAIN. No tests skipped. The separate SQL suite passed all 40 checks and its 10,000-match burst. This closes the fixture-level findings in this review; full-seed acceptance below remains pending.
+
 ## Remaining acceptance
 
 | Item | Owner / prerequisite |
@@ -58,6 +71,6 @@ The prior API CI run skipped the separate `TestPostgres` because only `TEST_DATA
 | Restore/A6/A8 timings and full overnight estimate | JC with Ethan's seed and Aidan's Host A access |
 | Actual cold snapshot/restore acceptance and full-size build/space checks | Aidan with JC's scripts |
 | Full-seed query plans, heap fetches, partition/write-cost conclusions | JC with Aidan/Daniel's runs |
-| PR #48 OFFSET/COPY corrections, step-aware connections and database equivalence | James Russel with Daniel's connection/rank service |
+| Full-seed messaging/leaderboard equivalence and workload costs | API owners with Ethan's seed; original fixture defects are resolved |
 
 The approved seed is still absent from the published repository/PR list at this check. No synthetic fixture is substituted for the project's real-data acceptance.
