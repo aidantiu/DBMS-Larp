@@ -244,6 +244,9 @@ prepare_target() {
   local s f i
   snapshot_cluster restore baseline
   [[ $(current_step | tail -n1) == A0 ]] || die "baseline is not A0"
+  # postgres_exporter's stat_statements collector (Grafana "Top statements") needs the extension in
+  # this database; a baseline captured from a recreated database lacks it. Prepared snapshots inherit it.
+  echo 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements;' | psql_a
   for (( i=1; i<=TARGET_IDX; i++ )); do
     s=${STEPS[$i]}; f=$(mig_file "$s" up)
     case "$s" in
