@@ -42,9 +42,9 @@ Record steps 1 to 5 after the first rehearsal, with the screen and narration. Ke
 
 | Question | Short answer | Source |
 | --- | --- | --- |
-| Why not 1,000 RPS? | Postgres reaches its 2.5 vCPU quota at 400 RPS; memory was not the limit | Report Results, Figure 7 |
+| Why not 1,000 RPS? | Postgres sits at its 2.5 vCPU quota and is throttled from 400 RPS, while memory and cache hit ratio stay healthy. That fits a CPU-bound database; per-query profiling has not confirmed which queries use the CPU | Report Results, Figure 7 |
 | Is the data real? | The benchmark used the synthetic seed. The real-data import was validated separately | [Data pipeline](data-pipeline.md) |
 | Can one run per step prove a gain? | No. Single runs show direction, not a measured effect size; reruns are recommended | [ADR-0012](../adr/0012-ablation-run-counts.md) |
-| Did the gate really pass? | On the median of five valid runs: three passed and two failed | [Gate report](../../results/final/gate-report.md) |
+| Did the gate really pass? | On the median of five valid runs: three passed and two failed | [Summary](../../results/final/SUMMARY.md#gate-a11--pool-16--gzip-210-rps-5-min-fresh-snapshot-each-run) |
 | What did pool 16 and gzip each add? | Unknown; they changed together | [Summary](../../results/final/SUMMARY.md) |
 | Why did A6 slow the channel query? | The saved plans show the change (0.2 ms to 1.2 ms) but not its cause; system throughput still rose | [SQL analysis](sql-host-a-analysis.md) |
