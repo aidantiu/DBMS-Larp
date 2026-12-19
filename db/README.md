@@ -145,13 +145,10 @@ the forward ladder, preserves every plan/summary and rolls back every query writ
 It does not create/drop databases, run SSH, restore cold snapshots or perform
 workload gates. Provision the clone/tablespace separately and retain the original.
 
-Before removing the clone, `db/tools/finalize-local-evidence.mjs` adds exact counts,
-complete canonical message-corpus hashes and the 51-row deep-history comparison.
-Set `LOCAL_SOURCE_ROOT` to the workspace containing the pinned candidate's
-`results/jc-pipeline-2026-12-19/` inputs, `LOCAL_SQL_SOURCE_DATABASE` to its retained
-`jc_pipeline_<digits>` database and `LOCAL_SQL_TABLESPACE` to the existing local
-sort tablespace. It is read-only against PostgreSQL; session-only sort settings
-are recorded as supplemental validation, outside the captured plan timings.
+The exact counts, canonical message-corpus hashes and 51-row deep-history comparison
+in `run.json` were added by a supplemental read-only collector before the clone was
+removed; its executed bytes are kept in
+`results/jc-full-seed-local-2026-12-19/supplemental-collector.txt`.
 
 ### Fixture and harness regression
 

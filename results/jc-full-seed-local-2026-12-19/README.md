@@ -9,7 +9,7 @@ last_updated: 2026-12-19
 
 All **13 Must steps** completed: **296 rollback-isolated ANALYZE/BUFFERS plans**, **51 cross-step page/rank comparisons** (5 initial baselines), a full 804,696-row bucket recount, exact post-rollback counts and complete source/final message-corpus SHA-256 equality. Deep history also matches all **51 rows including the sentinel** after skipping 20,000 messages.
 
-This is a local engineering run on the independent PR #79 candidate (8,619 real/491,381 synthetic games), not the later calibrated generator, Host A, a cold-restored repeat or a load-gate result. It chains forward on one disposable template clone, so caches and statistics carry across steps. Some small local build/test activity occurred concurrently. Do not interpret single samples as causal speedups or production latency. PostgreSQL/container limits match the captured local runtime, but data/temporary files use container-local storage and WAL remains on the Windows bind mount.
+This is a local engineering run on the independent PR #79 candidate (8,619 real/491,381 synthetic games), not the later calibrated generator, Host A, a cold-restored repeat or a load-gate result. It chains forward on one disposable template clone, so caches and statistics carry across steps. Some small local build/test activity occurred concurrently. Do not interpret single samples as causal speedups or production latency. Container CPU/memory limits and `maintenance_work_mem` were not recorded, so the DDL timings are not comparable with Host A's limits. Data/temporary files use container-local storage and WAL remains on the Windows bind mount.
 
 ## Captured measurements
 
@@ -67,5 +67,7 @@ These are PostgreSQL's reported index-only scan counters, preserved per node wit
 | A11 | player_rank | player_ratings: 0 |
 | A11 | page_ranks | player_ratings: 0 |
 | A11 | server_leaderboard | player_ratings: 1 |
+
+The table samples five steps. Across all ten index-only steps, player_rank reports 1 at A3, A4, A5, A7, A8, A8b and A10, and 0 only at A2, A6 and A11 (see run.json).
 
 The disposable clone and its container-local tablespace were removed after count, bucket, corpus and deep-history verification. The original A0 candidate remains available.

@@ -27,10 +27,15 @@ It is engineering evidence, not a controlled repeated benchmark or a load gate.
 - A2 enables indexed access on raw tables. A3 changes the deep-history predicate;
   the captured exclusive cursor and OFFSET page select identical rows.
 - A6 builds the normalized workload indexes. Its full-size DDL took 198.799 s.
-  Index-only scan Heap Fetches are captured per node: several are zero, while
-  observed A8 player-rank and A11 leaderboard scans each reported one. An absent
+  Index-only scan Heap Fetches are captured per node. Player rank reports 1 at
+  7 of its 10 index-only steps (A3, A4, A5, A7, A8, A8b, A10) and 0 at A2, A6 and
+  A11; A11's leaderboard reports 1, every other captured scan 0. An absent
   counter is unreported, not zero. These maintenance-prepared visibility maps
   do not establish heap-fetch behavior under sustained writes.
+- Guild search gets slower before it gets faster: 3016 ms at A0, 5529 ms at A5,
+  10684 ms at A6 and 8968 ms at A7, then 1494 ms at A8 and 2.4 ms at A11. These are
+  single warm samples on a chained clone, so the size of the A5–A7 rise is noisy,
+  but the direction is a real negative result and stays in the analysis.
 - A8's 16-partition rebuild took 280.348 s. The channel-page plan includes and
   executes one partition. A11 guild search includes and executes all 16: hashing
   by channel does not guarantee pruning for a server-only predicate.
