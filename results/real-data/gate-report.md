@@ -27,7 +27,7 @@ If Mode 2's knee is below 1,000 RPS, the gate becomes 70% of the measured knee (
 
 | Label | Run | Preset | Status | Valid | Rungs: rate → achieved RPS, server p95, client p95, errors |
 | --- | --- | --- | --- | --- | --- |
-| mode2 | [20261219T024517Z-8ac7ef](mode2/20261219T024517Z-8ac7ef.json) | mixed-traffic | failed | yes | 100 → 100, 34.9 ms, 117.0 ms, 0.00%<br>200 → 200, 36.3 ms, 115.1 ms, 0.00%<br>300 → 299, 44.3 ms, 122.5 ms, 0.00%<br>400 → 194, 424.1 ms, 5325.6 ms, 0.25%<br>600 → 35, 328.0 ms, 60420.0 ms, 26.25%<br>800 → 20, 462.7 ms, 30229.1 ms, 42.39%<br>1000 → 113, 805.7 ms, 1295.5 ms, 0.00% |
+| mode2 | [20261219T024517Z-8ac7ef](mode2/20261219T024517Z-8ac7ef.json) | mixed-traffic | failed | yes | 100 → 100, 34.9 ms, 117.0 ms, 0.00% · 200 → 200, 36.3 ms, 115.1 ms, 0.00% · 300 → 299, 44.3 ms, 122.5 ms, 0.00% · 400 → 194, 424.1 ms, 5325.6 ms, 0.25% · 600 → 35, 328.0 ms, 60420.0 ms, 26.25% · 800 → 20, 462.7 ms, 30229.1 ms, 42.39% · 1000 → 113, 805.7 ms, 1295.5 ms, 0.00% |
 | mode2 | [20261219T031733Z-e722ac](mode2/20261219T031733Z-e722ac.json) | mixed-traffic | passed | yes | 210 → 210, 36.8 ms, 113.4 ms, 0.00% |
 | mode2 | [20261219T032536Z-e94e00](mode2/20261219T032536Z-e94e00.json) | mixed-traffic | passed | no: k6 dropped 1 iterations: the laptop could not keep up | 210 → 210, 36.7 ms, 114.0 ms, 0.00% |
 | mode2 | [20261219T033340Z-3a5de6](mode2/20261219T033340Z-3a5de6.json) | mixed-traffic | failed | yes | 210 → 133, 8374.9 ms, 6996.5 ms, 0.09% |
