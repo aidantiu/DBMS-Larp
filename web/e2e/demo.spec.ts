@@ -59,7 +59,7 @@ test('the Mode 2 ladder finishes with k6 summary and both original dashboard pan
   await expect(page.getByLabel('Database step')).toHaveValue('2');
   await page.getByRole('button', { name: 'Start load test', exact: true }).click();
   const facts = page.getByRole('region', { name: 'Run facts', exact: true });
-  await expect(page.getByRole('list', { name: 'Ladder rungs', exact: true }).getByRole('listitem')).toHaveCount(6);
+  await expect(page.getByRole('list', { name: 'Ladder rungs', exact: true }).getByRole('listitem')).toHaveCount(4);
   await expect(facts.locator('[data-status="passed"]')).toBeVisible({ timeout: 20_000 });
   await expect(facts.getByRole('heading', { name: 'Evidence', exact: true })).toBeVisible();
   await expect(facts.getByRole('term').filter({ hasText: /^Average client RPS$/ }).locator('..').getByRole('definition')).toHaveText('450');

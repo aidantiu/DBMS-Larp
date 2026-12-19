@@ -13,7 +13,7 @@ import (
 // web/src/features/demo/presets.ts: the browser names a mode, the gateway
 // builds and signs the body, so a click can start nothing else.
 var demoRequests = func() map[string][]byte {
-	const low, high = "[25,50,100,200]", "[100,200,400,600,800,1000]"
+	const low, high = "[25,50,100,200]", "[100,200,400,600]"
 	body := func(step, ladder string) []byte {
 		return []byte(`{"preset":"mixed-traffic","mode_or_step":"` + step + `","rate_ladder":` + ladder + `,"duration":"30s"}`)
 	}
