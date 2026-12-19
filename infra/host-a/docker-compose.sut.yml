@@ -51,7 +51,7 @@ services:
       retries: 20
 
   # Public demo site (#93): the operator gateway and a Cloudflare Tunnel to https://dbms.ymnwri.com,
-  # behind Cloudflare Access. start.sh enables the profile when .env sets CF_TUNNEL_TOKEN.
+  # behind the gateway's PIN page. start.sh enables the profile when .env sets CF_TUNNEL_TOKEN.
   # Host networking keeps the gateway on Host A's loopback: cloudflared reaches it at 127.0.0.1:3000,
   # and the laptop's k6 runner arrives at 127.0.0.1:7070 through infra/site/link-runner.sh (ssh -R).
   gateway:
@@ -68,6 +68,7 @@ services:
       GATEWAY_RUNNER_URL: http://127.0.0.1:7070
       K6_RUNNER_HMAC_KEY: ${K6_RUNNER_HMAC_KEY:-}
       EXPLAIN_HMAC_KEY: ${EXPLAIN_HMAC_KEY:-}
+      GATEWAY_SITE_PIN: ${SITE_PIN:-}
       GRAFANA_URL: ${GRAFANA_URL:-}
       GRAFANA_TOKEN: ${GRAFANA_TOKEN:-}
     cpus: 0.2

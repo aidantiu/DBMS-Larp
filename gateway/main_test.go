@@ -102,6 +102,67 @@ func TestGatewayPublicOrigin(t *testing.T) {
 	}
 }
 
+// With GATEWAY_SITE_PIN every page and route stays behind the PIN form until a correct PIN sets the pass cookie.
+func TestGatewaySitePin(t *testing.T) {
+	g := gatewayFixtureWithOrigin(t, "https://dbms.example.com")
+	g.pin = newSitePin("121926", true)
+	request := func(method, target, body string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, target, strings.NewReader(body))
+		r.Host = "dbms.example.com"
+		if method == http.MethodPost {
+			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			r.Header.Set("Origin", "https://dbms.example.com")
+			r.Header.Set("Sec-Fetch-Site", "same-origin")
+		}
+		for _, c := range cookies {
+			r.AddCookie(c)
+		}
+		w := httptest.NewRecorder()
+		g.ServeHTTP(w, r)
+		return w
+	}
+	if w := request(http.MethodGet, "/admin", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `action="/site-login"`) || strings.Contains(w.Body.String(), "Local operator") {
+		t.Fatalf("page without pass must be the PIN form, not the app: %d", w.Code)
+	}
+	if w := request(http.MethodGet, "/assets/app.js", ""); strings.Contains(w.Body.String(), "console.log") {
+		t.Fatal("asset served without pass")
+	}
+	if w := request(http.MethodGet, "/api/me", ""); w.Code != http.StatusUnauthorized {
+		t.Fatalf("API without pass: %d", w.Code)
+	}
+	if w := request(http.MethodPost, "/site-login", "pin=000000&next=/admin"); w.Code != http.StatusUnauthorized || len(w.Result().Cookies()) != 0 {
+		t.Fatalf("wrong PIN: %d", w.Code)
+	}
+	cross := httptest.NewRequest(http.MethodPost, "/site-login", strings.NewReader("pin=121926"))
+	cross.Host = "dbms.example.com"
+	cross.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	cross.Header.Set("Origin", "https://evil.example")
+	cross.Header.Set("Sec-Fetch-Site", "cross-site")
+	crossW := httptest.NewRecorder()
+	g.ServeHTTP(crossW, cross)
+	if crossW.Code != http.StatusForbidden || len(crossW.Result().Cookies()) != 0 {
+		t.Fatalf("cross-site PIN post accepted: %d", crossW.Code)
+	}
+	w := request(http.MethodPost, "/site-login", "pin=121926&next=//evil.example")
+	cookies := w.Result().Cookies()
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/" || len(cookies) != 1 || !cookies[0].Secure || !cookies[0].HttpOnly {
+		t.Fatalf("correct PIN: %d %q %+v", w.Code, w.Header().Get("Location"), cookies)
+	}
+	if w := request(http.MethodGet, "/admin", "", cookies[0]); !strings.Contains(w.Body.String(), "Local operator") {
+		t.Fatal("pass cookie did not open the app")
+	}
+	forged := &http.Cookie{Name: sitePassCookie, Value: "9999999999.00"}
+	if w := request(http.MethodGet, "/admin", "", forged); strings.Contains(w.Body.String(), "Local operator") {
+		t.Fatal("forged pass accepted")
+	}
+	for range sitePinAttempts {
+		request(http.MethodPost, "/site-login", "pin=111111")
+	}
+	if w := request(http.MethodPost, "/site-login", "pin=121926"); w.Code != http.StatusTooManyRequests {
+		t.Fatalf("attempt limit not enforced: %d", w.Code)
+	}
+}
+
 func gatewayFixture(t *testing.T) *gateway {
 	t.Helper()
 	return gatewayFixtureWithOrigin(t, "http://127.0.0.1:3000")

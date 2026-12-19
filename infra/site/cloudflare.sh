@@ -2,18 +2,18 @@
 # One-time, idempotent Cloudflare setup for the public demo site (#93):
 #   - remotely managed tunnel "dbms-demo" with ingress  $SITE_HOSTNAME -> http://127.0.0.1:3000 (Host A gateway)
 #   - CNAME $SITE_HOSTNAME -> the tunnel (cloudflared tunnel route dns; uses ~/.cloudflared/cert.pem)
-#   - Cloudflare Access app in front of it: one-time PIN login, allow only $SITE_EMAILS
-# Prints the tunnel token for CF_TUNNEL_TOKEN in Host A's infra/host-a/.env.
+# Prints the tunnel token for CF_TUNNEL_TOKEN in Host A's infra/host-a/.env. The site itself is guarded by
+# the gateway's PIN page (GATEWAY_SITE_PIN), not by Cloudflare.
 #
-# Needs: CLOUDFLARE_API_TOKEN with Account > Cloudflare Tunnel: Edit, Account > Access: Apps and Policies: Edit,
-#        Account > Access: Organizations, Identity Providers, and Groups: Edit;
-#        CLOUDFLARE_ACCOUNT_ID; Zero Trust enabled on the account (team domain chosen once in the dashboard).
+# Token: CLOUDFLARE_API_TOKEN (Account > Cloudflare Tunnel: Edit), or wrangler's login (`npx wrangler login`).
 set -euo pipefail
 
-: "${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN}"
+if [[ -z ${CLOUDFLARE_API_TOKEN:-} ]]; then
+  CLOUDFLARE_API_TOKEN=$(sed -n 's/^oauth_token = "\(.*\)"/\1/p' "$HOME/Library/Preferences/.wrangler/config/default.toml" "$HOME/.config/.wrangler/config/default.toml" 2>/dev/null | head -1)
+fi
+: "${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN or run npx wrangler login}"
 : "${CLOUDFLARE_ACCOUNT_ID:?set CLOUDFLARE_ACCOUNT_ID}"
 SITE_HOSTNAME=${SITE_HOSTNAME:-dbms.ymnwri.com}
-SITE_EMAILS=${SITE_EMAILS:-tiuprof77@gmail.com}
 TUNNEL_NAME=${TUNNEL_NAME:-dbms-demo}
 api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID"
 
@@ -35,23 +35,5 @@ fi
 cf PUT "/cfd_tunnel/$tunnel/configurations" "$(jq -nc --arg h "$SITE_HOSTNAME" \
   '{config:{ingress:[{hostname:$h, service:"http://127.0.0.1:3000"}, {service:"http_status:404"}]}}')" >/dev/null
 cloudflared tunnel route dns --overwrite-dns "$tunnel" "$SITE_HOSTNAME" >&2
-
-otp=$(cf GET /access/identity_providers | jq -r '.[] | select(.type=="onetimepin") | .id' | head -1)
-if [[ -z $otp ]]; then
-  otp=$(cf POST /access/identity_providers '{"type":"onetimepin","name":"One-time PIN","config":{}}' | jq -r .id)
-fi
-include=$(jq -nc --arg e "$SITE_EMAILS" '[$e | split(",")[] | gsub("^\\s+|\\s+$"; "") | select(. != "") | {email:{email:.}}]')
-app=$(jq -nc --arg h "$SITE_HOSTNAME" --arg idp "$otp" --argjson include "$include" '{
-  name: "DBMS demo", type: "self_hosted", domain: $h, session_duration: "24h",
-  allowed_idps: [$idp], auto_redirect_to_identity: true, app_launcher_visible: false,
-  policies: [{name: "Allowed emails", decision: "allow", include: $include}]
-}')
-existing=$(cf GET /access/apps | jq -r --arg h "$SITE_HOSTNAME" '.[] | select(.domain==$h) | .id' | head -1)
-if [[ -n $existing ]]; then
-  cf PUT "/access/apps/$existing" "$app" >/dev/null
-else
-  cf POST /access/apps "$app" >/dev/null
-fi
-echo "Access: $SITE_HOSTNAME allows $SITE_EMAILS (one-time PIN)" >&2
 
 cf GET "/cfd_tunnel/$tunnel/token" | jq -r .

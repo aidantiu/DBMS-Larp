@@ -36,6 +36,7 @@ Environment values are read at startup. No `.env` file is loaded implicitly.
 | `GATEWAY_ADDR` | `127.0.0.1:3000`; literal loopback IP and port only |
 | `GATEWAY_API_URL` | `http://host-a:8080`; fixed API root, no credentials/query/fragment |
 | `GATEWAY_RUNNER_URL` | `http://127.0.0.1:7070`; fixed loopback runner root |
+| `GATEWAY_SITE_PIN` | Unset; with a public origin, a shared PIN (6+ characters). Every page and route then shows a PIN form until the PIN is entered; a correct PIN sets a 12-hour `HttpOnly`, `Secure` pass cookie signed with a per-process key (a restart signs everyone out). At most 10 attempts per minute in total. |
 | `GATEWAY_PUBLIC_ORIGIN` | Unset; an `https://` origin such as `https://dbms.ymnwri.com` when a TLS tunnel on the same host fronts the gateway. It replaces the loopback origin: only that Host and Origin are accepted and the session cookie is `Secure`. The listener stays on loopback. See [the public demo site](../infra/site/README.md). |
 | `K6_RUNNER_HMAC_KEY` | Required; exact runner key bytes, never a `VITE_` variable |
 | `EXPLAIN_HMAC_KEY` | Required; exact bytes of the API's key for signing `POST /explain`, never a `VITE_` variable |
