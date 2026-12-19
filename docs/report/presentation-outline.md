@@ -16,8 +16,8 @@ Draft for the team to rehearse and change. It follows the [presentation flow](..
 | 1 | Tuning alone took a 2.5 vCPU, 512 MB Postgres from under 100 to 300 RPS within target | Title and group | Joshua |
 | 2 | Opening a channel ran 51 queries in the baseline | Report Figure 2, queries per page | Jerico |
 | 3 | Mode 1 live: a slow channel page and its plan | Live demo, then report Listing 1 (A0 sequential scan) | Aidan |
-| 4 | One change per step, A0 to A11 | Report Table 1, ablation steps | JC, or the covering presenter from the [SQL handoff](jc-sql-presenter-handoff.md) |
-| 5 | Indexes fixed single queries; partitioning moved the system | Report Figure 5 and Table 8 | JC, or covering presenter |
+| 4 | One change per step, A0 to A11 | Report Table 1, ablation steps | JC |
+| 5 | Indexes fixed single queries; partitioning moved the system | Report Figure 5 and Table 8 | JC |
 | 6 | Mode 2 under load: target held to 300 RPS | Live demo, then report Figure 6 | Aidan |
 | 7 | Why it stops: Postgres reaches its CPU quota at 400 RPS | Report Figure 7 | Aidan |
 | 8 | What drifted from the plan | ADR-0011, ADR-0019, ADR-0025, ADR-0030 | Jerico |
