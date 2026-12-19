@@ -469,6 +469,7 @@ func TestProxyRunRequestsAreValidatedAndSignedOverOriginalBytes(t *testing.T) {
 
 	invalid := []string{
 		`{"preset":"smoke","mode_or_step":"mode1","rate_ladder":[100],"duration":"5m"}`,
+		`{"preset":"chat-rush","mode_or_step":"mode2","rate_ladder":[100],"duration":"30s"}`, // demo-only show run
 		`{"preset":"../mixed-traffic","mode_or_step":"mode1","rate_ladder":[100],"duration":"5m"}`,
 		`{"preset":"mixed-traffic","mode_or_step":"mode3","rate_ladder":[100],"duration":"5m"}`,
 		`{"preset":"mixed-traffic","mode_or_step":"A9","rate_ladder":[100],"duration":"5m"}`,

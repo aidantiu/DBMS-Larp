@@ -17,7 +17,11 @@ var demoRequests = func() map[string][]byte {
 	body := func(step, ladder string) []byte {
 		return []byte(`{"preset":"mixed-traffic","mode_or_step":"` + step + `","rate_ladder":` + ladder + `,"duration":"30s"}`)
 	}
-	m := map[string][]byte{"1": body("mode1", low), "2": body("mode2", high)}
+	m := map[string][]byte{
+		"1": body("mode1", low), "2": body("mode2", high),
+		// Show run: messages per second into the watched channel, on the After schema.
+		"rush": []byte(`{"preset":"chat-rush","mode_or_step":"mode2","rate_ladder":[50,100,200],"duration":"30s"}`),
+	}
 	for _, s := range []string{"A1", "A1b", "A2", "A3"} {
 		m[s] = body(s, low)
 	}
@@ -43,7 +47,7 @@ var (
 // enforced Host, the site PIN and a same-origin browser request.
 //
 //	GET  /demo-runner/config
-//	POST /demo-runner/runs              {"mode":"1"|"2"|"A1".."A10"}
+//	POST /demo-runner/runs              {"mode":"1"|"2"|"A1".."A10"|"rush"}
 //	GET  /demo-runner/switch            404: the switch is off here
 //	GET  /demo-runner/runs/{run}
 //	GET  /demo-runner/runs/{run}/stream (SSE)
@@ -81,10 +85,10 @@ func (p *proxy) serveDemo(w http.ResponseWriter, r *http.Request) {
 		}
 		body, known := demoRequests[req.Mode]
 		if !known {
-			badProxyRequest(`mode must be "1", "2" or an ablation step such as "A4".`).write(w, r)
+			badProxyRequest(`mode must be "1", "2", "rush" or an ablation step such as "A4".`).write(w, r)
 			return
 		}
-		if perr := p.checkRun(body); perr != nil {
+		if perr := p.checkRun(body, demoRunPresets); perr != nil {
 			perr.write(w, r)
 			return
 		}
