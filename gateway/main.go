@@ -61,7 +61,10 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", securityPolicy)
 	w.Header().Set("X-Frame-Options", "DENY")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Referrer-Policy", "no-referrer")
+	// same-origin, not no-referrer: under no-referrer browsers send "Origin: null" on form posts and
+	// same-origin fetch POSTs, which the Origin checks (site-login, trustedBrowser) rightly reject.
+	// Referrers still never leave this origin.
+	w.Header().Set("Referrer-Policy", "same-origin")
 	w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 	if _, host, _ := strings.Cut(g.cfg.origin, "://"); r.Host != host {
 		writeFailure(w, r, http.StatusForbidden, "Untrusted gateway host.")
