@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -75,6 +76,18 @@ func loadOracleWithPages(paths []string, start, end time.Time, pagePaths []strin
 		bad            string
 		duration       int
 		yearDiff       bool
+		seen           map[oeRow]bool
+	}
+	listed := map[string]bool{}
+	for _, path := range paths {
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			return nil, err
+		}
+		if listed[abs] {
+			return nil, fmt.Errorf("%s: listed twice in --oracle", path)
+		}
+		listed[abs] = true
 	}
 	byKey := map[string]*pending{}
 	for _, path := range paths {
@@ -94,7 +107,7 @@ func loadOracleWithPages(paths []string, start, end time.Time, pagePaths []strin
 			key := league + ":" + year + ":" + gameID
 			p := byKey[key]
 			if p == nil {
-				p = &pending{league: league, gameID: gameID}
+				p = &pending{league: league, gameID: gameID, seen: map[oeRow]bool{}}
 				p.ms = when.UTC().UnixMilli()
 				p.duration, _ = strconv.Atoi(strings.TrimSpace(rec["gamelength"]))
 				p.yearDiff = dateErr == nil && year != strconv.Itoa(when.Year())
@@ -152,7 +165,13 @@ func loadOracleWithPages(paths []string, start, end time.Time, pagePaths []strin
 			if team == "" {
 				team = strings.TrimSpace(rec["teamname"])
 			}
-			p.rows = append(p.rows, oeRow{side: side, key: pkey, name: name, won: result == "1", role: role, page: page, team: team, fallback: fallback})
+			// Yearly files can overlap (a game exported in two files); an identical
+			// player row is the same record, not a sixth player.
+			row := oeRow{side: side, key: pkey, name: name, won: result == "1", role: role, page: page, team: team, fallback: fallback}
+			if !p.seen[row] {
+				p.seen[row] = true
+				p.rows = append(p.rows, row)
+			}
 			return nil
 		}); err != nil {
 			return nil, fmt.Errorf("%s: %w", path, err)
