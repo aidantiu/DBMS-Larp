@@ -6,7 +6,7 @@ lede: ""
 
 These limits apply to every result above.
 
-- **Mostly synthetic data.** The ablation steps ran only on a synthetic database generated from a fixed seed [[3]](#ref-3). Only Mode 2 was repeated on the imported real results, and even there the users, community servers, matches and messages are generated; the professional games, players and leagues are real [[13]](#ref-13).
+- **Mostly generated data.** The ablation steps ran only on a synthetic database generated from a fixed seed [[3]](#ref-3). Mode 2 was also rerun on a seed with 21,884 real professional games and 4,578 real players, about 4% of matches and users; the remaining users, community servers, matches and all messages are still generated [[13]](#ref-13).
 - **One run per step.** Each ablation step ran once, so a step's direction is measured but its spread is not [[6]](#ref-6).
 - **Two changes measured together.** Mode 2 added the 16-connection pool and gzip responses at the same time, so neither is credited alone [[3]](#ref-3).
 - **Correctness enforced, not tested under load.** The schema and transactions enforce message order, exact ranks and stored-once messages; the load tests did not check them separately [[1]](#ref-1).
