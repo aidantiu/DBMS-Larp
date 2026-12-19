@@ -22,6 +22,7 @@ type gateway struct {
 	cfg               config
 	sessions          *sessionStore
 	proxy, monitoring http.Handler
+	demo              http.Handler // /demo-runner/*: the /demo page's fixed runs (demo.go)
 	assets            *os.Root
 	pin               *sitePin // nil unless GATEWAY_SITE_PIN is set
 	closeOnce         sync.Once
@@ -49,8 +50,9 @@ func newGateway(cfg config) (*gateway, error) {
 	if cfg.sitePin != "" {
 		pin = newSitePin(cfg.sitePin, sessions.secure)
 	}
+	px := newProxy(cfg.apiURL, cfg.runnerURL, cfg.runnerKey, cfg.explainKey, cfg.modes, cfg.timeout)
 	return &gateway{cfg: cfg, assets: assets, sessions: sessions, pin: pin,
-		proxy: newProxy(cfg.apiURL, cfg.runnerURL, cfg.runnerKey, cfg.explainKey, cfg.modes, cfg.timeout), monitoring: monitoring}, nil
+		proxy: px, demo: http.HandlerFunc(px.(*proxy).serveDemo), monitoring: monitoring}, nil
 }
 
 func (g *gateway) Close() {
@@ -74,7 +76,8 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeFailure(w, r, http.StatusBadRequest, "Invalid request path.")
 		return
 	}
-	dynamic := r.URL.Path == "/session" || strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/runner/") || strings.HasPrefix(r.URL.Path, "/monitoring/")
+	dynamic := r.URL.Path == "/session" || strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/runner/") ||
+		strings.HasPrefix(r.URL.Path, "/monitoring/") || strings.HasPrefix(r.URL.Path, "/demo-runner/")
 	if g.pin != nil && !g.pin.allowed(r) {
 		g.pin.serve(w, r, g.cfg.origin, dynamic)
 		return
@@ -103,6 +106,9 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	case strings.HasPrefix(r.URL.Path, "/monitoring/"):
 		g.monitoring.ServeHTTP(w, r)
+	case strings.HasPrefix(r.URL.Path, "/demo-runner/"):
+		// Fixed bodies only; the site PIN and the same-origin check above gate it, like the Vite route.
+		g.demo.ServeHTTP(w, r)
 	case strings.HasPrefix(r.URL.Path, "/api/"), strings.HasPrefix(r.URL.Path, "/runner/"):
 		sessionContext, ok := g.sessions.Authenticate(w, r)
 		if !ok {
@@ -129,7 +135,7 @@ func (g *gateway) serveAsset(w http.ResponseWriter, r *http.Request) {
 	}
 	name := ""
 	switch {
-	case r.URL.Path == "/", r.URL.Path == "/app", strings.HasPrefix(r.URL.Path, "/app/"), r.URL.Path == "/admin", r.URL.Path == "/admin/metrics":
+	case r.URL.Path == "/", r.URL.Path == "/app", strings.HasPrefix(r.URL.Path, "/app/"), r.URL.Path == "/admin", r.URL.Path == "/admin/metrics", r.URL.Path == "/demo":
 		name = "index.html"
 		w.Header().Set("Cache-Control", "no-cache")
 	case strings.HasPrefix(r.URL.Path, "/assets/"):

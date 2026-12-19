@@ -66,6 +66,8 @@ services:
       GATEWAY_PUBLIC_ORIGIN: https://${SITE_HOSTNAME:-dbms.ymnwri.com}
       GATEWAY_API_URL: http://127.0.0.1:8080
       GATEWAY_RUNNER_URL: http://127.0.0.1:7070
+      # /demo's step dropdown sends X-DB-Mode A1..A10; A0/A11 go as modes 1/2.
+      GATEWAY_API_MODES: ${GATEWAY_API_MODES:-1,2,A1,A1b,A2,A3,A4,A5,A6,A7,A8,A8b,A10}
       K6_RUNNER_HMAC_KEY: ${K6_RUNNER_HMAC_KEY:-}
       EXPLAIN_HMAC_KEY: ${EXPLAIN_HMAC_KEY:-}
       GATEWAY_SITE_PIN: ${SITE_PIN:-}

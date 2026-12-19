@@ -35,7 +35,7 @@ export function createDraftHandlers() {
   let nextMessageId = 1789234567890129000n;
   let nextMatchId = 1789234567890139000n;
   const matched = new Map<string, { request: string; result: MatchResult }>();
-  const runs = new Map<string, { record: RunRecord; events: RunEvent[]; subscribers: Set<ReadableStreamDefaultController<Uint8Array>> }>();
+  const runs = new Map<string, { record: RunRecord; events: RunEvent[]; subscribers: Set<ReadableStreamDefaultController<Uint8Array>>; timer?: ReturnType<typeof setInterval> }>();
   let activeRun: string | null = null;
   let runCounter = 0;
   const encoder = new TextEncoder();
@@ -184,10 +184,10 @@ export function createDraftHandlers() {
       if (!['mixed-traffic', 'chat-flood', 'thundering-herd', 'match-burst'].includes(body.preset) || !/^(mode[123]|A(?:0|1|1b|2|3|4|5|6|7|8|8b|10|11|12|13))$/.test(body.mode_or_step) || !Array.isArray(body.rate_ladder) || body.rate_ladder.length === 0 || body.rate_ladder.some(rate => !Number.isInteger(rate) || rate < 1 || rate > 1500) || typeof body.duration !== 'string' || parseDurationMs(body.duration) === null) return error(400, 'Invalid draft run preset, mode, ladder or positive duration.');
       const id = `20261215T120000Z-${(++runCounter).toString(16).padStart(6, '0')}`;
       const record: RunRecord = { id, status: 'running', started_at: new Date().toISOString(), finished_at: null, request: body, summary: null };
-      const run = { record, events: [] as RunEvent[], subscribers: new Set<ReadableStreamDefaultController<Uint8Array>>() };
+      const run: { record: RunRecord; events: RunEvent[]; subscribers: Set<ReadableStreamDefaultController<Uint8Array>>; timer?: ReturnType<typeof setInterval> } = { record, events: [], subscribers: new Set() };
       runs.set(id, run); activeRun = id;
       let tick = 0;
-      const timer = setInterval(() => {
+      const timer = run.timer = setInterval(() => {
         const rateIndex = Math.min(body.rate_ladder.length - 1, Math.floor(tick * body.rate_ladder.length / 4));
         const event = { t: Math.floor(Date.now() / 1000), rps: body.rate_ladder[rateIndex], p95_ms: [42.5, 47.1, 45.8, 46.2][tick], error_rate: 0 };
         run.events.push(event);
@@ -208,6 +208,18 @@ export function createDraftHandlers() {
       if (!sessionOnly(request)) return error(403, 'Refresh the draft operator session.');
       const run = runs.get(String(params.id));
       return run ? HttpResponse.json(run.record) : error(404, 'Synthetic run record not found.');
+    }),
+    http.post('/runner/runs/:id/cancel', ({ request, params }) => {
+      if (!sessionOnly(request)) return error(403, 'Refresh the draft operator session.');
+      const run = runs.get(String(params.id)); if (!run) return error(404, 'Synthetic run record not found.');
+      if (run.record.status !== 'running') return HttpResponse.json({ error: 'run is not active', id: run.record.id, status: run.record.status }, { status: 409 });
+      clearInterval(run.timer);
+      run.record.status = 'cancelled'; run.record.finished_at = new Date().toISOString();
+      run.record.summary = { synthetic: true, note: 'Cancelled compressed-time UI fixture.' };
+      activeRun = null;
+      for (const subscriber of run.subscribers) { subscriber.enqueue(encoder.encode(`event: done\ndata: ${JSON.stringify(run.record.summary)}\n\n`)); subscriber.close(); }
+      run.subscribers.clear();
+      return HttpResponse.json(run.record, { status: 202 });
     }),
     http.get('/runner/runs/:id/stream', ({ request, params }) => {
       if (!sessionOnly(request)) return error(403, 'Refresh the draft operator session.');

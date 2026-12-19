@@ -1,37 +1,61 @@
-// The two rehearsed load tests the /demo page can start (#58, #64). The browser names a mode;
-// the demo server (server/demoRunner.ts) sends exactly this body to the runner, so a click can
-// start nothing else. No DOM or Node APIs: both sides import this module.
+// The load tests the /demo page can start (#58, #64): Before (A0), each ablation step, and After
+// (A11). The browser names a mode; the demo server (server/demoRunner.ts, and gateway/demo.go on
+// the public site, which copies these bodies) sends exactly this body to the runner, so a click
+// can start nothing else. No DOM or Node APIs: both sides import this module.
 
-export type DemoMode = '1' | '2';
+/** Before / After: the two modes with a Host A snapshot the dev server can restore first. */
+export type SwitchMode = '1' | '2';
+/** Ablation steps between them. They only set the request step (X-DB-Mode); nothing is restored. */
+export type DemoStep = 'A1' | 'A1b' | 'A2' | 'A3' | 'A4' | 'A5' | 'A6' | 'A7' | 'A8' | 'A8b' | 'A10';
+export type DemoMode = SwitchMode | DemoStep;
 
 export type DemoSnapshot = 'baseline' | 'prepared-A11';
 
 export interface DemoPreset {
   mode: DemoMode;
   label: string;
-  /** What the database is on Host A during this run. */
-  database: string;
-  /** Host A snapshot (loadtest/demo-snapshots.sh) restored before the run, so the physical state matches the mode (#64). */
-  snapshot: DemoSnapshot;
-  request: { preset: 'mixed-traffic'; mode_or_step: 'mode1' | 'mode2'; rate_ladder: number[]; duration: string };
-  holdSeconds: number;
+  /** Host A snapshot (loadtest/demo-snapshots.sh) the dev server restores before the run (#64); null for steps. */
+  snapshot: DemoSnapshot | null;
+  request: { preset: 'mixed-traffic'; mode_or_step: string; rate_ladder: number[]; duration: string };
 }
 
-export const DEMO_PRESETS: Readonly<Record<DemoMode, DemoPreset>> = {
+// Steps up to A3 still use the baseline query shapes, so they get Mode 1's low ladder.
+const LOW_LADDER = [25, 50, 100, 200];
+const HIGH_LADDER = [100, 200, 400, 600, 800, 1000];
+
+function step(mode: DemoStep, change: string, ladder: number[]): DemoPreset {
+  return { mode, label: `${mode} · ${change}`, snapshot: null, request: { preset: 'mixed-traffic', mode_or_step: mode, rate_ladder: ladder, duration: '30s' } };
+}
+
+export const SWITCH_PRESETS: Readonly<Record<SwitchMode, DemoPreset & { snapshot: DemoSnapshot }>> = {
   '1': {
     // Mode 1 is expected to break early, so its ladder stops at 200 RPS.
-    mode: '1', label: 'Before optimization · Mode 1 (A0, bloated)', database: 'Raw denormalized tables with seeded dead tuples, no indexes, connection per request',
-    snapshot: 'baseline',
-    request: { preset: 'mixed-traffic', mode_or_step: 'mode1', rate_ladder: [25, 50, 100, 200], duration: '30s' },
-    holdSeconds: 30,
+    mode: '1', label: 'A0 · Before optimization (Mode 1, bloated)', snapshot: 'baseline',
+    request: { preset: 'mixed-traffic', mode_or_step: 'mode1', rate_ladder: LOW_LADDER, duration: '30s' },
   },
   '2': {
-    mode: '2', label: 'After optimization · Mode 2 (A11)', database: 'Normalized tables, indexes, FTS, partitions, rank buckets, connection pool',
-    snapshot: 'prepared-A11',
-    request: { preset: 'mixed-traffic', mode_or_step: 'mode2', rate_ladder: [100, 200, 400, 600, 800, 1000], duration: '30s' },
-    holdSeconds: 30,
+    mode: '2', label: 'A11 · After optimization (Mode 2)', snapshot: 'prepared-A11',
+    request: { preset: 'mixed-traffic', mode_or_step: 'mode2', rate_ladder: HIGH_LADDER, duration: '30s' },
   },
 };
+
+export const DEMO_PRESETS: Readonly<Record<DemoMode, DemoPreset>> = {
+  ...SWITCH_PRESETS,
+  A1: step('A1', 'Connection pool', LOW_LADDER),
+  A1b: step('A1b', 'VACUUM FULL, autovacuum on', LOW_LADDER),
+  A2: step('A2', 'B-tree indexes', LOW_LADDER),
+  A3: step('A3', 'Keyset pagination', LOW_LADDER),
+  A4: step('A4', 'Window-query ranks', HIGH_LADDER),
+  A5: step('A5', 'pg_trgm search index', HIGH_LADDER),
+  A6: step('A6', '3NF + covering indexes', HIGH_LADDER),
+  A7: step('A7', 'Full-text search', HIGH_LADDER),
+  A8: step('A8', 'Hash-partitioned messages', HIGH_LADDER),
+  A8b: step('A8b', 'server_id on messages', HIGH_LADDER),
+  A10: step('A10', 'Batched COPY writes', HIGH_LADDER),
+};
+
+/** Dropdown order: A0 first, A11 last. */
+export const DEMO_ORDER: readonly DemoMode[] = ['1', 'A1', 'A1b', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A8b', 'A10', '2'];
 
 /** Discarded warm-up after a restore: 30 s at a quarter of the first rung, as run-step.sh does (60 s there). */
 export function warmUpRequest(preset: DemoPreset): DemoPreset['request'] {
@@ -43,7 +67,7 @@ export type SwitchPhase = 'idle' | 'restoring' | 'warming' | 'starting' | 'start
 
 export interface SwitchState {
   phase: SwitchPhase;
-  mode: DemoMode | null;
+  mode: SwitchMode | null;
   snapshot: string | null;
   /** When the current phase began (ISO). */
   since: string | null;
@@ -54,6 +78,10 @@ export interface SwitchState {
 }
 
 export function isDemoMode(value: unknown): value is DemoMode {
+  return typeof value === 'string' && Object.hasOwn(DEMO_PRESETS, value);
+}
+
+export function isSwitchMode(value: DemoMode): value is SwitchMode {
   return value === '1' || value === '2';
 }
 

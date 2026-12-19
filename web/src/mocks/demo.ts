@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw';
-import { DEMO_PRESETS, isDemoMode, type DemoMode, type SwitchState } from '../features/demo/presets';
+import { DEMO_PRESETS, SWITCH_PRESETS, isDemoMode, isSwitchMode, type DemoMode, type SwitchState } from '../features/demo/presets';
 import type { RunEvent, RunRecord } from '../lib/models';
 
 // Compressed-time /demo runs for the explicit mock mode only: each rung lasts 2 s and the
@@ -59,9 +59,10 @@ export function createDemoHandlers() {
       if (active) return HttpResponse.json({ error: 'a run is already active', id: active }, { status: 409 });
       if (switchState.phase === 'restoring' || switchState.phase === 'warming') return failure(409, 'Host A is already switching.');
       const body = await request.json() as { mode?: unknown };
-      if (!isDemoMode(body.mode)) return failure(400, 'mode must be "1" or "2".');
+      if (!isDemoMode(body.mode)) return failure(400, 'mode must be "1", "2" or an ablation step such as "A4".');
+      if (!isSwitchMode(body.mode)) return HttpResponse.json({ id: startRun(body.mode) }, { status: 201 });
       switchStarted = Date.now();
-      switchState = { phase: 'restoring', mode: body.mode, snapshot: DEMO_PRESETS[body.mode].snapshot, since: new Date().toISOString(), run_id: null, detail: null, error: null };
+      switchState = { phase: 'restoring', mode: body.mode, snapshot: SWITCH_PRESETS[body.mode].snapshot, since: new Date().toISOString(), run_id: null, detail: null, error: null };
       return HttpResponse.json(switchState, { status: 202 });
     }),
     http.get('/demo-runner/switch', () => {

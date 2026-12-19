@@ -4,11 +4,11 @@ import { Readable } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import type { Plugin } from 'vite';
-import { DEMO_PRESETS, isDemoMode } from '../src/features/demo/presets.ts';
+import { DEMO_PRESETS, isDemoMode, isSwitchMode } from '../src/features/demo/presets.ts';
 import { HostSwitch, hostAFromEnv, otherHostAUsers, sshRestore } from './hostSwitch.ts';
 
 // Fixed-route runner control for the /demo page (#58), served by the Vite dev and preview
-// servers on Aidan's laptop until the ADR-0027 gateway takes over. The browser chooses one of
+// servers on Aidan's laptop; the gateway serves the same routes on the public site (gateway/demo.go). The browser chooses one of
 // the two rehearsed presets by mode; this side builds the runner body and signs it with the
 // runner's three-header HMAC (loadtest/runner/README.md). The key never leaves this process.
 // Only loopback clients on a loopback Host may use these routes, so `vite preview --host
@@ -116,9 +116,10 @@ export async function handleDemo(
     if (url.pathname === '/demo-runner/runs') {
       if (method !== 'POST') throw new Rejected(405, 'Use POST to start a run.');
       let mode: unknown;
-      try { mode = (JSON.parse(body) as { mode?: unknown }).mode; } catch { throw new Rejected(400, 'Send {"mode":"1"} or {"mode":"2"}.'); }
-      if (!isDemoMode(mode)) throw new Rejected(400, 'mode must be "1" or "2".');
-      if (hostSwitch) return await hostSwitch.begin(mode);
+      try { mode = (JSON.parse(body) as { mode?: unknown }).mode; } catch { throw new Rejected(400, 'Send {"mode":"1"}, {"mode":"2"} or {"mode":"A<step>"}.'); }
+      if (!isDemoMode(mode)) throw new Rejected(400, 'mode must be "1", "2" or an ablation step such as "A4".');
+      // Only Before / After have a snapshot to restore; steps start at once on the current database.
+      if (hostSwitch && isSwitchMode(mode)) return await hostSwitch.begin(mode);
       return await json(await call(runner, 'POST', '/runs', JSON.stringify(DEMO_PRESETS[mode].request), fetchImpl));
     }
 

@@ -8,12 +8,13 @@ import { grafanaUrl } from '../../lib/grafana';
 import { colors, mono, transition, ui } from '../../lib/styles';
 import { AdminLayout, adminUi } from '../admin/AdminLayout';
 import { activeRunIdFromBody, formatErrorRate, formatP95, formatRps } from '../admin/runs';
+import { admin } from '../admin/adminStyles';
 import { dashboardByUid, type QueryPanel } from '../monitoring/dashboards';
 import { formatUnit } from '../monitoring/format';
 import { placePanel, QueryPanelView } from '../monitoring/MonitoringPage';
 import { queryTarget } from '../monitoring/api';
 import { cancelDemoRun, getDemoConfig, getDemoRun, getDemoSwitch, startDemoRun, streamDemoRun } from './api';
-import { DEMO_PRESETS, GATE, HOST_A_SPEC, warmUpRequest, type DemoMode, type SwitchState } from './presets';
+import { DEMO_ORDER, DEMO_PRESETS, GATE, HOST_A_SPEC, isDemoMode, isSwitchMode, warmUpRequest, type DemoMode, type SwitchState } from './presets';
 import { currentRung, readRung, rungWindows, type RungReading } from './rungs';
 
 const RANGE_SECONDS = 900;
@@ -299,20 +300,17 @@ export function DemoPage({ isMock }: { isMock: boolean }) {
   const facts = summaryFacts(run?.summary);
 
   const controls = <div className="flex min-w-0 max-w-full flex-wrap items-end gap-4">
-    <fieldset className="group m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0 disabled:opacity-45" disabled={busy}>
-      <legend className={`mb-1 text-xs leading-4 font-medium ${colors.muted}`}>Database</legend>
-      {(['1', '2'] as const).map(value => <label key={value}
-        className={`flex min-w-0 flex-1 basis-[220px] cursor-pointer items-start gap-2 rounded-lg border p-2 group-disabled:cursor-not-allowed ${colors.border} ${mode === value ? colors.selected : colors.canvas} ${colors.hoverSurface} ${transition}`}>
-        <input type="radio" name="demo-mode" value={value} checked={mode === value} onChange={() => setMode(value)} className={`mt-1 size-4 shrink-0 cursor-pointer accent-current disabled:cursor-not-allowed ${colors.accentText}`} />
-        <span className="grid min-w-0 gap-1">
-          <b className={`text-[13px] leading-4 font-semibold ${colors.ink}`}>{DEMO_PRESETS[value].label}</b>
-          <small className={`flex flex-wrap gap-x-3 gap-y-1 text-xs leading-4 tabular-nums ${colors.muted}`}>
-            <span>{DEMO_PRESETS[value].request.rate_ladder.join(', ')} RPS</span>
-            <span>{DEMO_PRESETS[value].request.duration} per rung</span>
-          </small>
-        </span>
-      </label>)}
-    </fieldset>
+    <div className="grid min-w-0 basis-[320px] gap-1">
+      <label className={admin.label}>Database step
+        <select className={admin.select} value={mode} disabled={busy} onChange={event => { if (isDemoMode(event.target.value)) setMode(event.target.value); }}>
+          {DEMO_ORDER.map(value => <option key={value} value={value}>{DEMO_PRESETS[value].label}</option>)}
+        </select>
+      </label>
+      <small className={`flex flex-wrap gap-x-3 gap-y-1 text-xs leading-4 tabular-nums ${colors.muted}`}>
+        <span>{DEMO_PRESETS[mode].request.rate_ladder.join(', ')} RPS</span>
+        <span>{DEMO_PRESETS[mode].request.duration} per rung</span>
+      </small>
+    </div>
     <div className="flex flex-wrap gap-2">
       <button type="button" className={`${ui.button} ${button}`} disabled={!configured || busy} onClick={() => void start()}>
         <PlayIcon aria-hidden="true" />{switching ? 'Switching…' : starting ? 'Starting…' : 'Start load test'}
@@ -329,8 +327,9 @@ export function DemoPage({ isMock }: { isMock: boolean }) {
         <summary className={contextToggle}><ChevronDownIcon aria-hidden="true" />Run context</summary>
         <div className={`grid max-w-[75ch] gap-2 px-2 pt-2 text-xs leading-5 ${colors.muted}`}>
           {dbSwitch
-            ? <p className="m-0">Each start first restores Host A to the matching database: Before uses snapshot <code>{DEMO_PRESETS['1'].snapshot}</code> (A0, bloated), After uses <code>{DEMO_PRESETS['2'].snapshot}</code> (A11). A 30 s warm-up runs and is discarded, then the ladder starts.</p>
-            : <p className="m-0">The Host A switch is off (<code>DEMO_DB_SWITCH=off</code>): mode sets <code>X-DB-Mode</code> only and does not change Host A's schema.</p>}
+            ? <p className="m-0">A0 and A11 first restore Host A to the matching snapshot (<code>{DEMO_PRESETS['1'].snapshot}</code>, <code>{DEMO_PRESETS['2'].snapshot}</code>), then run a discarded 30 s warm-up. The steps in between start at once.</p>
+            : <p className="m-0">Every step starts at once.</p>}
+          {!(dbSwitch && isSwitchMode(mode)) && <p className="m-0">The step sets <code>X-DB-Mode</code>, so the API runs that step's queries. Host A's schema is not changed: it stays in its current state (normally A11, with the raw tables still present).</p>}
           <p className="m-0">k6 sends traffic from this laptop to Host A. The UI is outside the measured path.</p>
           <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">{HOST_A_SPEC.split(' · ').map(part => <li key={part}>{part}</li>)}</ul>
         </div>
@@ -376,7 +375,6 @@ export function DemoPage({ isMock }: { isMock: boolean }) {
             </button></li>}
             {grafanaLink && <li><a href={grafanaLink} target="_blank" rel="noopener noreferrer" className={link}>This run in Grafana<OpenInNewWindowIcon aria-hidden="true" /></a></li>}
           </ul>
-          <p className={`m-0 max-w-[75ch] text-xs leading-5 ${colors.muted}`}>Live verdicts are not gate evidence. Use the stored run from <code>loadtest/run-step.sh</code> (#24).</p>
         </div>}
       </section>}
 
