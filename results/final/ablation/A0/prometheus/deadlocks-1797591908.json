@@ -1,0 +1,1 @@
+{"status":"success","data":{"resultType":"matrix","result":[{"metric":{},"values":[[1797591908,"0"],[1797591913,"0"],[1797591918,"0"],[1797591923,"0"],[1797591928,"0"],[1797591933,"0"],[1797591938,"0"],[1797591943,"0"]]}]},"infos":["PromQL info: metric might not be a counter, name does not end in _total/_sum/_count/_bucket: \"pg_stat_database_deadlocks\" (1:14)"]}

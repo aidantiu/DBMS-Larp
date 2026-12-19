@@ -1,9 +1,14 @@
-// Command seeder writes the deterministic synthetic seed (spec "Seed volumes") as
-// CSV files that load.sh COPYs into both schemas. The same --seed always gives
-// byte-identical files. Every row is synthetic: the real Oracle's Elixir import
-// is not part of this seed.
+// Command seeder writes the deterministic seed (spec "Seed volumes") as CSV
+// files that load.sh COPYs into both schemas. The same --seed and input files
+// always give byte-identical files.
 //
-//	seeder gen --seed 42 --out /data/seed
+// With --oracle, Oracle's Elixir match data comes first: each league becomes a
+// server, each pro player a user under their public handle, each complete game
+// a match (is_synthetic = false, source oracles_elixir). Synthetic community
+// servers, users and matches fill the rest of the volumes; messages are always
+// generated.
+//
+//	seeder gen --seed 42 --out /data/seed [--oracle data/raw/2024.csv,data/raw/2025.csv]
 package main
 
 import (
@@ -36,18 +41,20 @@ const (
 )
 
 type config struct {
-	seed                                    uint64
-	out                                     string
-	users, servers, matches, messages       int
-	largestServer, vocab                    int
-	minServer                               int
-	membershipSkew, channelSkew, vocabSkew  float64
-	start, end                              time.Time
+	seed                                   uint64
+	out                                    string
+	users, servers, matches, messages      int
+	largestServer, vocab                   int
+	minServer                              int
+	membershipSkew, channelSkew, vocabSkew float64
+	start, end                             time.Time
+	oracle                                 []string
 }
 
 type server struct {
 	id      int64
 	name    string
+	real    bool    // an Oracle's Elixir league
 	members []int32 // user indexes
 	chans   []int32 // channel indexes
 	chatter *rand.Zipf
@@ -67,17 +74,19 @@ type seed struct {
 	servers  []server
 	channels []channel
 	vocab    []string
+	real     *realData // nil without --oracle
 }
 
 func main() {
 	if len(os.Args) < 2 || os.Args[1] != "gen" {
-		fmt.Fprintln(os.Stderr, "usage: seeder gen --seed N --out DIR [--scale F]")
+		fmt.Fprintln(os.Stderr, "usage: seeder gen --seed N --out DIR [--scale F] [--oracle CSV[,CSV...]]")
 		os.Exit(2)
 	}
 	fs := flag.NewFlagSet("gen", flag.ExitOnError)
 	s := fs.Uint64("seed", 42, "random seed driving every choice")
 	out := fs.String("out", "seed-out", "output directory for CSV files")
 	scale := fs.Float64("scale", 1, "volume multiplier (1 = spec seed volumes)")
+	oracle := fs.String("oracle", "", "comma-separated Oracle's Elixir match data CSVs (real leagues, players, games)")
 	_ = fs.Parse(os.Args[2:])
 
 	n := func(v int) int { return max(1, int(math.Round(float64(v)**scale))) }
@@ -88,6 +97,9 @@ func main() {
 		membershipSkew: 0.63, channelSkew: 1.1, vocabSkew: 1.07,
 		start: time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC),
 		end:   time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+	}
+	if *oracle != "" {
+		cfg.oracle = strings.Split(*oracle, ",")
 	}
 	if err := run(cfg); err != nil {
 		fmt.Fprintln(os.Stderr, "seeder:", err)
@@ -101,6 +113,20 @@ func run(cfg config) error {
 	}
 	g := &seed{cfg: cfg, r: rand.New(rand.NewPCG(cfg.seed, 0x5eed))}
 	g.vocab = vocabulary(cfg.vocab)
+	if len(cfg.oracle) > 0 {
+		d, err := loadOracle(cfg.oracle, cfg.start, cfg.end)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(os.Stderr, d.summary())
+		switch {
+		case len(d.games) == 0:
+			return fmt.Errorf("oracle: no complete games inside %s..%s", cfg.start.Format(time.DateOnly), cfg.end.Format(time.DateOnly))
+		case len(d.players) > cfg.users, len(d.leagues) >= cfg.servers, len(d.games) > cfg.matches:
+			return fmt.Errorf("oracle: real data (%d players, %d leagues, %d games) exceeds the seed volumes", len(d.players), len(d.leagues), len(d.games))
+		}
+		g.real = d
+	}
 	steps := []struct {
 		name string
 		fn   func() error
@@ -168,7 +194,7 @@ func id(ms, worker, seq int64) int64 {
 }
 
 func i64(v int64) string { return strconv.FormatInt(v, 10) }
-func ts(ms int64) string  { return time.UnixMilli(ms).UTC().Format("2006-01-02 15:04:05.000+00") }
+func ts(ms int64) string { return time.UnixMilli(ms).UTC().Format("2006-01-02 15:04:05.000+00") }
 
 var syllables = []string{"ka", "ri", "zen", "vo", "lu", "mar", "thi", "sa", "dor", "qu", "el", "nyx", "ba", "ro", "fi", "ux", "tal", "mo", "gri", "shen"}
 
@@ -204,14 +230,34 @@ func (g *seed) genUsers() error {
 	base := g.cfg.start.AddDate(-1, 0, 0).UnixMilli()
 	g.userIDs = make([]int64, g.cfg.users)
 	g.userName = make([]string, g.cfg.users)
+	nReal := g.realPlayers()
 	for i := range g.cfg.users {
 		g.userIDs[i] = id(base+int64(i)*1000, workerUser, 0)
-		g.userName[i] = fmt.Sprintf("%s%s%d", titleWord(g.r), titleWord(g.r), i)
-		if err := t.row(i64(g.userIDs[i]), g.userName[i], "true"); err != nil {
+		synthetic := i >= nReal
+		if synthetic {
+			g.userName[i] = fmt.Sprintf("%s%s%d", titleWord(g.r), titleWord(g.r), i)
+		} else {
+			g.userName[i] = g.real.players[i].name // user index == real player index
+		}
+		if err := t.row(i64(g.userIDs[i]), g.userName[i], strconv.FormatBool(synthetic)); err != nil {
 			return err
 		}
 	}
 	return t.close()
+}
+
+func (g *seed) realPlayers() int {
+	if g.real == nil {
+		return 0
+	}
+	return len(g.real.players)
+}
+
+func (g *seed) realLeagues() int {
+	if g.real == nil {
+		return 0
+	}
+	return len(g.real.leagues)
 }
 
 func titleWord(r *rand.Rand) string {
@@ -219,7 +265,8 @@ func titleWord(r *rand.Rand) string {
 	return strings.ToUpper(w[:1]) + w[1:]
 }
 
-// genServers writes servers and memberships. Server sizes follow a Zipf-like
+// genServers writes servers and memberships. Real leagues come first, with the
+// players who played there as members. Community server sizes follow a Zipf-like
 // power law with the largest at largestServer and about 800k memberships in total.
 func (g *seed) genServers() error {
 	st, err := g.create("servers")
@@ -237,22 +284,29 @@ func (g *seed) genServers() error {
 	}
 	g.servers = make([]server, g.cfg.servers)
 	joinSpan := g.cfg.start.UnixMilli() - base
+	nLeagues := g.realLeagues()
 	for i := range g.servers {
-		size := int(float64(g.cfg.largestServer) * math.Pow(float64(i+1), -g.cfg.membershipSkew))
-		size = min(max(size, g.cfg.minServer), g.cfg.users)
-		// Partial Fisher-Yates: a uniform sample of size distinct users.
-		for j := range size {
-			k := j + g.r.IntN(len(perm)-j)
-			perm[j], perm[k] = perm[k], perm[j]
-		}
 		s := &g.servers[i]
 		s.id = id(base+int64(i)*1000, workerServer, 0)
-		s.name = fmt.Sprintf("%s %s %d", titleWord(g.r), communityKinds[g.r.IntN(len(communityKinds))], i+1)
-		s.members = slices.Clone(perm[:size])
-		slices.Sort(s.members)
+		if i < nLeagues {
+			s.real, s.name = true, g.real.leagues[i]
+			s.members = g.real.members[i] // user index == real player index
+		} else {
+			c := i - nLeagues // community rank keeps the power law independent of the league count
+			size := int(float64(g.cfg.largestServer) * math.Pow(float64(c+1), -g.cfg.membershipSkew))
+			size = min(max(size, g.cfg.minServer), g.cfg.users)
+			// Partial Fisher-Yates: a uniform sample of size distinct users.
+			for j := range size {
+				k := j + g.r.IntN(len(perm)-j)
+				perm[j], perm[k] = perm[k], perm[j]
+			}
+			s.name = fmt.Sprintf("%s %s %d", titleWord(g.r), communityKinds[g.r.IntN(len(communityKinds))], c+1)
+			s.members = slices.Clone(perm[:size])
+			slices.Sort(s.members)
+		}
 		// v=4 softens the head: a few regulars talk most, but not one user.
-		s.chatter = rand.NewZipf(g.r, 1.2, 4, uint64(size-1))
-		if err := st.row(i64(s.id), s.name, "true"); err != nil {
+		s.chatter = rand.NewZipf(g.r, 1.2, 4, uint64(len(s.members)-1))
+		if err := st.row(i64(s.id), s.name, strconv.FormatBool(!s.real)); err != nil {
 			return err
 		}
 		for _, u := range s.members {
@@ -300,25 +354,35 @@ func (g *seed) genChannels() error {
 type match struct {
 	ms     int64
 	server int32
+	real   int32 // index into realData.games, or -1 for a synthetic match
 }
 
-// genMatches spreads matches across servers in proportion to membership, then
-// replays Elo per server in time order through the shared api/elo package.
+// genMatches takes every real game as a match in its league server, spreads the
+// synthetic remainder across community servers in proportion to membership,
+// then replays Elo per server in time order through the shared api/elo package.
 func (g *seed) genMatches() error {
+	nLeagues := g.realLeagues()
+	ms := make([]match, 0, g.cfg.matches)
+	if g.real != nil {
+		for i, rg := range g.real.games {
+			ms = append(ms, match{ms: rg.ms, server: rg.league, real: int32(i)})
+		}
+	}
+	synthetic := g.cfg.matches - len(ms)
 	total := 0
-	for _, s := range g.servers {
+	for _, s := range g.servers[nLeagues:] {
 		total += len(s.members)
 	}
 	span := g.cfg.end.UnixMilli() - g.cfg.start.UnixMilli()
-	ms := make([]match, 0, g.cfg.matches)
-	for si, s := range g.servers {
-		n := g.cfg.matches * len(s.members) / total
+	for si := nLeagues; si < len(g.servers); si++ {
+		n := synthetic * len(g.servers[si].members) / total
 		for range n {
-			ms = append(ms, match{ms: g.cfg.start.UnixMilli() + g.r.Int64N(span), server: int32(si)})
+			ms = append(ms, match{ms: g.cfg.start.UnixMilli() + g.r.Int64N(span), server: int32(si), real: -1})
 		}
 	}
-	for len(ms) < g.cfg.matches { // rounding remainder goes to the largest servers
-		ms = append(ms, match{ms: g.cfg.start.UnixMilli() + g.r.Int64N(span), server: int32(len(ms) % 10)})
+	head := min(10, len(g.servers)-nLeagues)
+	for len(ms) < g.cfg.matches { // rounding remainder goes to the largest community servers
+		ms = append(ms, match{ms: g.cfg.start.UnixMilli() + g.r.Int64N(span), server: int32(nLeagues + len(ms)%head), real: -1})
 	}
 	slices.SortStableFunc(ms, func(a, b match) int { return cmp.Compare(a.ms, b.ms) })
 
@@ -360,6 +424,11 @@ func (g *seed) genMatches() error {
 		}
 		s := &g.servers[m.server]
 		picked = picked[:0]
+		var rg *realGame
+		if m.real >= 0 {
+			rg = &g.real.games[m.real]
+			picked = append(append(picked, rg.blue[:]...), rg.red[:]...)
+		}
 		for len(picked) < 10 {
 			u := s.members[s.chatter.Uint64()]
 			if !slices.Contains(picked, u) {
@@ -371,7 +440,9 @@ func (g *seed) genMatches() error {
 			t1[i], t2[i] = mmr(m.server, picked[i]), mmr(m.server, picked[5+i])
 		}
 		winner := 2
-		if g.r.Float64() < elo.Expected(mean(t1), mean(t2)) {
+		if rg != nil {
+			winner = rg.winner // team 1 is blue side
+		} else if g.r.Float64() < elo.Expected(mean(t1), mean(t2)) {
 			winner = 1
 		}
 		n1, n2, err := elo.Apply(t1, t2, winner)
@@ -392,14 +463,20 @@ func (g *seed) genMatches() error {
 				return err
 			}
 		}
-		raw, err := json.Marshal(map[string]any{"winner": winner, "players": players})
+		rawDoc := map[string]any{"winner": winner, "players": players}
+		synth, source, gameKey := "true", "synthetic", ""
+		if rg != nil {
+			synth, source, gameKey = "false", "oracles_elixir", rg.key
+			rawDoc["league"], rawDoc["gameid"] = s.name, rg.gameID
+		}
+		raw, err := json.Marshal(rawDoc)
 		if err != nil {
 			return err
 		}
-		if err := mt.row(i64(mid), i64(s.id), key, ts(m.ms), "true", "synthetic", ""); err != nil {
+		if err := mt.row(i64(mid), i64(s.id), key, ts(m.ms), synth, source, gameKey); err != nil {
 			return err
 		}
-		if err := rt.row(i64(mid), i64(s.id), s.name, key, ts(m.ms), "true", "synthetic", "", string(raw)); err != nil {
+		if err := rt.row(i64(mid), i64(s.id), s.name, key, ts(m.ms), synth, source, gameKey, string(raw)); err != nil {
 			return err
 		}
 	}
@@ -417,12 +494,13 @@ func (g *seed) genMatches() error {
 		return err
 	}
 	for si, s := range g.servers {
+		synth := strconv.FormatBool(!s.real) // league ratings come from real games only
 		for _, u := range s.members {
 			v := strconv.Itoa(mmr(int32(si), u))
-			if err := nt.row(i64(s.id), i64(g.userIDs[u]), v, "true"); err != nil {
+			if err := nt.row(i64(s.id), i64(g.userIDs[u]), v, synth); err != nil {
 				return err
 			}
-			if err := st.row(i64(s.id), i64(g.userIDs[u]), s.name, g.userName[u], v, "true"); err != nil {
+			if err := st.row(i64(s.id), i64(g.userIDs[u]), s.name, g.userName[u], v, synth); err != nil {
 				return err
 			}
 		}

@@ -30,3 +30,6 @@ results/local-jc/explain.json
 # Expanded local ablation files are preserved in the committed plans.zip bundle.
 results/jc-full-seed-local-2026-12-19/A*/
 results/jc-full-seed-local-2026-12-19/args/
+
+# Oracle's Elixir yearly CSVs: large and licensed for non-commercial use; checksums live in data/raw/MANIFEST.json
+data/raw/*.csv

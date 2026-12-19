@@ -22,9 +22,10 @@ import (
 )
 
 const (
-	proxyTestKey = "gateway-proxy-test-key-not-a-real-secret"
-	proxyTestRun = "20261214T120000Z-a1b2c3"
-	proxyTestTS  = 1797240000
+	proxyTestKey        = "gateway-proxy-test-key-not-a-real-secret"
+	proxyTestExplainKey = "gateway-explain-test-key-not-a-real-secret"
+	proxyTestRun        = "20261214T120000Z-a1b2c3"
+	proxyTestTS         = 1797240000
 )
 
 var (
@@ -106,7 +107,7 @@ func (s *proxyTestServer) count(method string) int {
 
 func newTestProxy(t *testing.T, api, runner *url.URL, timeout time.Duration) *proxy {
 	t.Helper()
-	p := newProxy(api, runner, []byte(proxyTestKey), proxyTestModes, timeout).(*proxy)
+	p := newProxy(api, runner, []byte(proxyTestKey), []byte(proxyTestExplainKey), proxyTestModes, timeout).(*proxy)
 	p.now = func() time.Time { return time.Unix(proxyTestTS, 0) }
 	t.Cleanup(func() {
 		p.apiRT.(*http.Transport).CloseIdleConnections()
@@ -144,7 +145,7 @@ func onlyProxyHeaders(t *testing.T, got http.Header, allowed ...string) {
 	}
 }
 
-func checkProxySignature(t *testing.T, hit proxyHit, method, path string) string {
+func checkProxySignature(t *testing.T, hit proxyHit, key, method, path string) string {
 	t.Helper()
 	for _, name := range []string{"X-Timestamp", "X-Nonce", "X-Signature"} {
 		if vs := hit.header.Values(name); len(vs) != 1 {
@@ -158,7 +159,7 @@ func checkProxySignature(t *testing.T, hit proxyHit, method, path string) string
 	if hit.method != method || hit.path != path {
 		t.Fatalf("upstream saw %s %s, want %s %s", hit.method, hit.path, method, path)
 	}
-	m := hmac.New(sha256.New, []byte(proxyTestKey))
+	m := hmac.New(sha256.New, []byte(key))
 	m.Write([]byte(ts + "\n" + nonce + "\n" + method + "\n" + path + "\n"))
 	m.Write(hit.body)
 	want := "sha256=" + hex.EncodeToString(m.Sum(nil))
@@ -428,7 +429,10 @@ func TestProxyExplainModeMustBeEnabledAndMatchHeader(t *testing.T) {
 		}
 		if w.Code != http.StatusOK || len(hits) != before+1 || hits[before].path != "/explain" || !bytes.Equal(hits[before].body, []byte(c.body)) {
 			t.Errorf("explain %s with mode %s was not forwarded verbatim (status %d)", c.body, c.mode, w.Code)
+			continue
 		}
+		// The API verifies POST /explain with its own key, never the runner's.
+		checkProxySignature(t, hits[before], proxyTestExplainKey, http.MethodPost, "/explain")
 	}
 }
 
@@ -455,7 +459,7 @@ func TestProxyRunRequestsAreValidatedAndSignedOverOriginalBytes(t *testing.T) {
 		if len(hits) != i+1 || !bytes.Equal(hits[i].body, []byte(body)) {
 			t.Fatalf("valid run %d was not forwarded byte-for-byte", i)
 		}
-		checkProxySignature(t, hits[i], http.MethodPost, "/runs")
+		checkProxySignature(t, hits[i], proxyTestKey, http.MethodPost, "/runs")
 		onlyProxyHeaders(t, hits[i].header, "X-Timestamp", "X-Nonce", "X-Signature", "Content-Type")
 		if hits[i].header.Get("Content-Type") != "application/json" {
 			t.Errorf("runner Content-Type = %q", hits[i].header.Get("Content-Type"))
@@ -539,8 +543,8 @@ func TestProxySignsEachRunnerReadWithFreshNonceWithoutLeakingSecrets(t *testing.
 	if len(hits) != 2 {
 		t.Fatalf("runner hits = %d, want 2", len(hits))
 	}
-	first := checkProxySignature(t, hits[0], http.MethodGet, "/runs/"+proxyTestRun)
-	second := checkProxySignature(t, hits[1], http.MethodGet, "/runs/"+proxyTestRun)
+	first := checkProxySignature(t, hits[0], proxyTestKey, http.MethodGet, "/runs/"+proxyTestRun)
+	second := checkProxySignature(t, hits[1], proxyTestKey, http.MethodGet, "/runs/"+proxyTestRun)
 	if first == second {
 		t.Fatalf("same-second reads reused nonce %s", first)
 	}
@@ -752,6 +756,6 @@ func TestProxyStreamsRunnerFramesEarlyAndClosesUpstreamOnCancel(t *testing.T) {
 		t.Fatalf("runner stream hits = %d, want 2", len(hits))
 	}
 	for _, hit := range hits {
-		checkProxySignature(t, hit, http.MethodGet, "/runs/"+proxyTestRun+"/stream")
+		checkProxySignature(t, hit, proxyTestKey, http.MethodGet, "/runs/"+proxyTestRun+"/stream")
 	}
 }

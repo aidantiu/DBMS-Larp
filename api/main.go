@@ -18,6 +18,10 @@ import (
 	"github.com/aidantiu/DBMS-Larp/api/store"
 )
 
+// explainNonces bounds the /explain replay cache. The route allows five requests a
+// minute, so this is far above what ten minutes of retention can hold.
+const explainNonces = 10_000
+
 type config struct {
 	addr        string
 	corsOrigin  string
@@ -25,6 +29,7 @@ type config struct {
 	redisAddr   string
 	queryDir    string
 	globalMode  string
+	explainKey  []byte
 }
 
 func loadConfig() config {
@@ -35,6 +40,7 @@ func loadConfig() config {
 		redisAddr:   os.Getenv("REDIS_ADDR"),
 		queryDir:    os.Getenv("QUERY_DIR"),
 		globalMode:  os.Getenv("GLOBAL_DB_MODE"),
+		explainKey:  []byte(os.Getenv("EXPLAIN_HMAC_KEY")),
 	}
 	if cfg.addr == "" {
 		cfg.addr = ":8080"
@@ -119,7 +125,17 @@ func run() error {
 	defer messaging.Close() // runs after the server drains: flushes queued batch writes
 	messaging.RegisterRoutes(app)
 	handler.NewLeaderboard(conns, ids).RegisterRoutes(app)
-	app.Handle("POST /explain", explain.NewHandler(registry, explainer))
+	// POST /explain needs the operator gateway's signature (EXPLAIN_HMAC_KEY); without a key the route stays closed.
+	if len(cfg.explainKey) > 0 {
+		app.Handle("POST /explain", middleware.Signed(cfg.explainKey, explainNonces, time.Now)(explain.NewHandler(registry, explainer)))
+	} else {
+		log.Print("explain: EXPLAIN_HMAC_KEY not set; POST /explain answers 503")
+		app.HandleFunc("POST /explain", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": "explain signing is not configured"})
+		})
+	}
 
 	// /health skips identity so probes need no X-User-Id.
 	root := http.NewServeMux()
@@ -141,6 +157,7 @@ func run() error {
 		middleware.Logging,
 		middleware.Recovery,
 		middleware.CORS(cfg.corsOrigin),
+		middleware.Gzip,
 	)
 
 	srv := &http.Server{
