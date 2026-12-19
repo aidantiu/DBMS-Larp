@@ -28,7 +28,7 @@ func oeGame(league, gameID, date, prefix string, blueWins bool) [][]string {
 			result = "1"
 		}
 		name := prefix + string(rune('0'+i%10))
-		rows = append(rows, []string{"complete", gameID, league, date, side, "mid", name, "oe:player:" + name, result, "1900"})
+		rows = append(rows, []string{"complete", gameID, league, date, side, []string{"top", "jng", "mid", "bot", "sup"}[(i-1)%5], name, "oe:player:" + name, result, "1900"})
 	}
 	rows = append(rows,
 		[]string{"complete", gameID, league, date, "Blue", "team", "", "", "1", "1900"},
@@ -80,7 +80,7 @@ func TestLoadOracleKeepsOnlyCompleteGames(t *testing.T) {
 			t.Fatal("games are not in date order")
 		}
 	}
-	if g := d.games[0]; g.key != "LCK:G1" || g.winner != 1 || d.games[1].winner != 2 {
+	if g := d.games[0]; g.key != "LCK:2025:G1" || g.winner != 1 || d.games[1].winner != 2 {
 		t.Fatalf("first games %+v / %+v: keys or winners wrong", g, d.games[1])
 	}
 	for li, m := range d.members {
@@ -136,7 +136,7 @@ func TestRunWithOracle(t *testing.T) {
 	for _, m := range matches {
 		if m[5] == "oracles_elixir" {
 			real++
-			if m[4] != "false" || !strings.HasPrefix(m[6], "LCK:G") || m[1] != servers[0][0] {
+			if m[4] != "false" || !strings.HasPrefix(m[6], "LCK:2025:G") || m[1] != servers[0][0] {
 				t.Fatalf("real match row %v", m)
 			}
 		} else if m[4] != "true" || m[6] != "" {

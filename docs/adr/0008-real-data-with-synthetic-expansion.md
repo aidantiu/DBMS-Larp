@@ -26,8 +26,13 @@ is entirely synthetic. The real-data importer on main is
 its input files listed in [`data/raw/MANIFEST.json`](../../data/raw/MANIFEST.json).
 JC's [PR #79](https://github.com/aidantiu/DBMS-Larp/pull/79) was closed unmerged; its
 separate importer and local candidate are kept only as independent validation evidence.
-Neither replaces the deployment. Synthetic communities retain the existing parametric
-model. Game-length, streak and rating-spread calibration remains an acceptance gap.
+Neither replaces the deployment. The [hardening follow-up](../design/data-calibration.md)
+to PR #81 implements chronological empirical league-block expansion, with
+[full-size local verification](../../results/jc-calibration-2026-12-19/README.md).
+It samples source rosters, outcomes and durations jointly, replaying ratings from
+1,500. Partial blocks, reused members and inactive memberships change marginal
+rating/streak distributions; exact population fit is not claimed. Owner review
+of this method and any new Host A dataset/baseline remain acceptance steps.
 This records implementation status; it does not approve a reduction of the decision.
 
 ## Why it drifted
@@ -35,7 +40,8 @@ This records implementation status; it does not approve a reduction of the decis
 Real pro data is far smaller than 100,000 users and 500,000 matches. The synthetic
 fallback was delivered separately from real source import. JC's 19 December
 takeover records measured source counts in the data-pipeline role and report;
-empirical expansion still needs implementation or an explicit scope decision.
+the subsequent empirical expansion is implemented and measured locally, awaiting
+owner review and deployment selection.
 
 ## Decision
 
@@ -48,8 +54,9 @@ Seed volumes are 100,000 users and 500,000 matches. Data pipeline role files rec
 ## Evidence
 
 [Importer input manifest](../../data/raw/MANIFEST.json) (PR #81),
-[current report chapter](../report/data-pipeline.md), and the PR #79
+[current report chapter](../report/data-pipeline.md), the
+[empirical expansion evidence](../../results/jc-calibration-2026-12-19/README.md), and the PR #79
 [independent validation evidence](../../results/jc-pipeline-2026-12-19/README.md)
 with its [source manifest](../../results/jc-pipeline-2026-12-19/SOURCE_MANIFEST.json).
 These distinguish the main importer, the independent candidate's counts and the
-deployed fallback, and preserve the open statistical-calibration requirement.
+deployed fallback, and local empirical validation from deployed results.

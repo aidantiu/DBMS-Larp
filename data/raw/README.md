@@ -8,7 +8,13 @@ cd seeder && go run . gen --seed 42 --out /data/seed \
   --oracle "$(ls ../data/raw/*_LoL_esports_match_data_from_OraclesElixir.csv | paste -sd, -)"
 ```
 
-The seeder keeps games from 2024-01-01 to 2026-12-01 with exactly five players per side and one winning side; it prints how many games it kept and skipped. Then load with `seeder/load.sh` as for the synthetic seed. Credits: [../ATTRIBUTION.md](../ATTRIBUTION.md).
+The hardened seeder keeps complete games from 2024-01-01 to 2026-12-01
+(exclusive), with ten stable player identities, one of each role per side and
+consistent timestamp, duration, teams and winner. It writes exclusions and input
+hashes to `SOURCES.json`. An optional `--leaguepedia` cached Players JSON enables
+unambiguous page fallback; generation never fetches the network. Source season
+years may differ from calendar years. Then load into a fresh database with
+`seeder/load.sh`. Credits: [../ATTRIBUTION.md](../ATTRIBUTION.md).
 
 The committed [MANIFEST.json](MANIFEST.json) records Aidan's separate 2024/2025
 and partial 2026 mirror inputs, including source commits, SHA-256 and the
@@ -22,4 +28,7 @@ historical to PR #79. It does not establish counts or hashes for `gen --oracle`
 in PR #81. The Oracle file was renamed `oracle-2024.csv` in that independent
 cache; its bytes, source URL and checksum are recorded in the source manifest.
 Its Leaguepedia player/tournament/roster exports are bounded 500-row snapshots,
-not a complete dump. The importer in PR #81 does not consume Leaguepedia.
+not a complete dump. The original PR #81 importer did not consume Leaguepedia;
+the hardening follow-up adds the optional cache and empirical block expansion.
+Its [separate full-size evidence](../../results/jc-calibration-2026-12-19/README.md)
+verifies the same accepted real-game cohort and its newly generated CSVs.

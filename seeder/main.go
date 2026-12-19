@@ -49,6 +49,8 @@ type config struct {
 	membershipSkew, channelSkew, vocabSkew float64
 	start, end                             time.Time
 	oracle                                 []string
+	leaguepedia                            []string
+	calibration                            string
 }
 
 type server struct {
@@ -94,6 +96,8 @@ func main() {
 	out := fs.String("out", "seed-out", "output directory for CSV files")
 	scale := fs.Float64("scale", 1, "volume multiplier (1 = spec seed volumes)")
 	oracle := fs.String("oracle", "", "comma-separated Oracle's Elixir match data CSVs (real leagues, players, games)")
+	pages := fs.String("leaguepedia", "", "optional comma-separated cached Leaguepedia Players JSON files")
+	calibration := fs.String("calibration", "bootstrap", "bootstrap real chronological league histories, or none for the parametric control")
 	_ = fs.Parse(os.Args[2:])
 
 	n := func(v int) int { return max(1, int(math.Round(float64(v)**scale))) }
@@ -108,6 +112,10 @@ func main() {
 	if *oracle != "" {
 		cfg.oracle = strings.Split(*oracle, ",")
 	}
+	if *pages != "" {
+		cfg.leaguepedia = strings.Split(*pages, ",")
+	}
+	cfg.calibration = *calibration
 	if err := run(cfg); err != nil {
 		fmt.Fprintln(os.Stderr, "seeder:", err)
 		os.Exit(1)
@@ -115,13 +123,23 @@ func main() {
 }
 
 func run(cfg config) error {
+	if cfg.calibration != "" && cfg.calibration != "bootstrap" && cfg.calibration != "none" {
+		return fmt.Errorf("unknown calibration %q", cfg.calibration)
+	}
 	if err := os.MkdirAll(cfg.out, 0o755); err != nil {
 		return err
+	}
+	entries, err := os.ReadDir(cfg.out)
+	if err != nil {
+		return err
+	}
+	if len(entries) > 0 {
+		return fmt.Errorf("output directory is not empty; choose a fresh seed directory")
 	}
 	g := &seed{cfg: cfg, r: rand.New(rand.NewPCG(cfg.seed, 0x5eed))}
 	g.vocab = vocabulary(cfg.vocab)
 	if len(cfg.oracle) > 0 {
-		d, err := loadOracle(cfg.oracle, cfg.start, cfg.end)
+		d, err := loadOracleWithPages(cfg.oracle, cfg.start, cfg.end, cfg.leaguepedia)
 		if err != nil {
 			return err
 		}
@@ -133,6 +151,16 @@ func run(cfg config) error {
 			return fmt.Errorf("oracle: real data (%d players, %d leagues, %d games) exceeds the seed volumes", len(d.players), len(d.leagues), len(d.games))
 		}
 		g.real = d
+		if cfg.calibration != "none" {
+			g.cfg.start = time.UnixMilli(d.games[0].ms).UTC()
+			g.cfg.end = time.UnixMilli(d.games[len(d.games)-1].ms).UTC().Add(time.Second)
+			if g.cfg.end.Sub(g.cfg.start) < 24*time.Hour {
+				g.cfg.end = g.cfg.start.Add(24 * time.Hour)
+			}
+		}
+		if err = writeSourceReport(cfg, d); err != nil {
+			return err
+		}
 	}
 	steps := []struct {
 		name string
@@ -296,7 +324,7 @@ func (g *seed) genServers() error {
 		s := &g.servers[i]
 		s.id = id(base+int64(i)*1000, workerServer, 0)
 		if i < nLeagues {
-			s.real, s.name = true, g.real.leagues[i]
+			s.real, s.name = true, sourceDisplayName(g.real.leagues[i])
 			s.members = g.real.members[i] // user index == real player index
 		} else {
 			c := i - nLeagues // community rank keeps the power law independent of the league count
@@ -409,6 +437,10 @@ func (g *seed) genMatches() error {
 	for i := range rating {
 		rating[i] = map[int32]int{}
 	}
+	var empirical *empiricalBootstrap
+	if g.real != nil && g.cfg.calibration != "none" {
+		empirical = newEmpiricalBootstrap(g)
+	}
 	mmr := func(si int32, u int32) int {
 		if v, ok := rating[si][u]; ok {
 			return v
@@ -432,9 +464,15 @@ func (g *seed) genMatches() error {
 		s := &g.servers[m.server]
 		picked = picked[:0]
 		var rg *realGame
+		var sampled *realGame
 		if m.real >= 0 {
 			rg = &g.real.games[m.real]
 			picked = append(append(picked, rg.blue[:]...), rg.red[:]...)
+		}
+		if rg == nil && empirical != nil {
+			var mapped []int32
+			sampled, mapped = empirical.next(m.server)
+			picked = append(picked, mapped...)
 		}
 		for len(picked) < 10 {
 			u := s.members[s.chatter.Uint64()]
@@ -449,6 +487,8 @@ func (g *seed) genMatches() error {
 		winner := 2
 		if rg != nil {
 			winner = rg.winner // team 1 is blue side
+		} else if sampled != nil {
+			winner = sampled.winner
 		} else if g.r.Float64() < elo.Expected(mean(t1), mean(t2)) {
 			winner = 1
 		}
@@ -471,10 +511,18 @@ func (g *seed) genMatches() error {
 			}
 		}
 		rawDoc := map[string]any{"winner": winner, "players": players}
+		if sampled != nil {
+			rawDoc["duration_seconds"] = sampled.duration
+			rawDoc["calibration_source_game_id"] = sampled.key
+			rawDoc["calibration_block"] = empirical.states[m.server].ordinal
+			rawDoc["calibration_source_league"] = g.real.leagues[sampled.league]
+			empirical.observe(m.server, picked, winner, sampled.duration)
+		}
 		synth, source, gameKey := "true", "synthetic", ""
 		if rg != nil {
 			synth, source, gameKey = "false", "oracles_elixir", rg.key
 			rawDoc["league"], rawDoc["gameid"] = s.name, rg.gameID
+			rawDoc["duration_seconds"] = rg.duration
 		}
 		raw, err := json.Marshal(rawDoc)
 		if err != nil {
@@ -512,7 +560,13 @@ func (g *seed) genMatches() error {
 			}
 		}
 	}
-	return closeAll(nt, st)
+	if err := closeAll(nt, st); err != nil {
+		return err
+	}
+	if empirical != nil {
+		return empirical.save(rating)
+	}
+	return nil
 }
 
 func mean(v []int) float64 {
