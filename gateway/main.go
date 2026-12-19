@@ -23,6 +23,7 @@ type gateway struct {
 	sessions          *sessionStore
 	proxy, monitoring http.Handler
 	assets            *os.Root
+	pin               *sitePin // nil unless GATEWAY_SITE_PIN is set
 	closeOnce         sync.Once
 }
 
@@ -41,7 +42,14 @@ func newGateway(cfg config) (*gateway, error) {
 		_ = assets.Close()
 		return nil, fmt.Errorf("load monitoring registry: %w", err)
 	}
-	return &gateway{cfg: cfg, assets: assets, sessions: newSessionStore(8 * time.Hour),
+	sessions := newSessionStore(8 * time.Hour)
+	// TLS ends at the tunnel, so r.TLS is nil even though the browser only ever uses HTTPS.
+	sessions.secure = strings.HasPrefix(cfg.origin, "https://")
+	var pin *sitePin
+	if cfg.sitePin != "" {
+		pin = newSitePin(cfg.sitePin, sessions.secure)
+	}
+	return &gateway{cfg: cfg, assets: assets, sessions: sessions, pin: pin,
 		proxy: newProxy(cfg.apiURL, cfg.runnerURL, cfg.runnerKey, cfg.explainKey, cfg.modes, cfg.timeout), monitoring: monitoring}, nil
 }
 
@@ -55,7 +63,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-	if r.Host != strings.TrimPrefix(g.cfg.origin, "http://") {
+	if _, host, _ := strings.Cut(g.cfg.origin, "://"); r.Host != host {
 		writeFailure(w, r, http.StatusForbidden, "Untrusted gateway host.")
 		return
 	}
@@ -64,6 +72,10 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dynamic := r.URL.Path == "/session" || strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/runner/") || strings.HasPrefix(r.URL.Path, "/monitoring/")
+	if g.pin != nil && !g.pin.allowed(r) {
+		g.pin.serve(w, r, g.cfg.origin, dynamic)
+		return
+	}
 	if dynamic {
 		w.Header().Set("Cache-Control", "no-store")
 		if !trustedBrowser(r, g.cfg.origin) {

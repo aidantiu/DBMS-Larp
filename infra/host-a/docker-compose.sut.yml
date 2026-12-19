@@ -50,6 +50,43 @@ services:
       timeout: 3s
       retries: 20
 
+  # Public demo site (#93): the operator gateway and a Cloudflare Tunnel to https://dbms.ymnwri.com,
+  # behind the gateway's PIN page. start.sh enables the profile when .env sets CF_TUNNEL_TOKEN.
+  # Host networking keeps the gateway on Host A's loopback: cloudflared reaches it at 127.0.0.1:3000,
+  # and the laptop's k6 runner arrives at 127.0.0.1:7070 through infra/site/link-runner.sh (ssh -R).
+  gateway:
+    profiles: ["site"]
+    build:
+      context: ../..
+      dockerfile: gateway/Dockerfile
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      GATEWAY_ADDR: 127.0.0.1:3000
+      GATEWAY_PUBLIC_ORIGIN: https://${SITE_HOSTNAME:-dbms.ymnwri.com}
+      GATEWAY_API_URL: http://127.0.0.1:8080
+      GATEWAY_RUNNER_URL: http://127.0.0.1:7070
+      K6_RUNNER_HMAC_KEY: ${K6_RUNNER_HMAC_KEY:-}
+      EXPLAIN_HMAC_KEY: ${EXPLAIN_HMAC_KEY:-}
+      GATEWAY_SITE_PIN: ${SITE_PIN:-}
+      GRAFANA_URL: ${GRAFANA_URL:-}
+      GRAFANA_TOKEN: ${GRAFANA_TOKEN:-}
+    cpus: 0.2
+    mem_limit: 128m
+    memswap_limit: 128m
+
+  cloudflared:
+    profiles: ["site"]
+    image: cloudflare/cloudflared:2026.12.2
+    command: ["tunnel", "--no-autoupdate", "run"]
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TUNNEL_TOKEN: ${CF_TUNNEL_TOKEN:-}
+    cpus: 0.2
+    mem_limit: 128m
+    memswap_limit: 128m
+
   go-api:
     # Starts once api/ exists: `docker compose --profile app up -d`.
     profiles: ["app"]

@@ -12,6 +12,7 @@ import (
 
 type config struct {
 	addr, origin, webDir, registryPath string
+	sitePin                            string
 	apiURL, runnerURL, monitoringURL   *url.URL
 	runnerKey, explainKey              []byte
 	grafanaToken                       string
@@ -47,6 +48,23 @@ func configFromEnv(lookup func(string) (string, bool)) (config, error) {
 		browserHost = strings.TrimSuffix(browserHost, ":80")
 	}
 	cfg.origin = "http://" + browserHost
+	// Behind a TLS tunnel (cloudflared on the same host) the browser sees one public HTTPS origin. The listener
+	// stays on loopback; only that exact origin and its Host are then accepted, never the loopback one as well.
+	if public := get("GATEWAY_PUBLIC_ORIGIN", ""); public != "" {
+		u, err := url.Parse(public)
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Opaque != "" ||
+			(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery {
+			return config{}, fmt.Errorf("GATEWAY_PUBLIC_ORIGIN must be an https origin with no path, query or credentials")
+		}
+		cfg.origin = "https://" + strings.ToLower(u.Host)
+	}
+	// A shared PIN in front of the public site; only meaningful with a public origin.
+	if pin, _ := lookup("GATEWAY_SITE_PIN"); pin != "" {
+		if !strings.HasPrefix(cfg.origin, "https://") || len(pin) < 6 {
+			return config{}, fmt.Errorf("GATEWAY_SITE_PIN needs GATEWAY_PUBLIC_ORIGIN and at least 6 characters")
+		}
+		cfg.sitePin = pin
+	}
 	key, _ := lookup("K6_RUNNER_HMAC_KEY")
 	cfg.runnerKey = []byte(key)
 	if len(cfg.runnerKey) == 0 {

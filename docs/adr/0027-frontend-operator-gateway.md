@@ -114,6 +114,10 @@ Resolved by [Aidan's explicit 18 December acceptance](https://github.com/aidanti
 | Streaming | CSRF-bearing fetch stream, disconnect/reconnect, completed runs and missing final events handled without fabricated metrics or resumed-event claims |
 | Benchmark separation | k6 still calls Host A directly; client p95 is not labelled as server p95; no gateway overhead enters the declared server-side gate |
 
+## Amendment: public demo site (proposed, #93)
+
+For the demo, Aidan asked for the console at `https://dbms.ymnwri.com` ([#93](https://github.com/aidantiu/DBMS-Larp/issues/93)). The [public demo site](../../infra/site/README.md) runs this gateway on Host A behind a Cloudflare Tunnel, open to anyone who knows a shared PIN (Aidan's choice). `GATEWAY_PUBLIC_ORIGIN` makes that HTTPS origin the only accepted Host/Origin; the listener stays on loopback, Fetch-Metadata, session and CSRF rules are unchanged, and cookies are always `Secure`. `GATEWAY_SITE_PIN` puts a PIN page in front of every page and route, limited to 10 attempts per minute in total. The k6 runner stays on the laptop and reaches Host A's loopback through `ssh -R`, so the runner is still never exposed. This widens the browser boundary from one laptop to anyone with the PIN, who can start load tests, send messages, record matches and run EXPLAIN on Host A, so it needs Xian's security sign-off before the demo.
+
 ## Consequences
 
 The additional local Go service keeps browser-held secrets and cross-origin runner access out of the operator demo while leaving Host A unchanged. Its [startup/configuration guide](../../gateway/README.md) describes the built assets, shared dashboard registry, exact loopback origin and existing API/runner prerequisites. Discovery reads remain outside the measured workload. Local service tests do not prove Host A deployment, a full-data benchmark, feature freeze or rehearsals.
