@@ -74,6 +74,7 @@ type sessionStore struct {
 	mu       sync.RWMutex
 	sessions map[[sha256.Size]byte]*operatorSession
 	closed   bool
+	secure   bool // public HTTPS origin behind a tunnel: always mark the cookie Secure
 }
 
 // newSessionStore returns a store whose sessions expire ttl after creation.
@@ -107,13 +108,13 @@ func (s *sessionStore) Bootstrap(w http.ResponseWriter, r *http.Request, modes [
 			return
 		}
 		// No Expires/Max-Age: server-side expiry and revocation are authoritative.
-		// Loopback HTTP: Secure is set only under TLS, or the browser would drop the cookie; HttpOnly and SameSite=Strict always.
+		// Loopback HTTP: Secure only under TLS or a public HTTPS origin, or the browser would drop the cookie; HttpOnly and SameSite=Strict always.
 		http.SetCookie(w, &http.Cookie{ // #nosec G124
 			Name:     sessionCookieName,
 			Value:    id,
 			Path:     "/",
 			HttpOnly: true,
-			Secure:   r.TLS != nil,
+			Secure:   r.TLS != nil || s.secure,
 			SameSite: http.SameSiteStrictMode,
 		})
 	}
@@ -145,14 +146,14 @@ func (s *sessionStore) Logout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.forget(sess)
-	// Loopback HTTP: Secure is set only under TLS, or the browser would drop the cookie; HttpOnly and SameSite=Strict always.
+	// Loopback HTTP: Secure only under TLS or a public HTTPS origin, or the browser would drop the cookie; HttpOnly and SameSite=Strict always.
 	http.SetCookie(w, &http.Cookie{ // #nosec G124
 		Name:     sessionCookieName,
 		Value:    "",
 		Path:     "/",
 		MaxAge:   -1,
 		HttpOnly: true,
-		Secure:   r.TLS != nil,
+		Secure:   r.TLS != nil || s.secure,
 		SameSite: http.SameSiteStrictMode,
 	})
 	w.Header().Set("Cache-Control", "no-store")

@@ -41,7 +41,10 @@ func newGateway(cfg config) (*gateway, error) {
 		_ = assets.Close()
 		return nil, fmt.Errorf("load monitoring registry: %w", err)
 	}
-	return &gateway{cfg: cfg, assets: assets, sessions: newSessionStore(8 * time.Hour),
+	sessions := newSessionStore(8 * time.Hour)
+	// TLS ends at the tunnel, so r.TLS is nil even though the browser only ever uses HTTPS.
+	sessions.secure = strings.HasPrefix(cfg.origin, "https://")
+	return &gateway{cfg: cfg, assets: assets, sessions: sessions,
 		proxy: newProxy(cfg.apiURL, cfg.runnerURL, cfg.runnerKey, cfg.explainKey, cfg.modes, cfg.timeout), monitoring: monitoring}, nil
 }
 
@@ -55,7 +58,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-	if r.Host != strings.TrimPrefix(g.cfg.origin, "http://") {
+	if _, host, _ := strings.Cut(g.cfg.origin, "://"); r.Host != host {
 		writeFailure(w, r, http.StatusForbidden, "Untrusted gateway host.")
 		return
 	}

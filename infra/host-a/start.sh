@@ -10,6 +10,8 @@ fi
 
 profiles=()
 [[ -f ../../api/Dockerfile ]] && profiles=(--profile app)
+# Public demo site (#93): only when the tunnel token is configured.
+grep -q '^CF_TUNNEL_TOKEN=.' .env && profiles+=(--profile site)
 
 docker compose -f docker-compose.sut.yml "${profiles[@]}" up -d --build --remove-orphans
 docker compose -f docker-compose.sut.yml "${profiles[@]}" ps
