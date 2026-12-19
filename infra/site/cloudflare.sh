@@ -9,7 +9,9 @@
 set -euo pipefail
 
 if [[ -z ${CLOUDFLARE_API_TOKEN:-} ]]; then
-  CLOUDFLARE_API_TOKEN=$(sed -n 's/^oauth_token = "\(.*\)"/\1/p' "$HOME/Library/Preferences/.wrangler/config/default.toml" "$HOME/.config/.wrangler/config/default.toml" 2>/dev/null | head -1)
+  # Wrangler keeps its config in one of these, depending on the OS; the other is usually missing.
+  CLOUDFLARE_API_TOKEN=$(cat "$HOME/Library/Preferences/.wrangler/config/default.toml" "$HOME/.config/.wrangler/config/default.toml" 2>/dev/null |
+    sed -n 's/^oauth_token = "\(.*\)"/\1/p' | head -1 || true)
 fi
 : "${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN or run npx wrangler login}"
 : "${CLOUDFLARE_ACCOUNT_ID:?set CLOUDFLARE_ACCOUNT_ID}"

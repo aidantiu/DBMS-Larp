@@ -123,6 +123,9 @@ func TestGatewaySitePin(t *testing.T) {
 	}
 	if w := request(http.MethodGet, "/admin", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `action="/site-login"`) || strings.Contains(w.Body.String(), "Local operator") {
 		t.Fatalf("page without pass must be the PIN form, not the app: %d", w.Code)
+	} else if got := w.Header().Get("Referrer-Policy"); got != "same-origin" {
+		// no-referrer makes browsers post the form with "Origin: null", which the login rejects.
+		t.Fatalf("PIN page Referrer-Policy = %q, want same-origin", got)
 	}
 	if w := request(http.MethodGet, "/assets/app.js", ""); strings.Contains(w.Body.String(), "console.log") {
 		t.Fatal("asset served without pass")
