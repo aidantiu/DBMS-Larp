@@ -446,7 +446,9 @@ export interface paths {
          *     mixed-traffic, mode1, ladder 25,50,100,200, 30s per rung. A step A1..A10
          *     sends mixed-traffic with that step as mode_or_step: A1-A3 on the 25..200
          *     ladder, A4-A10 on the 100..1000 ladder (web/src/features/demo/presets.ts).
-         *     A step must be in GATEWAY_API_MODES. Not retried automatically.
+         *     A step must be in GATEWAY_API_MODES. "rush" is a show run, not evidence:
+         *     chat-rush, mode2, ladder 50,100,200 messages/s into the first load-test
+         *     server's hot channel, 30s per rung. Not retried automatically.
          *
          *     Steps never restore anything: they run on Host A's current database.
          *     For modes 1 and 2 with the Host A switch on (db_switch), the server answers 202 at once
@@ -1468,7 +1470,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    mode: "1" | "2" | "A1" | "A1b" | "A2" | "A3" | "A4" | "A5" | "A6" | "A7" | "A8" | "A8b" | "A10";
+                    mode: "1" | "2" | "A1" | "A1b" | "A2" | "A3" | "A4" | "A5" | "A6" | "A7" | "A8" | "A8b" | "A10" | "rush";
                 };
             };
         };
