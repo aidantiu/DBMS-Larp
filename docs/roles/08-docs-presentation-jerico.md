@@ -2,7 +2,7 @@
 owner: Jerico
 status: Accepted
 spec_version: 2
-last_updated: 2026-12-14
+last_updated: 2026-12-19
 ---
 
 # 08 Documentation and presentation: Jerico
@@ -66,13 +66,13 @@ Joshua selected the team's 19 December delivery package on 14 December: report, 
 
 ## Tasks by phase
 
-- [ ] Mon 14 Dec: convert this spec to Markdown; set up lint and link checks
-- [ ] Tue 15 Dec: first progress note; report outline
-- [ ] Wed 16 Dec: report chapters 1 to 3
-- [ ] Thu 17 Dec: charts from the first results
-- [ ] Fri 18 Dec: report chapters 4 to 7 and the deck; rehearsal 1; record the fallback video
+- [x] Mon 14 Dec: convert this spec to Markdown; set up lint and link checks. Every doc is in `docs/` with front matter, and [the docs workflow](../../.github/workflows/docs.yml) runs `markdownlint` and an offline link check on every pull request.
+- [ ] Tue 15 Dec: first progress note; report outline. The outline was replaced by the report's 11 sections on 19 December. Progress notes were not kept from 15 to 18 December; the [first note](../progress/2026-12-19.md) is dated 19 December.
+- [ ] Wed 16 Dec: report chapters 1 to 3. Drafted on 19 December as sections of the report site.
+- [ ] Thu 17 Dec: charts from the first results. The report draws its throughput table and bars from [the final results](../../results/final/SUMMARY.md).
+- [ ] Fri 18 Dec: report chapters 4 to 7 and the deck; rehearsal 1; record the fallback video. Report sections drafted on 19 December; deck and demo [outline](../report/presentation-outline.md) drafted; rehearsals and recording not done.
 - [ ] Sat 19 Dec: rehearsal 2; deliver
-- [ ] Daily: progress note and ADR index check
+- [ ] Daily: progress note and ADR index check. ADR index checked on 19 December: ADR-0030 added.
 
 ## Risks and open questions
 
