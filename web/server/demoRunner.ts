@@ -8,7 +8,7 @@ import { DEMO_PRESETS, isDemoMode } from '../src/features/demo/presets.ts';
 import { HostSwitch, hostAFromEnv, otherHostAUsers, sshRestore } from './hostSwitch.ts';
 
 // Fixed-route runner control for the /demo page (#58), served by the Vite dev and preview
-// servers on Aidan's laptop until the ADR-0027 gateway takes over. The browser chooses one of
+// servers on Aidan's laptop; the gateway serves the same routes on the public site (gateway/demo.go). The browser chooses one of
 // the two rehearsed presets by mode; this side builds the runner body and signs it with the
 // runner's three-header HMAC (loadtest/runner/README.md). The key never leaves this process.
 // Only loopback clients on a loopback Host may use these routes, so `vite preview --host

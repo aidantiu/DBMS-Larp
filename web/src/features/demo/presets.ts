@@ -1,5 +1,6 @@
 // The two rehearsed load tests the /demo page can start (#58, #64). The browser names a mode;
-// the demo server (server/demoRunner.ts) sends exactly this body to the runner, so a click can
+// the demo server (server/demoRunner.ts, and gateway/demo.go on the public site, which copies these
+// bodies) sends exactly this body to the runner, so a click can
 // start nothing else. No DOM or Node APIs: both sides import this module.
 
 export type DemoMode = '1' | '2';

@@ -54,9 +54,11 @@ tags:
       address and any Grafana Viewer token stay server-side.
   - name: Demo runner
     description: |
-      Loopback-only runner control for the /demo page (#58): two fixed presets,
-      run status, the k6 metric stream and cancel. Served by the Vite dev and
-      preview servers on the load-test laptop until this gateway exists.
+      Runner control for the /demo page (#58): two fixed presets, run status,
+      the k6 metric stream and cancel. Served by the Vite dev and preview
+      servers on the load-test laptop (loopback only, with the Host A database
+      switch) and by this gateway on the public site (site PIN and same-origin
+      Fetch Metadata, no database switch).
 paths:
   /session:
     get:
@@ -506,11 +508,12 @@ paths:
       tags: [Demo runner]
       summary: Whether load-test control is configured on this server
       description: |
-        The /demo page's runner routes (#58). Every /demo-runner route accepts
-        only a loopback client on a loopback Host (localhost, 127.0.0.1, [::1]),
-        refuses cross-site Fetch Metadata, and requires POSTs to carry JSON and an
-        Origin equal to the page. The server holds K6_RUNNER_HMAC_KEY and signs
-        each upstream runner request with a fresh nonce.
+        The /demo page's runner routes (#58). On the Vite server every
+        /demo-runner route accepts only a loopback client on a loopback Host
+        (localhost, 127.0.0.1, [::1]). The gateway instead requires the site PIN
+        (when set) and a same-origin browser request. Both refuse cross-site
+        Fetch Metadata, accept no body beyond {"mode"}, hold K6_RUNNER_HMAC_KEY
+        and sign each upstream runner request with a fresh nonce.
       security: []
       responses:
         '200':
@@ -527,7 +530,7 @@ paths:
                     type: boolean
                     description: |
                       Whether a start first restores Host A to the mode's snapshot (#64).
-                      Off with DEMO_DB_SWITCH=off.
+                      Off with DEMO_DB_SWITCH=off, and always off on the gateway.
         '403':
           $ref: '#/components/responses/Failure'
   /demo-runner/runs:
@@ -596,7 +599,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DemoSwitch'
         '404':
-          description: The switch is off (DEMO_DB_SWITCH=off).
+          description: The switch is off (DEMO_DB_SWITCH=off, or served by the gateway).
           content:
             application/json:
               schema:
