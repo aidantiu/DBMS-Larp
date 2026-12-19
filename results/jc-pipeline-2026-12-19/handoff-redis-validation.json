@@ -1,0 +1,15 @@
+{
+    "ratings":  804696,
+    "ratings_sha256":  "f311adfb6ecd9e3c1ace09aeb6d103d870b0bc374aa6a6810a53c50e6c3f5dfa",
+    "servers":  1000,
+    "writers_quiescent":  true,
+    "local_sync_seconds":  8.647,
+    "audit":  {
+                  "checked_ratings":  804696,
+                  "method":  "every PostgreSQL row compared with Redis ZSCORE and ZREVRANK; SQL row_number ordered by mmr DESC,user_id DESC",
+                  "mismatches":  0,
+                  "servers":  1000,
+                  "writers":  "stopped; offline audit",
+                  "local_audit_seconds":  5.05
+              }
+}

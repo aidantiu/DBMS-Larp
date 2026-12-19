@@ -2,7 +2,7 @@
 owner: Ethan
 status: Accepted
 spec_version: 2
-last_updated: 2026-12-14
+last_updated: 2026-12-19
 ---
 
 # 04 Data pipeline: Ethan
@@ -58,15 +58,55 @@ Turn real League of Legends pro results into a reproducible 5M-row data set, so 
 
 ## Tasks by phase
 
-- [ ] Mon 14 Dec: fetch raw data, write the manifest, normalize to staging CSVs
+- [ ] Mon 14 Dec: cache sources, write SHA-256 manifest and normalize real data to paired staging CSVs (main's importer is PR #81; JC's PR #79 candidate, closed unmerged, is validation evidence only)
 - [ ] Tue 15 Dec: Elo replay, synthetic expansion, messages, load both schemas unthrottled with Aidan, then `seeder bloat`
 - [ ] Wed 16 Dec: fix seed issues; record real-data counts below
-- [ ] Thu 17 Dec: Redis bootstrap command
-- [ ] Fri 18 Dec: data chapter input for Jerico
+- [x] Thu 17 Dec deliverable, implemented by JC on 19 Dec: Redis bootstrap command with unit and PostgreSQL integration coverage; deployment/Mode 3 acceptance remains separate
+- [x] Fri 18 Dec deliverable, drafted by JC on 19 Dec: [data chapter input for Jerico](../report/data-pipeline.md), awaiting report/owner review
 
 ## Real-data counts
 
-To fill in during Phase 2: real games, players, teams, leagues, date range.
+Main's PR #81 importer has no recorded counts yet: run `seeder gen --oracle` on the
+files in [`data/raw/MANIFEST.json`](../../data/raw/MANIFEST.json) and record its
+kept/skipped output here.
+
+For comparison only, JC's 19 December PR #79 candidate (closed unmerged, different
+importer and input) contains **8,619 real games, 2,837 players,
+455 source teams and 49 leagues**, spanning **2024-01-05T14:08:39Z** to
+**2024-12-08T09:03:13Z**. There are 4,425 player/league memberships and ratings.
+It excludes 1,596 source games: 1,388 incomplete, 207 missing stable player IDs,
+and one invalid team/winner case. The separate Elo reference agrees on every
+accepted game, including a seeded 1,000-game sample. Repeating the real import
+produced identical hashes for all eleven CSVs.
+
+These counts describe the new local candidate, not Aidan's deployed entirely
+synthetic fallback from [PR #61](https://github.com/aidantiu/DBMS-Larp/pull/61).
+The [source manifest](../../results/jc-pipeline-2026-12-19/SOURCE_MANIFEST.json),
+[attribution](../../data/ATTRIBUTION.md) and
+[report chapter](../report/data-pipeline.md) preserve the distinction.
+
+### Takeover implementation and acceptance
+
+The [seeder README](../../seeder/README.md) documents the current canonical path:
+Aidan's PR #81 `gen --oracle` and `load.sh`, plus JC's `redis-sync --quiescent`,
+read-only Redis audit, k6 export and dedicated PostgreSQL-backed CI. The independent
+import/compose/transactional-load implementation from PR #79 is preserved there
+as auditable evidence; it is not merged into this follow-up.
+
+The measured candidate above was produced by that independent implementation.
+Its 100,000 users, 1,000 servers, 500,000 matches and four million pre-bloat
+messages must not be assigned to PR #81 outputs, whose identity/filtering and
+membership rules differ. Full local post-bloat equality passed, with 3,599,385
+live messages and 33.26% estimated raw-message dead tuples. Every one of 804,696
+Redis scores and SQL-ordered ranks matched, across 1,000 servers.
+
+The application schema has no team table or synthetic flag on every physical
+table; dependent-row provenance is documented in the report. Empirical game-length,
+streak and rating-spread calibration remains unimplemented in both paths. It
+requires implementation or an explicit scope decision before full acceptance.
+
+Source/licensing approval, an independent recorded review of JC-authored PR #55,
+and any Host A seed selection/new physical baseline remain owner actions.
 
 ## Risks and open questions
 

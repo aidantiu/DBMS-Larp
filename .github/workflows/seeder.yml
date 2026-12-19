@@ -1,0 +1,42 @@
+name: seeder
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths: ["seeder/**", "api/elo/**", "api/snowflake/**", "db/**", ".github/workflows/seeder.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.12-alpine
+        env:
+          POSTGRES_USER: seed_test
+          POSTGRES_PASSWORD: local-test-only
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U seed_test -d postgres"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://seed_test:local-test-only@127.0.0.1:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          check-latest: true
+          cache: false
+      - name: Format and vet
+        working-directory: seeder
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+      - name: Oracle CSV generation and Redis bootstrap (race detector)
+        working-directory: seeder
+        run: go test -race -count=1 -v ./...
