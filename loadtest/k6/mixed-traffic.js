@@ -7,7 +7,7 @@
 // Shares: page 55%, history 15%, send 15%, leaderboard 8%, search 4%, match 3%.
 import {
   base, data, offsetPaging, scenarios, thresholds, SLO, summaryTrendStats, zipf, pick, ok,
-  http_get, http_post, matchBody,
+  http_get, http_post, matchBody, chatLine,
 } from './lib/common.js';
 
 export const options = {
@@ -37,7 +37,7 @@ export default function () {
       : `${base}/channels/${channel}/messages?limit=50${cursors[channel] ? `&before=${cursors[channel]}` : ''}`;
     ok(http_get(url, user, 'history'), 'history');
   } else if (r < 0.85) {
-    const res = http_post(`${base}/channels/${channel}/messages`, { content: `k6 says gg ${Date.now()}` }, user, 'send_message');
+    const res = http_post(`${base}/channels/${channel}/messages`, { content: chatLine() }, user, 'send_message');
     ok(res, 'send_message', [201]);
   } else if (r < 0.93) {
     ok(http_get(`${base}/servers/${server.id}/leaderboard?limit=100`, user, 'leaderboard'), 'leaderboard');
