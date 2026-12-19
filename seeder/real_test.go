@@ -158,3 +158,33 @@ func TestRunWithOracle(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadOracleOverlappingFiles(t *testing.T) {
+	g1 := oeGame("LCK", "G1", "2025-03-01 08:00:00", "a", true)
+	g2 := oeGame("LCK", "G2", "2025-03-03 08:00:00", "a", false)
+	first := writeOE(t, append(append([][]string{}, g1...), g2...))
+	second := writeOE(t, g2) // G2 exported again in the next yearly file
+	d, err := loadOracle([]string{first, second}, testStart, testEnd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.games) != 2 || d.skipped != 0 {
+		t.Fatalf("games=%d skipped=%d; want 2, 0", len(d.games), d.skipped)
+	}
+
+	conflict := oeGame("LCK", "G2", "2025-03-03 08:00:00", "a", false)
+	conflict[0][6] = "z9" // a different player in the overlapping copy
+	conflict[0][7] = "oe:player:z9"
+	d, err = loadOracle([]string{first, writeOE(t, conflict)}, testStart, testEnd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.games) != 1 || d.skipped != 1 {
+		t.Fatalf("conflicting copy: games=%d skipped=%d; want 1, 1", len(d.games), d.skipped)
+	}
+
+	same := filepath.Dir(first) + "/./" + filepath.Base(first) // same file, different spelling
+	if _, err := loadOracle([]string{first, same}, testStart, testEnd); err == nil || !strings.Contains(err.Error(), "listed twice") {
+		t.Fatalf("err = %v; want listed-twice error", err)
+	}
+}
