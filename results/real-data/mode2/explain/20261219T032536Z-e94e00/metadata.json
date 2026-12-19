@@ -1,0 +1,9 @@
+{
+  "commit": "e7ef55fcff71f38a60965e85811522fad1a8fd44",
+  "worktree_dirty": false,
+  "step": "A11",
+  "run_id": "20261219T032536Z-e94e00",
+  "baseline_checksum": "7909bd892fdf26ef1556ff6c73040dcdc11348469ad85080b409919c63268a4f  cluster.tar",
+  "query_count": 24,
+  "explain_timeout_ms": 30000
+}
