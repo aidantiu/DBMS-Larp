@@ -16,6 +16,8 @@ No Host A access, raw-evidence modification or benchmark rerun occurred.
 - [Full structural audit](plan-audit.json) and [all-plan table](plan-audit.md)
 - [Selected plan/workload/monitoring extraction](measured-review.json)
 - [Extraction script](extract-review.mjs)
+- [Presenter script and Q&A](../../docs/report/jc-sql-presenter-handoff.md)
+- [Written report-review status](../../docs/reviews/2026-12-19-jc-report-review.md)
 
 Fourteen ablation captures contain 318 plans across all 13 steps. The auditor
 exits 2 because A0 mixed-traffic/A1 captures are dirty and source commits differ.

@@ -90,7 +90,8 @@ A1/A4/A10 include API behavior that SQL plans alone cannot measure. A11 without
 the later changes has a p95-based 200 RPS knee; p99 was not recorded for that
 ablation, as the generated report explicitly notes.
 
-The separate Mode 2 build `9e9829b` includes pool 16 and unmerged gzip PR #74.
+The separate Mode 2 build `9e9829b` includes pool 16 and then-unmerged gzip PR #74
+(now merged). Its recorded build identity remains the experiment's provenance.
 At 300 offered RPS it serves 299.5 RPS with server p95 71.9 ms / p99 211.2 ms;
 400 RPS fails at p95 4,920.3 ms / p99 6,306.4 ms. The recorded knee is 300 and
 ADR-0030's 70% fallback is 210 RPS. These observations do not isolate gzip from
@@ -121,3 +122,7 @@ The local migration timings in JC's other bundle belong to a different machine
 and dataset and cannot fill those fields. Aidan supplies missing operational
 evidence or explicitly records the limitation; Jerico can use this measured
 chapter now with these qualifications. Issue #20 remains open for acceptance.
+
+The [presenter handoff](jc-sql-presenter-handoff.md) provides a short script and
+Q&A. The [asynchronous review record](../reviews/2026-12-19-jc-report-review.md)
+separates completed source checks from the pending assembled report/deck review.
