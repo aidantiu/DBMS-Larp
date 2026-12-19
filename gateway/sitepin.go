@@ -127,9 +127,9 @@ var sitePinTemplate = template.Must(template.New("pin").Parse(`<!doctype html>
 <style>
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:#2b2d31;color:#f2f3f5;font:16px system-ui,sans-serif}
-form{background:#313338;border:1px solid #3f4147;border-radius:12px;padding:28px;width:min(320px,90vw);display:grid;gap:12px}
+form{background:#313338;border:1px solid #3f4147;border-radius:12px;padding:28px;width:min(320px,90vw);display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 h1{margin:0;font-size:20px} p{margin:0;color:#b5bac1;font-size:14px} .error{color:#f38b8b}
-input{font:inherit;font-size:22px;letter-spacing:.3em;text-align:center;padding:10px;border-radius:8px;border:1px solid #4e5058;background:#1e1f22;color:inherit}
+input{width:100%;font:inherit;font-size:22px;letter-spacing:.3em;text-align:center;padding:10px;border-radius:8px;border:1px solid #4e5058;background:#1e1f22;color:inherit}
 button{font:inherit;padding:10px;border:0;border-radius:8px;background:#5865f2;color:#fff;cursor:pointer}
 </style></head><body>
 <form method="post" action="/site-login">
