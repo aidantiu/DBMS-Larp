@@ -59,9 +59,18 @@ describe('demo runner proxy', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it('accepts only mode 1 or 2 and well-formed run IDs', async () => {
+  it('starts an ablation step at once on the runner even when the Host A switch is on', async () => {
     const fetchImpl = fakeRunner();
-    for (const body of ['{"mode":"3"}', '{"preset":"smoke"}', 'not json']) {
+    const begin = vi.fn();
+    const result = await handleDemo('POST', url('/demo-runner/runs'), page, '127.0.0.1', '{"mode":"A4"}', runner, fetchImpl, { begin } as never);
+    expect(result).toEqual({ status: 201, body: { id: '20261219T090000Z-abcdef' } });
+    expect(begin).not.toHaveBeenCalled();
+    expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body))).toEqual({ preset: 'mixed-traffic', mode_or_step: 'A4', rate_ladder: [100, 200, 400, 600, 800, 1000], duration: '30s' });
+  });
+
+  it('accepts only known modes and well-formed run IDs', async () => {
+    const fetchImpl = fakeRunner();
+    for (const body of ['{"mode":"3"}', '{"mode":"A0"}', '{"mode":"A9"}', '{"mode":"toString"}', '{"preset":"smoke"}', 'not json']) {
       expect((await handleDemo('POST', url('/demo-runner/runs'), page, '127.0.0.1', body, runner, fetchImpl))?.status).toBe(400);
     }
     expect((await handleDemo('GET', url('/demo-runner/runs/..%2Fx'), page, '127.0.0.1', '', runner, fetchImpl))?.status).toBe(400);

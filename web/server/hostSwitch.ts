@@ -1,7 +1,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { createReadStream } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { DEMO_PRESETS, warmUpRequest, type DemoMode, type DemoPreset, type SwitchPhase, type SwitchState } from '../src/features/demo/presets.ts';
+import { SWITCH_PRESETS, warmUpRequest, type DemoPreset, type DemoSnapshot, type SwitchMode, type SwitchPhase, type SwitchState } from '../src/features/demo/presets.ts';
 
 // Before / After database switch for the /demo buttons (#64). One click restores Host A to the
 // physical state that matches the mode (loadtest/pg-snapshot.sh, the same helper run-step.sh uses),
@@ -34,10 +34,10 @@ export class HostSwitch {
   current(): SwitchState { return { ...this.state }; }
 
   /** Starts the restore → warm-up → ladder flow in the background; 202 with the state, or 409. */
-  async begin(mode: DemoMode): Promise<RunnerReply> {
+  async begin(mode: SwitchMode): Promise<RunnerReply> {
     if (ACTIVE[this.state.phase]) return { status: 409, body: { error: `Host A is already switching (${this.state.phase} ${this.state.snapshot}).`, switch: this.current() } };
     // Claim the switch before awaiting, so a second click cannot slip in.
-    const preset = DEMO_PRESETS[mode];
+    const preset = SWITCH_PRESETS[mode];
     this.set({ phase: 'restoring', mode, snapshot: preset.snapshot, run_id: null, detail: null, error: null });
     const other = await this.deps.busy().catch(() => null);
     if (other) {
@@ -61,7 +61,7 @@ export class HostSwitch {
     throw new Error(`The runner refused the ${what}: ${errorText(reply.body, `HTTP ${reply.status}`)}`);
   }
 
-  private async flow(preset: DemoPreset) {
+  private async flow(preset: DemoPreset & { snapshot: DemoSnapshot }) {
     try {
       await this.deps.restore(preset.snapshot, line => this.set({ detail: line }));
       this.set({ phase: 'warming', detail: null });

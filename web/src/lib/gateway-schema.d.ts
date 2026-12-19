@@ -440,13 +440,16 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Start one of the two rehearsed demo presets
-         * @description The browser names a mode only. Mode 2 (After) sends mixed-traffic, mode2,
-         *     ladder 100,200,400,600,800,1000, 30s per rung; Mode 1 (Before) sends
-         *     mixed-traffic, mode1, ladder 25,50,100,200, 30s per rung
-         *     (web/src/features/demo/presets.ts). Not retried automatically.
+         * Start one of the fixed demo presets (A0, an ablation step, or A11)
+         * @description The browser names a mode only. Mode 2 (After, A11) sends mixed-traffic, mode2,
+         *     ladder 100,200,400,600,800,1000, 30s per rung; Mode 1 (Before, A0) sends
+         *     mixed-traffic, mode1, ladder 25,50,100,200, 30s per rung. A step A1..A10
+         *     sends mixed-traffic with that step as mode_or_step: A1-A3 on the 25..200
+         *     ladder, A4-A10 on the 100..1000 ladder (web/src/features/demo/presets.ts).
+         *     A step must be in GATEWAY_API_MODES. Not retried automatically.
          *
-         *     With the Host A switch on (db_switch), the server answers 202 at once
+         *     Steps never restore anything: they run on Host A's current database.
+         *     For modes 1 and 2 with the Host A switch on (db_switch), the server answers 202 at once
          *     and, in the background, restores Host A to the mode's snapshot
          *     (Before: baseline, After: prepared-A11) with loadtest/pg-snapshot.sh,
          *     runs a discarded 30 s warm-up, then starts the ladder. Follow it with
@@ -1465,7 +1468,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    mode: "1" | "2";
+                    mode: "1" | "2" | "A1" | "A1b" | "A2" | "A3" | "A4" | "A5" | "A6" | "A7" | "A8" | "A8b" | "A10";
                 };
             };
         };
