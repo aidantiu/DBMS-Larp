@@ -210,7 +210,13 @@ function Sidebar({ title, server, children }: { title: string; server?: Server; 
   // Desktop: the top-left of the rounded container. Its border sits inside the 220px box so chat starts exactly at its right edge.
   return <aside className={`flex min-h-0 min-w-0 flex-1 flex-col min-[821px]:rounded-tl-xl min-[821px]:border-t min-[821px]:border-l ${colors.sidebar} ${colors.border}`} aria-label="Server navigation">
     <header className={`flex h-12 shrink-0 items-center border-b px-4 ${colors.border}`}><h2 className={`m-0 min-w-0 truncate text-[16px] leading-5 font-semibold tracking-[0] ${colors.ink}`}>{title}</h2></header>
-    <div className={`min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-4 ${thinScroll}`}>{children}</div>
+    <div className={`flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2 pt-2 pb-4 ${thinScroll}`}>
+      {children}
+      <footer aria-label="Data attribution" className={`mt-auto px-2 text-[11px] leading-4 ${colors.muted}`}>
+        Data: <a className="hover:underline" href="https://oracleselixir.com/" target="_blank" rel="noreferrer">Oracle’s Elixir</a>
+        {' · '}<a className="hover:underline" href="https://lol.fandom.com/" target="_blank" rel="noreferrer">Leaguepedia</a>
+      </footer>
+    </div>
     <Profile server={server} />
   </aside>;
 }

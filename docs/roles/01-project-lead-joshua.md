@@ -2,7 +2,7 @@
 owner: Joshua
 status: Accepted
 spec_version: 2
-last_updated: 2026-12-18
+last_updated: 2026-12-19
 ---
 
 # 01 Project lead: Joshua
@@ -77,13 +77,13 @@ Validate both drafts with `npx --yes @redocly/cli@2.91.0 lint api/openapi.yaml a
 - **Must:** Modes 1 and 2, the active ablation ladder through A11, the real-data seed, timing and EXPLAIN, minimal admin, core app, report and presentation. Include A1b and A8b; skip A9 under [ADR-0019](../adr/0019-host-a-azure-d4as-v5.md).
 - **Should:** Mode 3/A12/A13, guild-search UI and Jump to Oldest. They must not delay Must work or become required acceptance criteria for Modes 1 and 2 ([ADR-0011](../adr/0011-scope-cut-for-deadline.md)). Guild search still belongs to the measured API workload even when its UI is deferred.
 - **Cut:** reactions, presence, chat SSE, embedded Grafana and managed Postgres. Runner metric SSE is not the cut chat-delivery feature.
-- Benchmark acceptance uses [ADR-0025](../adr/0025-realistic-latency-targets.md), not superseded ADR-0003. If Wednesday's exit check fails, cut Should work in the documented order and record each actual cut; retain the measured-knee fallback rather than inventing a passing result.
+- Benchmark acceptance uses [ADR-0030](../adr/0030-slo-p95-200-p99-400.md), which amends ADR-0025 to server p95 < 200 ms and p99 < 400 ms; throughput, errors and generator-validity requirements remain unchanged. If an exit check fails, cut Should work in the documented order and record each actual cut; retain the measured-knee fallback rather than inventing a passing result.
 
 Staged handoffs, not circular whole-issue completion dependencies:
 
 1. JC's reviewed schema draft and Daniel's shared Elo function unblock Ethan's seed work; JC and Ethan complete load/vacuum/size evidence together.
 2. Approved interfaces, Xian's platform and JC's named queries unblock API slices; Daniel's rank-service contract feeds James Russel's page assembly.
-3. Scoped owner comments are recorded in #40, #41 and #42. Aidan separately waived the frontend merge hold on 17 December 2026 (ADR-0028), and PR #44 is merged. That waiver does not accept the missing gateway; request its exact Aidan/Xian decision through ADR-0027.
+3. Scoped owner comments are recorded in #40, #41 and #42. Aidan separately waived the frontend merge hold on 17 December 2026 (ADR-0028), and PR #44 is merged. Aidan subsequently accepted ADR-0027 on Xian's existing scoped comment; the gateway merged in PR #69. This does not claim a separate detailed Xian security review or Host A acceptance.
 4. Seeded API modes plus Daniel's scenarios unblock Aidan's integrated load runs and Thursday's gate. A script or handler stub alone is not integration evidence.
 5. Draft report chapters and approved frontend work run in parallel. Real API wiring and measured results feed the freeze, report, two rehearsals and delivery.
 
@@ -105,7 +105,7 @@ Joshua's issues:
 
 The [Aidan-owned delivery board](https://github.com/users/aidantiu/projects/5) is linked in the repository's Projects tab, and `JoshuaHM-p4` has project-admin access. On 15 December, Joshua copied and verified all twenty Must issues plus the completed access prerequisite [#31](https://github.com/aidantiu/DBMS-Larp/issues/31), preserving issue identities and recorded statuses. The [old Joshua-owned board](https://github.com/users/JoshuaHM-p4/projects/1) is closed with its history retained.
 
-[Planning issue #10](https://github.com/aidantiu/DBMS-Larp/issues/10) is complete after the board transfer and scope/dependency audit. [Issue #11](https://github.com/aidantiu/DBMS-Larp/issues/11) records Aidan's completed gateway design decision, distinct from the endpoint-owner comments and earlier frontend waiver. Frontend PR #44 and endpoint PRs #47/#48 are merged; real browser integration, the full-data gate, freeze and rehearsals still require their own evidence in #27.
+[Planning issue #10](https://github.com/aidantiu/DBMS-Larp/issues/10) is complete after the board transfer and scope/dependency audit. [Issue #11](https://github.com/aidantiu/DBMS-Larp/issues/11) records Aidan's completed gateway design decision, distinct from the endpoint-owner comments and earlier frontend waiver. Frontend PR #44, endpoint PRs #47/#48, gateway PR #69 and redesign PR #73 are merged. [Admin acceptance #22](https://github.com/aidantiu/DBMS-Larp/issues/22) and [workspace acceptance #23](https://github.com/aidantiu/DBMS-Larp/issues/23) distinguish local SQL-fixture checks from Host A deployment. The deployed integration/gate review, an identified freeze revision, both rehearsals with Jerico and delivery evidence remain explicit requirements of #27; automated smoke tests do not stand in for those events.
 
 ### Team daily plan
 

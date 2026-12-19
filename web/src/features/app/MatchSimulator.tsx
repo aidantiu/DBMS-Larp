@@ -113,6 +113,7 @@ export function MatchSimulator({ serverId, serverName, players, disabled }: {
     phase.current = 'sending';
     // The request keeps the scope it started in; a late answer never edits a newer identity or mode.
     const requestScope = scope;
+    const previouslyUnconfirmed = current.status === 'unresolved';
     const running: MatchAttempt = { ...current, status: 'sending', message: '' };
     saveAttempt(running);
     setAttempt(running);
@@ -128,7 +129,8 @@ export function MatchSimulator({ serverId, serverName, players, disabled }: {
       setAssignment({});
       setWinner(null);
     } catch (error) {
-      if (isDefinitiveFailure(error)) {
+      // A rejection of this retry cannot prove that an earlier, unconfirmed request did not commit.
+      if (isDefinitiveFailure(error) && !previouslyUnconfirmed) {
         phase.current = 'idle';
         clearAttempt(current);
         if (!alive.current) return;
