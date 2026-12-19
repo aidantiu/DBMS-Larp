@@ -74,7 +74,7 @@ function ConnectIdentity({ isMock, onConnect }: { isMock: boolean; onConnect: (i
   </section>;
 }
 
-export function App({ isMock, workspaceMock = isMock }: { isMock: boolean; workspaceMock?: boolean }) {
+export function App({ isMock }: { isMock: boolean }) {
   // The player and mode live above the routes, so visiting session-free monitoring or demo pages unmounts the
   // workspace without forgetting them. They are memory only: a full reload asks for a player again.
   const [userId, setUserId] = useState('');
@@ -84,7 +84,7 @@ export function App({ isMock, workspaceMock = isMock }: { isMock: boolean; works
     <Routes>
       <Route path="/admin/metrics" element={<MonitoringPage isMock={isMock} />} />
       <Route path="/demo" element={<DemoPage isMock={isMock} />} />
-      <Route path="*" element={<Workspace isMock={workspaceMock} userId={userId} setUserId={setUserId} selectedMode={selectedMode} setSelectedMode={setSelectedMode} />} />
+      <Route path="*" element={<Workspace isMock={isMock} userId={userId} setUserId={setUserId} selectedMode={selectedMode} setSelectedMode={setSelectedMode} />} />
     </Routes>
   </AdminNavProvider>;
 }
