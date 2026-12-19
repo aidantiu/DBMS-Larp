@@ -93,8 +93,10 @@ function perRung() {
   return t;
 }
 
+// k6 sends no Accept-Encoding by default; without it the API's gzip is skipped and the
+// laptop's downlink caps throughput long before Host A does. k6 decompresses gzip itself.
 export function headers(userId, more = {}) {
-  return { 'X-User-Id': userId, 'X-DB-Mode': mode, ...more };
+  return { 'X-User-Id': userId, 'X-DB-Mode': mode, 'Accept-Encoding': 'gzip', ...more };
 }
 
 // record parses Server-Timing ("db;dur=1.2, ..., queue;dur=0.5, total;dur=3.4") into the trends.

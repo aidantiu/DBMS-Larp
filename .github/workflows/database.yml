@@ -2,10 +2,10 @@ name: database
 
 on:
   pull_request:
-    paths: ["db/**", "api/explain/**", "api/middleware/**", "api/go.mod", "api/go.sum", "loadtest/**", ".github/workflows/database.yml"]
+    paths: ["db/**", "seeder/args.sh", "api/explain/**", "api/middleware/**", "api/go.mod", "api/go.sum", "loadtest/**", ".github/workflows/database.yml"]
   push:
     branches: [main]
-    paths: ["db/**", "api/explain/**", "api/middleware/**", "api/go.mod", "api/go.sum", "loadtest/**", ".github/workflows/database.yml"]
+    paths: ["db/**", "seeder/args.sh", "api/explain/**", "api/middleware/**", "api/go.mod", "api/go.sum", "loadtest/**", ".github/workflows/database.yml"]
 
 permissions:
   contents: read
@@ -39,6 +39,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y postgresql-client jq
       - name: Validate query registry
         run: node db/tools/registry.mjs
+      - name: Saved plan audit regressions
+        run: node --test db/tools/analyze-plans.test.mjs
       - name: SQL integration and 10000-match burst
         run: node db/tools/test.mjs
       - uses: actions/setup-go@v5

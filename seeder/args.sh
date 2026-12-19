@@ -14,8 +14,8 @@ ch=$(q "SELECT channel_id FROM messages GROUP BY channel_id ORDER BY count(*) DE
 srv=$(q "SELECT server_id FROM channels WHERE id = $ch")
 read -r u1 u2 < <(q "SELECT string_agg(author_id::text, ' ') FROM (SELECT author_id FROM messages WHERE channel_id = $ch
   GROUP BY author_id ORDER BY count(*) DESC, author_id LIMIT 2) a")
-# A before-ID about 20,000 messages deep, matching the fixture's deep-history probe.
-before=$(q "SELECT id FROM messages WHERE channel_id = $ch ORDER BY id DESC OFFSET 20000 LIMIT 1")
+# Exclusive cursor immediately before the 20,000-row OFFSET window (page 401).
+before=$(q "SELECT id FROM messages WHERE channel_id = $ch ORDER BY id DESC OFFSET 19999 LIMIT 1")
 nonmember=$(q "SELECT id FROM users u WHERE NOT EXISTS (SELECT FROM server_members m WHERE m.server_id = $srv AND m.user_id = u.id) ORDER BY id LIMIT 1")
 mid=$(q "SELECT id FROM matches WHERE server_id = $srv ORDER BY id DESC LIMIT 1")
 key=$(q "SELECT idempotency_key FROM matches WHERE id = $mid")

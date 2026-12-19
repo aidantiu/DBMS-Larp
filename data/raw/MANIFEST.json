@@ -1,0 +1,27 @@
+{
+  "source": "Oracle's Elixir",
+  "files": [
+    {
+      "file": "2024_LoL_esports_match_data_from_OraclesElixir.csv",
+      "sha256": "80bcb27fd138b0a5bc19246bd302b5cf01eaee71af2339bf8801956c7e827b1d",
+      "bytes": 79148922,
+      "rows": 122388,
+      "mirror": "Matthew-Paoletta/The-Snowballing-Effect@aa92bee066 data/"
+    },
+    {
+      "file": "2025_LoL_esports_match_data_from_OraclesElixir.csv",
+      "sha256": "1adfa81d8ea54cd62b332d18f8a4089cb64331da448b11f0ff7084fac55ed406",
+      "bytes": 79130187,
+      "rows": 120636,
+      "mirror": "cbplexiglass/LoL-Esports-Regional-Analyses@ff34a9f935"
+    },
+    {
+      "file": "2026_LoL_esports_match_data_from_OraclesElixir.csv",
+      "sha256": "cde5accd2025e1f9678183d295b7220af10c82ee1b58e14ed2b1909935d570e2",
+      "bytes": 12777391,
+      "rows": 19608,
+      "mirror": "Matthew-Paoletta/The-Snowballing-Effect@aa92bee066 data/"
+    }
+  ],
+  "note": "Official Google Drive downloads were quota-blocked on 2026-12-19; byte copies taken from public GitHub mirrors (headers match the official format). 2026 covers games up to 2026-02-27 only."
+}
