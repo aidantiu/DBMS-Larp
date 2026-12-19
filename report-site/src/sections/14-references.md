@@ -17,4 +17,5 @@ lede: ""
   <li id="ref-10">A. Tiu, "Saved channel-page query plans," results/final/ablation/A0/explain/20261218T105954Z-b96574/channel_page.json and results/final/ablation/A2/explain/20261218T114418Z-37f9b1/channel_page.json, in [9]. Available: <a href="https://github.com/aidantiu/DBMS-Larp/tree/5bc064a/results/final/ablation">https://github.com/aidantiu/DBMS-Larp/tree/5bc064a/results/final/ablation</a></li>
   <li id="ref-11">T. Sevenhuysen, "Oracle's Elixir: LoL esports match data," 2024. [Online]. Available: <a href="https://oracleselixir.com">https://oracleselixir.com</a>. Accessed: Dec. 2026. Used for non-commercial research.</li>
   <li id="ref-12">Leaguepedia contributors, "Leaguepedia," licensed under CC BY-SA 3.0. [Online]. Available: <a href="https://lol.fandom.com">https://lol.fandom.com</a>. Accessed: Dec. 2026.</li>
+  <li id="ref-13">A. Tiu, "Mode 2 on real data," results/real-data/SUMMARY.md, in [9]. Available: <a href="https://github.com/aidantiu/DBMS-Larp/blob/fa98c6f/results/real-data/SUMMARY.md">https://github.com/aidantiu/DBMS-Larp/blob/fa98c6f/results/real-data/SUMMARY.md</a></li>
 </ol>

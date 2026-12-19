@@ -56,11 +56,12 @@ const repo = 'https://github.com/aidantiu/DBMS-Larp';
           <div><dt>Target</dt><dd>1,000 requests per second for 5 minutes. Not reached.</dd></div>
           <div><dt>Highest passing load</dt><dd>300 requests per second, on the 2-minute load ladder</dd></div>
           <div><dt>Five-minute gate</dt><dd>210 requests per second, passed on the median of five runs; two of five failed</dd></div>
+          <div><dt>On real data</dt><dd>Same 300 requests-per-second ladder result; the 210 gate passed on the median of four runs, one failed</dd></div>
           <div><dt>Queries per channel page</dt><dd>51 in the baseline, 2 in the tuned design</dd></div>
           <div><dt>Limiting resource</dt><dd>PostgreSQL CPU, at its 2.5 vCPU quota; memory was not the limit</dd></div>
         </dl>
         <p class="results-src">
-          Sources: <a href="#ref-3">[3]</a>, <a href="#ref-4">[4]</a>, <a href="#ref-5">[5]</a>. Details in <a href="#findings">Findings</a> and <a href="#limitations">Limitations and future work</a>.
+          Sources: <a href="#ref-3">[3]</a>, <a href="#ref-4">[4]</a>, <a href="#ref-5">[5]</a>, <a href="#ref-13">[13]</a>. Details in <a href="#findings">Findings</a> and <a href="#limitations">Limitations and future work</a>.
         </p>
       </header>
 
