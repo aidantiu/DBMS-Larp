@@ -33,7 +33,6 @@ const factLabel = colors.muted;
 const pane = 'grid min-w-0 content-start gap-2';
 const paneHead = 'flex min-w-0 flex-wrap items-center justify-between gap-3';
 const panelBox = 'h-[270px] min-w-0';
-const rawQuery = `m-0 min-w-0 overflow-auto rounded-lg border p-2 text-xs leading-5 whitespace-pre-wrap [overflow-wrap:anywhere] ${mono} ${colors.composer} ${colors.border} ${colors.ink}`;
 
 interface Observed { id: string; own: boolean }
 
@@ -381,7 +380,7 @@ export function DemoPage({ isMock }: { isMock: boolean }) {
         </div>}
       </section>}
 
-      <div className="grid min-w-0 grid-cols-2 items-start gap-4 @max-[900px]/admin-body:grid-cols-[minmax(0,1fr)]">
+      <div className="grid min-w-0 grid-cols-2 items-start gap-4">
         <section className={pane} aria-label="Grafana dashboard panels">
           <header className={paneHead}>
             <h2 className={adminUi.sectionTitle}>Grafana · {grafana.title}</h2>
@@ -394,15 +393,12 @@ export function DemoPage({ isMock }: { isMock: boolean }) {
             </div>;
           })}
         </section>
-        <section className={pane} aria-label="Raw Prometheus queries">
-          <header className={paneHead}><h2 className={adminUi.sectionTitle}>Prometheus · raw queries</h2></header>
+        <section className={pane} aria-label="Prometheus panels">
+          <header className={paneHead}><h2 className={adminUi.sectionTitle}>Prometheus</h2></header>
           {demo.panels.map(item => {
             const panel = item as QueryPanel;
-            return <div key={panel.id} className="grid min-w-0 gap-1">
-              <div className={panelBox}>
-                <QueryPanelView dashboard={demo} placed={placePanel(panel)} panel={panel} rangeSeconds={RANGE_SECONDS} refreshMs={REFRESH_MS} live={false} stepSeconds={STEP_SECONDS} />
-              </div>
-              {panel.targets.filter(target => !/^[\d.]+$/.test(target.expr)).map(target => <pre key={target.refId} className={rawQuery} tabIndex={0}>{target.expr}</pre>)}
+            return <div key={panel.id} className={panelBox}>
+              <QueryPanelView dashboard={demo} placed={placePanel(panel)} panel={panel} rangeSeconds={RANGE_SECONDS} refreshMs={REFRESH_MS} live={false} stepSeconds={STEP_SECONDS} />
             </div>;
           })}
         </section>
