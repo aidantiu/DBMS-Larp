@@ -1,0 +1,15 @@
+{
+  "name": "dbms-report",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "pdf": "astro build && node scripts/pdf.mjs"
+  },
+  "dependencies": {
+    "astro": "^7.5.2",
+    "playwright-core": "^1.66.1"
+  }
+}
