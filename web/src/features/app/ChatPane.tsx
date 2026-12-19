@@ -19,7 +19,7 @@ const RATE_WINDOW_MS = 10_000;
 /** Within this distance of the bottom the list follows new messages. */
 const FOLLOW_PX = 120;
 /** Messages that arrived while watching slide in; the first load does not animate. */
-const arrival = `transition-[opacity,translate,background-color] duration-500 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:duration-0 no-motion:duration-0`;
+const arrival = `transition-[opacity,translate,background-color] duration-200 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:duration-0 no-motion:duration-0`;
 
 /** The top border continues the desktop container edge started by the sidebar; it sits inside the box, so x and width are unchanged. */
 export const chatMain = `flex min-h-0 min-w-0 flex-1 flex-col min-[821px]:border-t ${colors.surface} ${colors.border}`;
@@ -226,9 +226,9 @@ export function ChatPane({ channel, leaderboardOpen, onToggleLeaderboard }: {
       <div className="ml-auto flex items-center gap-2">
         <button type="button" onClick={() => setLive(value => !value)} aria-pressed={live}
           title={live ? (paused ? 'Live paused while older history is loaded' : 'Showing new messages as they arrive. Click to pause.') : 'Click to show new messages as they arrive'}
-          className={`flex h-7 items-center gap-1.5 rounded-md border px-2 text-[11px] leading-4 font-semibold tabular-nums ${colors.border} ${live && !paused ? colors.success : colors.muted} ${colors.hoverSurface}`}>
-          <span aria-hidden="true" className={`size-2 rounded-full ${live && !paused ? 'animate-pulse bg-current' : 'bg-current opacity-50'}`} />
-          {live ? (paused ? 'LIVE paused' : `LIVE · ${rate.toFixed(1)} msg/s`) : 'Paused'}
+          className={`flex h-7 shrink-0 items-center gap-1.5 rounded-md border px-2 text-[11px] leading-4 font-semibold tabular-nums ${colors.border} ${live && !paused ? colors.success : colors.muted} ${colors.hoverSurface}`}>
+          <span aria-hidden="true" className={`size-2 rounded-full ${live && !paused ? 'bg-current' : 'bg-current opacity-50'}`} />
+          <span className="max-[821px]:sr-only">{live ? (paused ? 'LIVE paused' : `LIVE · ${rate.toFixed(1)} msg/s`) : 'Paused'}</span>
         </button>
         <TimingBadge response={lastRead} />
         <button type="button" className={toolButton} aria-label="Leaderboard" title="Leaderboard" aria-expanded={leaderboardOpen} aria-controls="leaderboard-drawer" onClick={onToggleLeaderboard}>

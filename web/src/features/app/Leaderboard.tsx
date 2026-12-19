@@ -25,7 +25,7 @@ const figures = `text-[12px] leading-4 tabular-nums ${colors.muted}`;
 /** How long an MMR or rank change stays highlighted. */
 const CHANGE_MS = 4000;
 const TICKER_SIZE = 4;
-const arrival = 'transition-[opacity,translate] duration-500 ease-out starting:-translate-y-2 starting:opacity-0 motion-reduce:duration-0 no-motion:duration-0';
+const arrival = 'transition-[opacity,translate] duration-200 ease-out starting:-translate-y-2 starting:opacity-0 motion-reduce:duration-0 no-motion:duration-0';
 
 interface Change { mmr: number; rank: number; at: number }
 
@@ -124,7 +124,7 @@ export function LeaderboardDrawer({ server, open, onClose }: { server: Server; o
           {players.map(player => {
             const change = changes.get(player.id);
             const tone = change ? (change.mmr >= 0 ? colors.success : colors.danger) : '';
-            return <motion.li key={player.id} layout className={`${row} ${change ? (change.mmr >= 0 ? colors.successSoft : colors.dangerSoft) : player.id === user.id ? colors.selected : colors.hoverSurface} transition-colors duration-700`} data-me={player.id === user.id}>
+            return <motion.li key={player.id} layout className={`${row} ${change ? (change.mmr >= 0 ? colors.successSoft : colors.dangerSoft) : player.id === user.id ? colors.selected : colors.hoverSurface} transition-colors duration-200`} data-me={player.id === user.id}>
               <Avatar name={player.name} id={player.id} size="sm" />
               <span className="grid min-w-0">
                 <span className={`truncate text-[15px] leading-5 font-medium ${colors.ink}`} data-player-name>{player.name}{player.id === user.id && <small className={`ml-2 text-[11px] font-medium ${colors.accentText}`}>You</small>}</span>
