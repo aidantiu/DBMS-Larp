@@ -308,7 +308,8 @@ func TestProxyRejectsRoutesQueriesHeadersAndModes(t *testing.T) {
 		{get, "/api/admin", user, nil, http.StatusNotFound},
 		{get, "/api/me/", user, nil, http.StatusNotFound},
 		{get, "/api//me", user, nil, http.StatusNotFound},
-		{get, "/runner/runs/" + proxyTestRun + "/cancel", nil, nil, http.StatusNotFound},
+		{get, "/runner/runs/" + proxyTestRun + "/cancel", nil, nil, http.StatusMethodNotAllowed},
+		{post, "/runner/runs/" + proxyTestRun + "/cancel", nil, []byte("{}"), http.StatusBadRequest},
 		{get, "/api/monitoring/query", user, nil, http.StatusNotFound},
 		{post, "/api/me", user, []byte("{}"), http.StatusMethodNotAllowed},
 		{http.MethodHead, "/api/me", user, nil, http.StatusMethodNotAllowed},
@@ -553,6 +554,28 @@ func TestProxySignsEachRunnerReadWithFreshNonceWithoutLeakingSecrets(t *testing.
 			t.Errorf("runner GET carried body %q query %q", hit.body, hit.query)
 		}
 		onlyProxyHeaders(t, hit.header, "X-Timestamp", "X-Nonce", "X-Signature")
+	}
+}
+
+func TestProxySignsRunnerCancelWithEmptyBody(t *testing.T) {
+	runner := newProxyTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = io.WriteString(w, `{"id":"`+proxyTestRun+`","status":"running"}`)
+	})
+	api := newProxyTestServer(t, nil)
+	p := newTestProxy(t, api.url, runner.url, 5*time.Second)
+	w := serveProxy(p, proxyRequest(http.MethodPost, "/runner/runs/"+proxyTestRun+"/cancel", nil))
+	if w.Code != http.StatusAccepted {
+		t.Fatalf("got %d %q", w.Code, w.Body.String())
+	}
+	hits := runner.snapshot()
+	if len(hits) != 1 {
+		t.Fatalf("runner hits = %d, want 1", len(hits))
+	}
+	checkProxySignature(t, hits[0], proxyTestKey, http.MethodPost, "/runs/"+proxyTestRun+"/cancel")
+	if len(hits[0].body) != 0 || hits[0].query != "" {
+		t.Errorf("runner cancel carried body %q query %q", hits[0].body, hits[0].query)
 	}
 }
 

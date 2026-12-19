@@ -414,11 +414,12 @@ export interface paths {
         };
         /**
          * Whether load-test control is configured on this server
-         * @description The /demo page's runner routes (#58). Every /demo-runner route accepts
-         *     only a loopback client on a loopback Host (localhost, 127.0.0.1, [::1]),
-         *     refuses cross-site Fetch Metadata, and requires POSTs to carry JSON and an
-         *     Origin equal to the page. The server holds K6_RUNNER_HMAC_KEY and signs
-         *     each upstream runner request with a fresh nonce.
+         * @description The /demo page's runner routes (#58). On the Vite server every
+         *     /demo-runner route accepts only a loopback client on a loopback Host
+         *     (localhost, 127.0.0.1, [::1]). The gateway instead requires the site PIN
+         *     (when set) and a same-origin browser request. Both refuse cross-site
+         *     Fetch Metadata, accept no body beyond {"mode"}, hold K6_RUNNER_HMAC_KEY
+         *     and sign each upstream runner request with a fresh nonce.
          */
         get: operations["demoConfig"];
         put?: never;
@@ -517,6 +518,29 @@ export interface paths {
         get: operations["demoRunStream"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runner/runs/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque runner-generated ID, not a database Snowflake. */
+                id: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop an active run early (runner POST /runs/{id}/cancel)
+         * @description Signed with a fresh nonce over an empty body. The browser sends no body. The run ends as cancelled and its record is not valid evidence.
+         */
+        post: operations["proxyCancelRun"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1421,7 +1445,7 @@ export interface operations {
                         runner_configured: boolean;
                         /**
                          * @description Whether a start first restores Host A to the mode's snapshot (#64).
-                         *     Off with DEMO_DB_SWITCH=off.
+                         *     Off with DEMO_DB_SWITCH=off, and always off on the gateway.
                          */
                         db_switch: boolean;
                     };
@@ -1487,7 +1511,7 @@ export interface operations {
                     "application/json": components["schemas"]["DemoSwitch"];
                 };
             };
-            /** @description The switch is off (DEMO_DB_SWITCH=off). */
+            /** @description The switch is off (DEMO_DB_SWITCH=off, or served by the gateway). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1530,6 +1554,24 @@ export interface operations {
         responses: {
             200: components["responses"]["200-9"];
             400: components["responses"]["Failure"];
+            default: components["responses"]["Failure"];
+        };
+    };
+    proxyCancelRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque runner-generated ID, not a database Snowflake. */
+                id: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["202"];
+            400: components["responses"]["Failure"];
+            409: components["responses"]["409-2"];
             default: components["responses"]["Failure"];
         };
     };

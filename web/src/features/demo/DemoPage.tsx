@@ -376,7 +376,6 @@ export function DemoPage({ isMock }: { isMock: boolean }) {
             </button></li>}
             {grafanaLink && <li><a href={grafanaLink} target="_blank" rel="noopener noreferrer" className={link}>This run in Grafana<OpenInNewWindowIcon aria-hidden="true" /></a></li>}
           </ul>
-          <p className={`m-0 max-w-[75ch] text-xs leading-5 ${colors.muted}`}>Live verdicts are not gate evidence. Use the stored run from <code>loadtest/run-step.sh</code> (#24).</p>
         </div>}
       </section>}
 

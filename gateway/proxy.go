@@ -103,6 +103,7 @@ var proxyEndpoints = []proxyEndpoint{
 	{pattern: []string{"runner", "runs"}, method: http.MethodPost, upstream: proxyToRunner, body: proxyRunBody},
 	{pattern: []string{"runner", "runs", proxyRunSegment}, method: http.MethodGet, upstream: proxyToRunner},
 	{pattern: []string{"runner", "runs", proxyRunSegment, "stream"}, method: http.MethodGet, upstream: proxyToRunner, stream: true},
+	{pattern: []string{"runner", "runs", proxyRunSegment, "cancel"}, method: http.MethodPost, upstream: proxyToRunner},
 }
 
 // proxyResponseHeaders is the complete set of upstream response headers the

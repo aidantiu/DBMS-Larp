@@ -25,6 +25,8 @@ interface Watched {
   streamError: unknown;
   statusError: unknown;
   reading: boolean;
+  cancelling: boolean;
+  cancelError: unknown;
 }
 
 type StartState =
@@ -37,7 +39,7 @@ type StartState =
 const RUN_PARAM = 'run';
 
 function freshWatch(id: string, request: RunRequest | null): Watched {
-  return { id, request, record: null, sample: null, connection: 'connecting', doneSummary: undefined, notice: null, streamError: null, statusError: null, reading: false };
+  return { id, request, record: null, sample: null, connection: 'connecting', doneSummary: undefined, notice: null, streamError: null, statusError: null, reading: false, cancelling: false, cancelError: null };
 }
 
 function describeStatus(view: Watched): string {
@@ -169,6 +171,21 @@ export function RunConsole({ scope, isMock }: { scope: RequestScope; isMock: boo
     } else if (record) {
       patch(id, { notice: 'The runner still lists this run as running. Reconnect the stream to continue.' });
     }
+  }
+
+  // Ends k6 on the runner; the record is kept and marked cancelled (not valid evidence).
+  async function cancelRun(id: string) {
+    patch(id, { cancelling: true, cancelError: null });
+    try {
+      await runnerRequest(scopeRef.current, `/runs/${id}/cancel`, { method: 'POST' });
+      if (!mountedRef.current) return;
+      patch(id, { cancelling: false, notice: 'Stop sent. k6 is shutting down; the run will end as cancelled.' });
+    } catch (error) {
+      if (!mountedRef.current) return;
+      // 409: the run already ended; the status read below shows how.
+      patch(id, { cancelling: false, cancelError: error instanceof ApiError && error.status === 409 ? null : error });
+    }
+    await checkStatus(id);
   }
 
   function stopWatching(id: string) {
@@ -343,10 +360,12 @@ export function RunConsole({ scope, isMock }: { scope: RequestScope; isMock: boo
             {view.notice && <p className={admin.status} role="status">{view.notice}</p>}
             {view.streamError != null && <div className={admin.error}><ErrorState error={view.streamError} title="Metric stream interrupted" /></div>}
             {view.statusError != null && <div className={admin.error}><ErrorState error={view.statusError} title="Could not read run status" onRetry={() => void checkStatus(view.id)} /></div>}
+            {view.cancelError != null && <div className={admin.error}><ErrorState error={view.cancelError} title="Could not stop the run" onRetry={() => void cancelRun(view.id)} /></div>}
             <div className={admin.actions}>
+              {!finished && <button type="button" className={admin.secondary} onClick={() => void cancelRun(view.id)} disabled={view.cancelling}><StopIcon />{view.cancelling ? 'Stopping run…' : 'Stop run'}</button>}
               <button type="button" className={admin.secondary} onClick={() => void checkStatus(view.id)} disabled={view.reading}><ReloadIcon />Check status</button>
               {canReconnect && <button type="button" className={admin.secondary} onClick={() => void stream(view.id)}>Reconnect stream</button>}
-              {watching && <button type="button" className={admin.secondary} onClick={() => stopWatching(view.id)}><StopIcon />Stop watching</button>}
+              {watching && <button type="button" className={admin.secondary} onClick={() => stopWatching(view.id)}>Stop watching</button>}
               <button type="button" className={admin.quiet} onClick={forget}>Forget run</button>
             </div>
           </div>
