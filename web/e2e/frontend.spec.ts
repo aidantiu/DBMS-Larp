@@ -48,6 +48,9 @@ test('history uses exact string keyset cursors in modes A3 and 2', async ({ page
 test('committed messages stay isolated by server and selected identity', async ({ page }) => {
   await connect(page);
   await expect(channelHeading(page)).toBeVisible();
+  const credits = page.locator('footer[aria-label="Data attribution"]');
+  await expect(credits.getByRole('link', { name: 'Oracle’s Elixir', exact: true })).toHaveAttribute('href', 'https://oracleselixir.com/');
+  await expect(credits.getByRole('link', { name: 'Leaguepedia', exact: true })).toHaveAttribute('href', 'https://lol.fandom.com/');
   const text = 'Joshua frontend smoke: one committed message.';
   const composer = page.getByRole('textbox', { name: 'Message #general', exact: true });
   await composer.fill(text);

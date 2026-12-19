@@ -13,7 +13,9 @@ INSERT INTO player_stats_raw (server_id,user_id,server_name,user_name,mmr,is_syn
 SELECT p.server_id,p.user_id,s.name,u.name,p.mmr,true FROM player_ratings p JOIN servers s ON s.id=p.server_id JOIN users u ON u.id=p.user_id;
 INSERT INTO messages (channel_id,id,author_id,content,created_at)
 SELECT CASE WHEN n <= 25100 THEN 1789000000000000030 ELSE 1789000000000000032 END,
-    1789234567890090000 + n, 1789000000000000101 + (n % 200),
+    -- Shared Snowflake epoch (2015-01-01), message worker 1, sequence 0.
+    -- Pack the historical created_at so live API writes sort after this seed.
+    ((1767225600000::bigint + n - 1420070400000) << 22) | 4096, 1789000000000000101 + (n % 200),
     CASE WHEN n % 3 = 0 THEN 'baron champion team ' ELSE 'baroness draft ' END || n,
     '2026-01-01T00:00:00Z'::timestamptz + n * interval '1 millisecond'
 FROM generate_series(1,25200) n;

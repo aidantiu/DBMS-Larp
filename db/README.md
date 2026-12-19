@@ -45,7 +45,7 @@ docker compose -f docker-compose.sut.yml exec -T postgres psql -X -v ON_ERROR_ST
 docker compose -f docker-compose.sut.yml exec -T postgres psql -X -v ON_ERROR_STOP=1 -U dbms -d dbms -f /tmp/db/fixtures/small.sql
 ```
 
-The fixture is optional and only for a fresh development database. It contains 200 users, two servers, 25,200 messages, tied ratings, IDs above 2^53 and history deeper than 20,000 rows. Full seeding instead uses Ethan's approved deterministic CLI, unchanged by this package.
+The fixture is optional and only for a fresh development database. It contains 200 users, two servers, 25,200 messages, tied ratings, IDs above 2^53 and history deeper than 20,000 rows. Message IDs encode their 1 January 2026 timestamps with the shared 2015 Snowflake epoch and message worker 1, so live API writes appear after the seeded history. The local history `.args` files use that fixture's exclusive cursor; older saved evidence and existing databases are not rewritten. Full seeding instead uses Ethan's approved deterministic CLI, unchanged by this package.
 
 ## Seed contract for Ethan
 

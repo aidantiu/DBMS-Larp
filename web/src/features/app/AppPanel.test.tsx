@@ -74,6 +74,9 @@ describe('workspace chrome', () => {
     expect(profile).toHaveTextContent('Local demo');
     expect(profile).not.toHaveTextContent(/VPC/i);
     expect(screen.queryByRole('button', { name: 'Change demo user' })).not.toBeInTheDocument();
+    const credits = screen.getByLabelText('Data attribution', { selector: 'footer' });
+    expect(credits.querySelector('a[href="https://oracleselixir.com/"]')).toHaveTextContent('Oracle’s Elixir');
+    expect(credits.querySelector('a[href="https://lol.fandom.com/"]')).toHaveTextContent('Leaguepedia');
 
   });
 
