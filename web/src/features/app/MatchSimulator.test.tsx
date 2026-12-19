@@ -160,6 +160,40 @@ describe('Play match in the local demo', () => {
     expect(new Set(body.teams.flat()).size).toBe(10);
   });
 
+  it.each([401, 403])('retains an unconfirmed match through a %i retry rejection until the original key resolves', async status => {
+    const fetchMock = vi.fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Operator session rejected this retry.' }), { status, headers: { 'content-type': 'application/json' } }))
+      .mockImplementationOnce((_url: string, init?: RequestInit) => Promise.resolve(committed(init)));
+    vi.stubGlobal('fetch', fetchMock);
+    const { invalidate } = mount({ isMock: false });
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Play match' }));
+    await user.click(screen.getByRole('button', { name: 'Fill from top ten' }));
+    await user.click(screen.getByRole('radio', { name: 'Team 1' }));
+    await user.click(screen.getByRole('button', { name: 'Record result' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('may have been committed');
+    const original = loadAttempt(players[0].id, serverId)!;
+
+    await user.click(screen.getByRole('button', { name: 'Retry same match' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Operator session rejected this retry.');
+    expect(screen.getByRole('alert')).toHaveTextContent('may have been committed');
+    expect(loadAttempt(players[0].id, serverId)).toMatchObject({ key: original.key, body: original.body, status: 'unresolved' });
+    expect(screen.queryByRole('button', { name: 'Record result' })).not.toBeInTheDocument();
+    expect(invalidate).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Retry same match' }));
+    expect(await screen.findByText('Team 1 won · Match committed')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(new Headers((init as RequestInit).headers).get('Idempotency-Key')).toBe(original.key);
+      expect(JSON.parse(String((init as RequestInit).body))).toEqual(original.body);
+    }
+    expect(loadAttempt(players[0].id, serverId)).toBeNull();
+    expect(invalidate).toHaveBeenCalled();
+  });
+
   it('skips the preview and its delays when motion is off, while the request and commit still work', async () => {
     localStorage.setItem(PREFERENCES_KEY, JSON.stringify({ theme: 'dark', motionEnabled: false, messageFontSize: 16 }));
     timing.stepMs = 60_000;

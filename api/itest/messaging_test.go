@@ -32,9 +32,9 @@ const (
 	chGeneral int64 = 1789000000000000030
 	chEmpty   int64 = 1789000000000000031
 	chServer2 int64 = 1789000000000000032
-	unrated   int64 = 1789000000000007777 // member of server 2 without a rating
-	msgBase   int64 = 1789234567890000000
-	msgStride int64 = 10
+	unrated   int64 = 1789000000000007777                         // member of server 2 without a rating
+	msgBase   int64 = (1764547200000-snowflake.Epoch)<<22 | 1<<12 // 2026-12-01, message worker 1
+	msgStride int64 = 1000 << 22                                  // one second per message
 	nMsgs           = 120
 )
 
@@ -51,7 +51,7 @@ func seedMessages(t *testing.T, pool *pgxpool.Pool) {
 		}
 	}
 	exec(`INSERT INTO messages (channel_id, id, author_id, content, created_at)
-		SELECT $1, $2::bigint + n * $3, $4::bigint + n % 7, 'msg ' || n, '2026-12-01T00:00:00Z'::timestamptz + n * interval '1 second'
+		SELECT $1, $2::bigint + n * $3::bigint, $4::bigint + n % 7, 'msg ' || n, '2026-12-01T00:00:00Z'::timestamptz + n * interval '1 second'
 		FROM generate_series(0, $5::int - 1) n`, chGeneral, msgBase, msgStride, userBase, nMsgs)
 	exec(`INSERT INTO messages_raw (channel_id, id, server_id, author_id, channel_name, server_name, author_name, content, created_at)
 		SELECT m.channel_id, m.id, c.server_id, m.author_id, c.name, s.name, u.name, m.content, m.created_at
@@ -393,6 +393,10 @@ func TestMessagingWritersAreRejectedAlike(t *testing.T) {
 		}
 		if n := countRows(t, pool, table, tag); n != 1 {
 			t.Fatalf("%s: %d rows after an acknowledged write, want 1", step, n)
+		}
+		latest := api.page(fmt.Sprintf("/channels/%d/messages?limit=1", chGeneral), step)
+		if len(latest.Messages) != 1 || latest.Messages[0].ID != msg.ID || latest.Messages[0].Content != tag {
+			t.Fatalf("%s: acknowledged message %s missing from latest feed: %+v", step, msg.ID, latest.Messages)
 		}
 
 		// A user in no server, a user who is not in this server, an unknown channel and an unknown user: 404, nothing stored.

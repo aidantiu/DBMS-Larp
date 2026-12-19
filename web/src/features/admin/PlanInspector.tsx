@@ -19,20 +19,20 @@ interface SideResult {
 
 const IDLE: SideResult = { phase: 'idle', submission: null };
 const SIDES: readonly Side[] = ['left', 'right'];
-// Draft fixture names used by the mock. They are suggestions, not a confirmed production allowlist.
-const DRAFT_QUERY_NAMES = ['channel_page', 'player_rank', 'server_leaderboard'];
+// Reviewed logical names in db/queries/manifest.json. The API validates names and bound parameters.
+const QUERY_NAMES = ['channel_page', 'player_rank', 'server_leaderboard'];
 
 function ms(value: number | null): string {
   return value === null ? 'not reported' : `${value.toFixed(1)} ms`;
 }
 
-function PlanCard({ title, result, current }: { title: string; result: SideResult; current: string }) {
+function PlanCard({ title, result, current, mode }: { title: string; result: SideResult; current: string; mode: Mode | null }) {
   const submission = result.submission;
   const headingId = `plan-${title.toLowerCase()}`;
   const response = result.response;
   const timings = response ? planTimings(response.data) : null;
   const synthetic = response !== undefined && planIsSynthetic(response.data);
-  const differs = submission !== null && `${submission.queryName} ${submission.params}` !== current;
+  const differs = submission !== null && (`${submission.queryName} ${submission.params}` !== current || submission.mode !== mode);
   return <article className={admin.plan} aria-labelledby={headingId} aria-busy={result.phase === 'loading'}>
     <div className={admin.blockHead}>
       <h3 id={headingId} className={admin.blockTitle}>{submission ? MODE_LABELS[submission.mode] : `${title} plan`}</h3>
@@ -124,9 +124,9 @@ export function PlanInspector({ scope, configuredModes, isMock }: { scope: Reque
       <form className={admin.fields} onSubmit={submit} noValidate>
         <div className={admin.field}>
           <label className={admin.label}>Query name
-            <input list="draft-query-names" value={queryName} onChange={event => setQueryName(event.target.value)} className={admin.codeInput} autoComplete="off" spellCheck={false}
+            <input list="query-names" value={queryName} onChange={event => setQueryName(event.target.value)} className={admin.codeInput} autoComplete="off" spellCheck={false}
               aria-invalid={errors.query ? true : undefined} aria-describedby={errors.query ? 'query-error' : undefined} />
-            <datalist id="draft-query-names">{DRAFT_QUERY_NAMES.map(name => <option key={name} value={name} />)}</datalist>
+            <datalist id="query-names">{QUERY_NAMES.map(name => <option key={name} value={name} />)}</datalist>
           </label>
           {errors.query && <p id="query-error" className={admin.fieldError} role="alert">{errors.query}</p>}
         </div>
@@ -153,8 +153,8 @@ export function PlanInspector({ scope, configuredModes, isMock }: { scope: Reque
         <button className={admin.primary} type="submit" disabled={busy}>{busy ? 'Comparing…' : 'Compare plans'}</button>
       </form>
       <div className={`${adminUi.well} ${admin.plans}`}>
-        <PlanCard title="Left" result={results.left} current={current} />
-        <PlanCard title="Right" result={results.right} current={current} />
+        <PlanCard title="Left" result={results.left} current={current} mode={selected.left} />
+        <PlanCard title="Right" result={results.right} current={current} mode={selected.right} />
       </div>
     </div>
   </section>;

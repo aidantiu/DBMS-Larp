@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw';
+import queryManifest from '../../../db/queries/manifest.json';
 import { parseDurationMs } from '../lib/validation';
 import { isId, MODE_LABELS, usesOffset, type Channel, type MatchRequest, type MatchResult, type Message, type MessagePage, type Mode, type OperatorSession, type RankedPlayer, type RunEvent, type RunRecord, type RunRequest, type User } from '../lib/models';
 
@@ -166,9 +167,14 @@ export function createDraftHandlers() {
     http.post('/api/explain', async ({ request }) => {
       const ctx = context(request); if (ctx instanceof Response) return ctx;
       const body = await request.json() as { query_name?: string; params?: unknown[]; mode_or_step?: Mode };
-      if (!['channel_page', 'player_rank', 'server_leaderboard'].includes(body.query_name ?? '')) return error(404, 'This query name is not in the draft fixture allowlist.');
-      if (!Array.isArray(body.params) || !body.mode_or_step || !modes.includes(body.mode_or_step)) return error(400, 'Provide a parameter array and an available explicit mode.');
-      const baseline = body.mode_or_step === '1' || body.mode_or_step === 'A0';
+      const query = queryManifest.queries.find(query => query.name === body.query_name);
+      if (!query) return error(404, 'unknown query');
+      if (!Array.isArray(body.params) || !body.mode_or_step || !modes.includes(body.mode_or_step) || body.mode_or_step !== ctx.mode) return error(400, 'Provide a parameter array and an available mode matching X-DB-Mode.');
+      const step = (queryManifest.aliases as Record<string, string>)[body.mode_or_step] ?? body.mode_or_step;
+      const variant = query.variants.find(variant => variant.steps.includes(step));
+      if (!variant) return error(404, 'query has no variant for this step');
+      if (body.params.length !== query.parameters.length) return error(400, `${query.name} takes ${query.parameters.length} params, got ${body.params.length}`);
+      const baseline = variant.file.endsWith('__raw.sql');
       return appJson([{ Plan: { 'Node Type': baseline ? 'Seq Scan' : 'Index Only Scan', 'Relation Name': baseline ? 'messages_raw' : 'messages', 'Actual Rows': 50, 'Shared Read Blocks': baseline ? 1420 : 12 }, 'Planning Time': 0.4, 'Execution Time': baseline ? 121.3 : 12.3, synthetic: true }], body.mode_or_step);
     }),
     http.post('/runner/runs', async ({ request }) => {

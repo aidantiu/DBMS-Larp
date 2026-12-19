@@ -72,6 +72,10 @@ try {
   check('registry files, sample arguments and unique step mappings', validateRegistry);
   run('db/bootstrap.sql', db, true); run('db/fixtures/small.sql', db, true);
   check('paired seed, unique raw identities and memberships', () => run('db/validate-seed.sql',db,true));
+  check('fixture message Snowflakes encode their historical creation times', () => {
+    assert.equal(run(`SELECT count(*) FROM messages
+      WHERE (id >> 22) + 1420070400000 <> (extract(epoch FROM created_at) * 1000)::bigint;`), '0');
+  });
   check('baseline raw tables have no indexes and autovacuum is disabled', () => {
     assert.equal(run("SELECT count(*) FROM pg_indexes WHERE tablename LIKE '%_raw';"),'0');
     assert.equal(run("SELECT count(*) FROM pg_class WHERE relname LIKE '%_raw' AND reloptions @> ARRAY['autovacuum_enabled=false'];"),'3');
@@ -125,11 +129,11 @@ try {
     });
   }
   check('exclusive cursor and deep OFFSET boundary', () => {
-    const ids = query('channel_history','A11',`${channel},1789234567890115000,50`).split('\n').map(row=>BigInt(row.split('|')[0]));
-    assert(ids.length===51 && ids.every(id=>id<1789234567890115000n));
+    const ids = query('channel_history','A11',`${channel},1456074548838404096,50`).split('\n').map(row=>BigInt(row.split('|')[0]));
+    assert(ids.length===51 && ids.every(id=>id<1456074548838404096n));
     const rawDeep = query('channel_history_offset','A2',`${channel},401,50`);
     assert.equal(rawDeep.split('\n').length,51);
-    assert.equal(rawDeep,query('channel_history','A11',`${channel},1789234567890095101,50`));
+    assert.equal(rawDeep,query('channel_history','A11',`${channel},1456074465375948800,50`));
   });
   check('full-seed argument generator selects the matched exclusive cursor', () => {
     const source = readFileSync(resolve(root,'seeder/args.sh'),'utf8');
