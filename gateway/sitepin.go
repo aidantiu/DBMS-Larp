@@ -151,6 +151,9 @@ func landingPage(requested string) string {
 func (p *sitePin) page(w http.ResponseWriter, next, message string, status int) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
+	// With the site-wide no-referrer policy, browsers send "Origin: null" on this form's POST and login
+	// fails the Origin check. same-origin still sends no referrer off-site.
+	w.Header().Set("Referrer-Policy", "same-origin")
 	w.WriteHeader(status)
 	_ = sitePinTemplate.Execute(w, struct{ Next, Error string }{next, message})
 }
