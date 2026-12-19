@@ -68,11 +68,20 @@ try{
     if(step==='A0'||step==='A1')assert(!r.events.includes('VACUUM (ANALYZE);'));
     const metadata=JSON.parse(readFileSync(resolve(r.dir,`results/${step}/explain/fixture-run-2/metadata.json`),'utf8'));
     assert(metadata.query_count>0&&metadata.step===step);
+    assert.equal(metadata.explain_timeout_ms,30000);
   }
   console.log('PASS snapshot reset, baseline maintenance, applicable query plans and metadata');
   r=scenario('repeat','A0',{},['--repeats','2']);assert.equal(r.status,0,r.stderr);
   assert.equal((r.events.match(/'restore' 'prepared-/g)??[]).length,2);
   console.log('PASS each repeat restores and warms independently');
+  r=scenario('full-seed-timeout','A0',{EXPLAIN_TIMEOUT_MS:'180000'});assert.equal(r.status,0,r.stderr);
+  assert(r.events.includes("SET LOCAL statement_timeout = '180000ms'"));
+  assert.equal(JSON.parse(readFileSync(resolve(r.dir,'results/A0/explain/fixture-run-2/metadata.json'),'utf8')).explain_timeout_ms,180000);
+  for(const timeout of ['0','999','600001','-1','1e6','30000;SELECT 1']) {
+    r=scenario(`bad-timeout-${timeout.replace(/[^a-z0-9]/gi,'_')}`,'A0',{EXPLAIN_TIMEOUT_MS:timeout});
+    assert.notEqual(r.status,0);assert.equal(r.events,'');
+  }
+  console.log('PASS bounded operator EXPLAIN timeout is recorded and unsafe values fail before remote work');
   for(const failure of ['explain','json']){r=scenario(`failure-${failure}`,'A0',{TEST_FAILURE:failure});assert.notEqual(r.status,0);assert(r.stderr.includes('EXPLAIN'));}
   r=scenario('failure-migrate','A8',{TEST_FAILURE:'migrate'});assert.notEqual(r.status,0);assert(r.states.trim().endsWith('A7 true'));assert(!r.states.includes('A8 false'));
   console.log('PASS failed migration remains dirty; failed/malformed plans fail evidence');

@@ -1,0 +1,826 @@
+{
+  "version": 1,
+  "queries": [
+    {
+      "name": "channel_page",
+      "parameters": [
+        {
+          "name": "channel_id",
+          "type": "bigint"
+        },
+        {
+          "name": "limit",
+          "type": "integer"
+        }
+      ],
+      "columns": [
+        "id",
+        "channel_id",
+        "server_id",
+        "author_id",
+        "author_name",
+        "content",
+        "created_at"
+      ],
+      "variants": [
+        {
+          "file": "channel_page__raw.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "channel_history",
+      "parameters": [
+        {
+          "name": "channel_id",
+          "type": "bigint"
+        },
+        {
+          "name": "before",
+          "type": "bigint"
+        },
+        {
+          "name": "limit",
+          "type": "integer"
+        }
+      ],
+      "columns": [
+        "id",
+        "channel_id",
+        "server_id",
+        "author_id",
+        "author_name",
+        "content",
+        "created_at"
+      ],
+      "variants": [
+        {
+          "file": "channel_history__raw.sql",
+          "steps": [
+            "A3",
+            "A4",
+            "A5"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "channel_oldest",
+      "parameters": [
+        {
+          "name": "channel_id",
+          "type": "bigint"
+        },
+        {
+          "name": "limit",
+          "type": "integer"
+        }
+      ],
+      "columns": [
+        "id",
+        "channel_id",
+        "server_id",
+        "author_id",
+        "author_name",
+        "content",
+        "created_at"
+      ],
+      "variants": [
+        {
+          "file": "channel_oldest__raw.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "server_search",
+      "parameters": [
+        {
+          "name": "server_id",
+          "type": "bigint"
+        },
+        {
+          "name": "query",
+          "type": "text"
+        },
+        {
+          "name": "limit",
+          "type": "integer"
+        }
+      ],
+      "columns": [
+        "id",
+        "channel_id",
+        "server_id",
+        "author_id",
+        "author_name",
+        "content",
+        "created_at"
+      ],
+      "variants": [
+        {
+          "file": "server_search__raw.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "player_rank",
+      "parameters": [
+        {
+          "name": "server_id",
+          "type": "bigint"
+        },
+        {
+          "name": "user_id",
+          "type": "bigint"
+        }
+      ],
+      "columns": [
+        "user_id",
+        "mmr",
+        "rank"
+      ],
+      "variants": [
+        {
+          "file": "player_rank__raw.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "page_ranks",
+      "parameters": [
+        {
+          "name": "server_id",
+          "type": "bigint"
+        },
+        {
+          "name": "user_ids",
+          "type": "bigint[]"
+        }
+      ],
+      "columns": [
+        "user_id",
+        "mmr",
+        "rank"
+      ],
+      "variants": [
+        {
+          "file": "page_ranks__raw.sql",
+          "steps": [
+            "A4",
+            "A5"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "server_leaderboard",
+      "parameters": [
+        {
+          "name": "server_id",
+          "type": "bigint"
+        },
+        {
+          "name": "limit",
+          "type": "integer"
+        }
+      ],
+      "columns": [
+        "user_id",
+        "name",
+        "mmr",
+        "rank"
+      ],
+      "variants": [
+        {
+          "file": "server_leaderboard__raw.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "current_user",
+      "parameters": [
+        {
+          "name": "user_id",
+          "type": "bigint"
+        }
+      ],
+      "columns": [
+        "id",
+        "name"
+      ],
+      "variants": [
+        {
+          "file": "current_user__shared.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5",
+            "A6",
+            "A7",
+            "A8",
+            "A8b",
+            "A10",
+            "A11"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "user_servers",
+      "parameters": [
+        {
+          "name": "user_id",
+          "type": "bigint"
+        },
+        {
+          "name": "after",
+          "type": "bigint"
+        },
+        {
+          "name": "limit",
+          "type": "integer"
+        }
+      ],
+      "columns": [
+        "id",
+        "name"
+      ],
+      "variants": [
+        {
+          "file": "user_servers__shared.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5",
+            "A6",
+            "A7",
+            "A8",
+            "A8b",
+            "A10",
+            "A11"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "server_channels",
+      "parameters": [
+        {
+          "name": "server_id",
+          "type": "bigint"
+        }
+      ],
+      "columns": [
+        "id",
+        "server_id",
+        "name",
+        "category"
+      ],
+      "variants": [
+        {
+          "file": "server_channels__shared.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5",
+            "A6",
+            "A7",
+            "A8",
+            "A8b",
+            "A10",
+            "A11"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "channel_context",
+      "parameters": [
+        {
+          "name": "channel_id",
+          "type": "bigint"
+        }
+      ],
+      "columns": [
+        "id",
+        "server_id",
+        "name"
+      ],
+      "variants": [
+        {
+          "file": "channel_context__shared.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5",
+            "A6",
+            "A7",
+            "A8",
+            "A8b",
+            "A10",
+            "A11"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "message_insert",
+      "parameters": [
+        {
+          "name": "channel_id",
+          "type": "bigint"
+        },
+        {
+          "name": "id",
+          "type": "bigint"
+        },
+        {
+          "name": "author_id",
+          "type": "bigint"
+        },
+        {
+          "name": "content",
+          "type": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        }
+      ],
+      "columns": [
+        "id",
+        "channel_id",
+        "author_id",
+        "content",
+        "created_at"
+      ],
+      "variants": [
+        {
+          "file": "message_insert__raw.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "match_claim",
+      "parameters": [
+        {
+          "name": "key",
+          "type": "text"
+        },
+        {
+          "name": "request",
+          "type": "jsonb"
+        }
+      ],
+      "columns": [
+        "idempotency_key"
+      ],
+      "variants": [
+        {
+          "file": "match_claim__shared.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5",
+            "A6",
+            "A7",
+            "A8",
+            "A8b",
+            "A10",
+            "A11"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "match_replay",
+      "parameters": [
+        {
+          "name": "key",
+          "type": "text"
+        }
+      ],
+      "columns": [
+        "request",
+        "result"
+      ],
+      "variants": [
+        {
+          "file": "match_replay__shared.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5",
+            "A6",
+            "A7",
+            "A8",
+            "A8b",
+            "A10",
+            "A11"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "match_complete",
+      "parameters": [
+        {
+          "name": "key",
+          "type": "text"
+        },
+        {
+          "name": "result",
+          "type": "jsonb"
+        }
+      ],
+      "columns": [
+        "result"
+      ],
+      "variants": [
+        {
+          "file": "match_complete__shared.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5",
+            "A6",
+            "A7",
+            "A8",
+            "A8b",
+            "A10",
+            "A11"
+          ],
+          "setup": "INSERT INTO match_ingestions(idempotency_key,request) VALUES ($1,'{}');"
+        }
+      ]
+    },
+    {
+      "name": "rating_lock",
+      "parameters": [
+        {
+          "name": "server_id",
+          "type": "bigint"
+        },
+        {
+          "name": "user_ids",
+          "type": "bigint[]"
+        }
+      ],
+      "columns": [
+        "user_id",
+        "mmr"
+      ],
+      "variants": [
+        {
+          "file": "rating_lock__raw.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "rating_server_lock",
+      "parameters": [
+        {
+          "name": "server_id",
+          "type": "bigint"
+        }
+      ],
+      "columns": [
+        "lock_rating_server"
+      ],
+      "variants": [
+        {
+          "file": "rating_server_lock__shared.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5",
+            "A6",
+            "A7",
+            "A8",
+            "A8b",
+            "A10",
+            "A11"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "rating_update",
+      "parameters": [
+        {
+          "name": "server_id",
+          "type": "bigint"
+        },
+        {
+          "name": "user_id",
+          "type": "bigint"
+        },
+        {
+          "name": "mmr",
+          "type": "integer"
+        }
+      ],
+      "columns": [
+        "user_id",
+        "mmr"
+      ],
+      "variants": [
+        {
+          "file": "rating_update__raw.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "match_insert",
+      "parameters": [
+        {
+          "name": "id",
+          "type": "bigint"
+        },
+        {
+          "name": "server_id",
+          "type": "bigint"
+        },
+        {
+          "name": "key",
+          "type": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "is_synthetic",
+          "type": "boolean"
+        },
+        {
+          "name": "source",
+          "type": "text"
+        },
+        {
+          "name": "source_game_id",
+          "type": "text"
+        }
+      ],
+      "columns": [
+        "id"
+      ],
+      "variants": [
+        {
+          "file": "match_insert__raw.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "match_player_insert",
+      "parameters": [
+        {
+          "name": "match_id",
+          "type": "bigint"
+        },
+        {
+          "name": "user_id",
+          "type": "bigint"
+        },
+        {
+          "name": "team",
+          "type": "smallint"
+        },
+        {
+          "name": "mmr_before",
+          "type": "integer"
+        },
+        {
+          "name": "mmr_after",
+          "type": "integer"
+        }
+      ],
+      "columns": [
+        "user_id"
+      ],
+      "variants": [
+        {
+          "file": "match_player_insert__raw.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "match_results_channel",
+      "parameters": [
+        {
+          "name": "server_id",
+          "type": "bigint"
+        }
+      ],
+      "columns": [
+        "id"
+      ],
+      "variants": [
+        {
+          "file": "match_results_channel__shared.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5",
+            "A6",
+            "A7",
+            "A8",
+            "A8b",
+            "A10",
+            "A11"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "user_name",
+      "parameters": [
+        {
+          "name": "user_id",
+          "type": "bigint"
+        }
+      ],
+      "columns": [
+        "name"
+      ],
+      "variants": [
+        {
+          "file": "user_name__shared.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5",
+            "A6",
+            "A7",
+            "A8",
+            "A8b",
+            "A10",
+            "A11"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "server_exists",
+      "parameters": [
+        {
+          "name": "server_id",
+          "type": "bigint"
+        }
+      ],
+      "columns": [
+        "found"
+      ],
+      "variants": [
+        {
+          "file": "server_exists__shared.sql",
+          "steps": [
+            "A0",
+            "A1",
+            "A1b",
+            "A2",
+            "A3",
+            "A4",
+            "A5",
+            "A6",
+            "A7",
+            "A8",
+            "A8b",
+            "A10",
+            "A11"
+          ]
+        }
+      ]
+    }
+  ]
+}

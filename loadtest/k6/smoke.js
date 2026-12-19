@@ -39,7 +39,7 @@ export const options = {
   },
 };
 
-const headers = { 'X-User-Id': '1789000000000000003', 'X-DB-Mode': mode };
+const headers = { 'X-User-Id': '1789000000000000003', 'X-DB-Mode': mode, 'Accept-Encoding': 'gzip' };
 
 export default function () {
   const r = Math.random();

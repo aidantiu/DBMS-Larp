@@ -10,6 +10,11 @@ cd seeder && go run . gen --seed 42 --out /data/seed \
 
 The seeder keeps games from 2024-01-01 to 2026-12-01 with exactly five players per side and one winning side; it prints how many games it kept and skipped. Then load with `seeder/load.sh` as for the synthetic seed. Credits: [../ATTRIBUTION.md](../ATTRIBUTION.md).
 
+The committed [MANIFEST.json](MANIFEST.json) records Aidan's separate 2024/2025
+and partial 2026 mirror inputs, including source commits, SHA-256 and the
+27 February 2026 coverage limit. Those files differ from JC's cache below;
+preserve the matching manifest with every generation/load result.
+
 JC's independently validated 19 December candidate used a separately pinned
 [Oracle/Leaguepedia cache](../../results/jc-pipeline-2026-12-19/SOURCE_MANIFEST.json).
 Its full [evidence bundle](../../results/jc-pipeline-2026-12-19/README.md) is

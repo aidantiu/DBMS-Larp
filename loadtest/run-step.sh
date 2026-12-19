@@ -29,6 +29,7 @@
 #   GRAFANA_URL         default http://100.90.142.25:30300
 #   GRAFANA_TOKEN       Grafana service-account token (Viewer); without it, snapshots are skipped
 #   QUERY_ARGS_DIR      optional reviewed full-seed .args overrides (same basenames as query files)
+#   EXPLAIN_TIMEOUT_MS  operator plan budget, 1000..600000 ms (default 30000); recorded in plan metadata
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -41,6 +42,7 @@ RUNNER_URL=${RUNNER_URL:-http://localhost:7070}
 HOST_A=${HOST_A:-azureuser@host-a}
 PG_CONTAINER=${PG_CONTAINER:-dbms-sut-postgres-1}
 GRAFANA_URL=${GRAFANA_URL:-http://100.90.142.25:30300}
+EXPLAIN_TIMEOUT_MS=${EXPLAIN_TIMEOUT_MS:-30000}
 MIG_DIR="$ROOT/db/migrations/ablation"
 QUERY_DIR="$ROOT/db/queries"
 
@@ -74,6 +76,7 @@ if (( IS_MODE )); then DURATION=${DURATION:-5m}; REPEATS=${REPEATS:-3}; else DUR
 [[ $LADDER =~ ^[0-9]+(,[0-9]+)*$ ]] || die "--ladder must be comma-separated integers"
 [[ $REPEATS =~ ^[1-9][0-9]*$ ]] || die "--repeats must be a positive integer"
 [[ -z $KEEP || $KEEP =~ ^prepared-[a-zA-Z0-9_-]{1,90}$ ]] || die "--keep must be a snapshot name starting with prepared-"
+[[ $EXPLAIN_TIMEOUT_MS =~ ^[1-9][0-9]{0,5}$ ]] && (( EXPLAIN_TIMEOUT_MS >= 1000 && EXPLAIN_TIMEOUT_MS <= 600000 )) || die "EXPLAIN_TIMEOUT_MS must be an integer from 1000 to 600000"
 
 index_of() { local i; for i in "${!STEPS[@]}"; do [[ ${STEPS[$i]} == "$1" ]] && { echo "$i"; return; }; done; return 1; }
 TARGET_IDX=$(index_of "$STEP") || die "unknown step $STEP (known: ${STEPS[*]})"
@@ -211,7 +214,7 @@ save_explains() { # run-id; fail closed on every applicable query
     args=$(tr -d '\r\n' < "$args_dir/${file%.sql}.args")
     [[ -n $args ]] || die "empty arguments for $name"
     printf '%s\n' "$args" > "$destination/$name.args"
-    { printf "BEGIN;\nSET LOCAL statement_timeout = '30s';\n"
+    { printf "BEGIN;\nSET LOCAL statement_timeout = '%sms';\n" "$EXPLAIN_TIMEOUT_MS"
       if [[ -n $setup ]]; then
         printf 'PREPARE evidence_setup(%s) AS %s\nEXECUTE evidence_setup(%s);\n' "$types" "$setup" "$args"
       fi
@@ -228,8 +231,8 @@ save_explains() { # run-id; fail closed on every applicable query
   dirty=false; [[ -z $(git -C "$ROOT" status --porcelain -- db loadtest) ]] || dirty=true
   seed=$(ssh "$HOST_A" 'sudo -n cat /data/dbms-snapshots/baseline/cluster.sha256')
   jq --arg step "$STEP" '{version,queries:[.queries[] | .variants |= map(select(.steps | index($step))) | select(.variants | length > 0)]}' "$registry" > "$destination/queries.json"
-  jq -n --arg commit "$commit" --argjson dirty "$dirty" --arg step "$STEP" --arg run "$run" --arg seed "$seed" --argjson count "$count" \
-    '{commit:$commit,worktree_dirty:$dirty,step:$step,run_id:$run,baseline_checksum:$seed,query_count:$count}' > "$destination/metadata.json"
+  jq -n --arg commit "$commit" --argjson dirty "$dirty" --arg step "$STEP" --arg run "$run" --arg seed "$seed" --argjson count "$count" --argjson timeout "$EXPLAIN_TIMEOUT_MS" \
+    '{commit:$commit,worktree_dirty:$dirty,step:$step,run_id:$run,baseline_checksum:$seed,query_count:$count,explain_timeout_ms:$timeout}' > "$destination/metadata.json"
 }
 
 snapshot_cluster() { # fixed host-side paths; no browser/API entrypoint

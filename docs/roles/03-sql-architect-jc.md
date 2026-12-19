@@ -95,8 +95,7 @@ Only A1b/A2/A5/A6/A7/A8/A8b/A11 have SQL migrations. Ordinary down files reverse
 - [Local validation](../../results/local-jc/README.md) remains fixture evidence. Full-seed sizes/bloat/arguments, restore and A6/A8 timings, real cold-restore acceptance and benchmark plans remain pending Ethan/Aidan.
 - [16 December validation](../../results/jc-validation-2026-12-16/README.md) records the updated 40-check SQL run, EXPLAIN endpoint regression and independent native tests of Daniel's integration.
 - [18 December Docker validation](../../results/jc-docker-2026-12-18/README.md) records current main at `6d70270`: PostgreSQL 17.12 with verified local quotas, all 40 SQL checks/10,000-match burst, all 64 API tests and vet passed without skipped tests. It also publishes the original 17 December Docker result separately, preserving its tested commit.
-- [19 December independent candidate](../../results/jc-pipeline-2026-12-19/README.md): JC acquired source snapshots, imported 8,619 real games and validated a full local paired dataset after bloat. It contains 500,000 matches/5,000,000 match players, 804,696 ratings and 3,599,385 live messages; estimated raw-message dead tuples are 33.26%. Heap/index sizes, exact real/synthetic counts and the complete SQL-to-Redis audit are published. This is a separate local candidate, not a replacement for Host A's synthetic benchmark baseline.
-- Issue #13 is closed against the deployed fallback. #20 remains open for measured Host A plans/analysis; this local candidate does not satisfy its remaining benchmark criteria.
+- Issue #13 closed on 18 December after Aidan loaded/validated the synthetic fallback in #61. Issue #20 remains open for measured full-seed evidence. The [full-seed handoff](../reviews/2026-12-18-full-seed-evidence-handoff.md) records the available seed, cursor correction, plan auditor and exact artifact request; actual Host A results have not been independently analyzed here.
 
 ### Maintenance settings
 
@@ -108,11 +107,10 @@ Only A1b/A2/A5/A6/A7/A8/A8b/A11 have SQL migrations. Ordinary down files reverse
 
 - [x] Mon 14 Dec milestone, accepted 16 Dec: both schema entrypoints load empty and Aidan reviewed/merged #45
 - [x] Tue 15 Dec query handoff, merged 16 Dec: named messaging/rank queries, typed registry and sample arguments
-- [ ] Tue 15 Dec remaining acceptance: load Ethan's approved seed, vacuum normalized data/ANALYZE bloated raw data, record sizes and real/synthetic split
+- [x] Tue 15 Dec seed acceptance, recorded 18 Dec: Aidan loaded the full-size synthetic fallback, ran paired validation/bloat and closed #13 from #61's evidence; real-data import remains separate unfinished work in #14
 - [x] Wed 16 Dec: SQL migration pairs through A11, bucket trigger and 10,000-match fixture correctness
 - [x] Wed 16 Dec: review current messaging and leaderboard SQL integration; findings and remaining API-owner work recorded in the consumer review
 - [x] Fri 18 Dec independent follow-up: synchronize merged integrations, validate against Docker, publish sanitized runtime/test evidence and reconcile the role/handoff/review status
-- [x] Sat 19 Dec local follow-up: take over missing source/report evidence, validate full local volumes and bloat, publish table/index sizes and check all 804,696 Redis scores/ranks against SQL
 - [ ] Thu 17 Dec: full-seed EXPLAIN evidence for every step, heap fetches and partition/bucket write-cost measurements with Aidan
 - [ ] Fri 18 Dec: final EXPLAIN analysis for Jerico from measured benchmark results; preliminary local analysis is available
 
@@ -120,14 +118,14 @@ Only A1b/A2/A5/A6/A7/A8/A8b/A11 have SQL migrations. Ordinary down files reverse
 
 | Work | Original deadline | Prerequisite / consumer |
 | --- | --- | --- |
-| Approved deployed seed selection and validation | 15 Dec | Local candidate provenance/split/sizes/bloat are published by JC; Aidan selects the deployed seed and baseline |
-| Full-seed query arguments and valid write fixtures | Before full runs | Ethan's representative IDs, reviewed by JC; consumed through `QUERY_ARGS_DIR` |
-| Physical baseline restore, A6/A8 timings, free-space checks and overnight estimate | Before full ablation | Ethan's seed and Aidan's Host A maintenance window |
-| Full-seed plans, heap fetches, partitioning and A11 write-cost evidence | 17 Dec | Approved seed and Aidan/Daniel's runs; needed for #20 |
+| Fallback paired seed, sizes and baseline bloat | 15 Dec | Completed per Aidan's #61/#13 audit; entirely synthetic, real import still pending |
+| Matched full-seed query arguments and valid write fixtures | Before full comparisons | Existing overrides available; Aidan regenerates the exclusive history cursor after the generator correction is reviewed |
+| Physical baseline restore, A6/A8 timings, free-space checks and overnight estimate | Before full ablation | Seed/baseline now available; Aidan supplies actual timing/space logs |
+| Full-seed plans, heap fetches, partitioning and A11 write-cost evidence | 17 Dec | Ready to proceed; JC needs Aidan's run-scoped EXPLAIN, validity and workload artifacts for #20 |
 | Final measured SQL analysis for Jerico | 18 Dec | Benchmark evidence above; fixture analysis remains preliminary |
 | Deep-history peer acceptance | Pending reviewer | Exercise and row/plan evidence are complete |
 
-Host A is off by default under amended ADR-0024. Coordinate its start/stop with Aidan for actual operations. Full-volume local validation now exists; Host A seed approval, physical restore and benchmark acceptance still require Aidan's operation and exported measurements.
+Host A is off by default under amended ADR-0024. Coordinate its start/stop with Aidan for actual operations. Local container validation does not satisfy the seed, full-size, physical-restore or benchmark acceptance rows.
 
 ## Risks and open questions
 
