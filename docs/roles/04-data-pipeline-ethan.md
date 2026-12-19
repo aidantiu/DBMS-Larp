@@ -58,7 +58,7 @@ Turn real League of Legends pro results into a reproducible 5M-row data set, so 
 
 ## Tasks by phase
 
-- [x] Mon 14 Dec deliverable, implemented by JC on 19 Dec: cache sources, write SHA-256 manifest and normalize a real-data candidate to paired staging CSVs
+- [ ] Mon 14 Dec: cache sources, write SHA-256 manifest and normalize real data to paired staging CSVs (main's importer is PR #81; JC's PR #79 candidate, closed unmerged, is validation evidence only)
 - [ ] Tue 15 Dec: Elo replay, synthetic expansion, messages, load both schemas unthrottled with Aidan, then `seeder bloat`
 - [x] Wed 16 Dec deliverable, implemented by JC on 19 Dec: fix importer identity/completeness and record verified real-data counts below; Host A deployment remains separate
 - [x] Sat 19 Dec takeover: empirical block expansion and all 500,000 independent Elo replays, plus full source-block/reference verification; new CSVs await deployment selection
@@ -67,7 +67,11 @@ Turn real League of Legends pro results into a reproducible 5M-row data set, so 
 
 ## Real-data counts
 
-JC's 19 December local candidate contains **8,619 real games, 2,837 players,
+With this hardening, main's `seeder gen --oracle` accepts the same 8,619 games as
+JC's PR #79 candidate (closed unmerged) on the 2024 CSV, proven by complete
+source-key set comparison ([evidence](../../results/jc-calibration-2026-12-19/README.md)).
+Its exclusions are 1,391 incomplete, 204 missing stable IDs and one invalid game.
+The counts below are the PR #79 candidate's: **8,619 real games, 2,837 players,
 455 source teams and 49 leagues**, spanning **2024-01-05T14:08:39Z** to
 **2024-12-08T09:03:13Z**. There are 4,425 player/league memberships and ratings.
 It excludes 1,596 source games: 1,388 incomplete, 207 missing stable player IDs,
@@ -113,10 +117,7 @@ The original 15 December task remains unchecked for the joint Host A operation;
 the implementation and local verification no longer depend on Ethan's evidence.
 
 Source/licensing approval, an independent recorded review of JC-authored PR #55,
-and any Host A seed selection/new physical baseline remain owner actions. JC
-cannot independently approve his own PR. At checked main c6cdd43, issue #57 was
-closed but the report chapter and a recorded independent human approval were
-absent. The source audit, report and Redis handoff in this takeover are JC's work.
+and any Host A seed selection/new physical baseline remain owner actions.
 
 ## Risks and open questions
 

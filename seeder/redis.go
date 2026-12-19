@@ -7,13 +7,14 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/redis/go-redis/v9"
+
+	"github.com/aidantiu/DBMS-Larp/seeder/internal/redisenv"
 )
 
 type ratingRow struct {
@@ -118,13 +119,9 @@ func (b *rankRebuild) cleanup() {
 	}
 }
 func redisSync() error {
-	address := os.Getenv("REDIS_URL")
-	if address == "" {
-		return errors.New("REDIS_URL is required")
-	}
-	opts, err := redis.ParseURL(address)
+	opts, err := redisenv.Options()
 	if err != nil {
-		return errors.New("invalid REDIS_URL (credentials omitted)")
+		return err
 	}
 	client := redis.NewClient(opts)
 	defer func() { _ = client.Close() }()

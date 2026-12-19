@@ -3,7 +3,10 @@
 Professional match results: **Oracle's Elixir**, aggregated and released by
 **Tim Sevenhuysen**, via the [official downloads page](https://oracleselixir.com/tools/downloads)
 and its linked public **OE Public Match Data** Drive folder.
-The chosen 2024 CSV is identified in [the source manifest](../results/jc-pipeline-2026-12-19/SOURCE_MANIFEST.json).
+The importer's input files are identified in [the import-input manifest](raw/MANIFEST.json).
+Every row with `source='oracles_elixir'` and `is_synthetic=false` comes from these files.
+JC's independent PR #79 validation used the 2024 CSV recorded in
+[its source manifest](../results/jc-pipeline-2026-12-19/SOURCE_MANIFEST.json).
 The observed downloads text offers data free to analysts, commentators and fans;
 no broader redistribution licence was verified. This project limits use to
 non-commercial research and credits the source, as required by its accepted spec.
