@@ -65,7 +65,7 @@ describe('demo runner proxy', () => {
     const result = await handleDemo('POST', url('/demo-runner/runs'), page, '127.0.0.1', '{"mode":"A4"}', runner, fetchImpl, { begin } as never);
     expect(result).toEqual({ status: 201, body: { id: '20261219T090000Z-abcdef' } });
     expect(begin).not.toHaveBeenCalled();
-    expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body))).toEqual({ preset: 'mixed-traffic', mode_or_step: 'A4', rate_ladder: [100, 200, 400, 600, 800, 1000], duration: '30s' });
+    expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body))).toEqual({ preset: 'mixed-traffic', mode_or_step: 'A4', rate_ladder: [100, 200, 400, 600], duration: '30s' });
   });
 
   it('accepts only known modes and well-formed run IDs', async () => {

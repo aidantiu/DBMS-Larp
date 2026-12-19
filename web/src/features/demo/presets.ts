@@ -24,7 +24,7 @@ export interface DemoPreset {
 
 // Steps up to A3 still use the baseline query shapes, so they get Mode 1's low ladder.
 const LOW_LADDER = [25, 50, 100, 200];
-const HIGH_LADDER = [100, 200, 400, 600, 800, 1000];
+const HIGH_LADDER = [100, 200, 400, 600];
 
 function step(mode: DemoStep, change: string, ladder: number[]): DemoPreset {
   return { mode, label: `${mode} · ${change}`, snapshot: null, request: { preset: 'mixed-traffic', mode_or_step: mode, rate_ladder: ladder, duration: '30s' } };

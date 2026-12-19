@@ -442,10 +442,10 @@ export interface paths {
         /**
          * Start one of the fixed demo presets (A0, an ablation step, or A11)
          * @description The browser names a mode only. Mode 2 (After, A11) sends mixed-traffic, mode2,
-         *     ladder 100,200,400,600,800,1000, 30s per rung; Mode 1 (Before, A0) sends
+         *     ladder 100,200,400,600, 30s per rung; Mode 1 (Before, A0) sends
          *     mixed-traffic, mode1, ladder 25,50,100,200, 30s per rung. A step A1..A10
          *     sends mixed-traffic with that step as mode_or_step: A1-A3 on the 25..200
-         *     ladder, A4-A10 on the 100..1000 ladder (web/src/features/demo/presets.ts).
+         *     ladder, A4-A10 on the 100..600 ladder (web/src/features/demo/presets.ts).
          *     A step must be in GATEWAY_API_MODES. "rush" is a show run, not evidence:
          *     chat-rush, mode2, ladder 50,100,200 messages/s into the first load-test
          *     server's hot channel, 30s per rung. Not retried automatically.
