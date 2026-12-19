@@ -18,6 +18,8 @@ import { colors, mono, transition, ui } from './lib/styles';
 
 /** Seeded players that exist in the mock data; only offered when the draft-contract mock is running. */
 const FIXTURES = [{ name: 'Faker', id: '1789000000000000011' }, { name: 'Chovy', id: '1789000000000000021' }] as const;
+/** The demo operator on Host A's full synthetic seed (PR #61, seed 42); offered when talking to the real API. */
+const HOST_A_PLAYERS = [{ name: 'Admin · HeraldCorki22594', id: '1058992109387784192' }] as const;
 
 const pageTitle = `m-0 text-[20px] leading-7 font-semibold tracking-[0] ${colors.ink}`;
 const pageIntro = `mt-1 mb-0 ${colors.muted}`;
@@ -48,9 +50,9 @@ function ConnectIdentity({ isMock, onConnect }: { isMock: boolean; onConnect: (i
     <h1 className={pageTitle}>Choose a player</h1>
     <p className={pageIntro}>Open the workspace as an existing player.</p>
     <div className={`mt-6 rounded-xl border p-2 ${colors.surface} ${colors.border}`}>
-      {isMock && <ul className="m-0 grid list-none gap-0.5 p-0">
-        {FIXTURES.map(player => <li key={player.id}>
-          <button type="button" className={fixtureRow} aria-label={`Use ${player.name} fixture`} onClick={() => onConnect(player.id)}>
+      <ul className="m-0 grid list-none gap-0.5 p-0">
+        {(isMock ? FIXTURES : HOST_A_PLAYERS).map(player => <li key={player.id}>
+          <button type="button" className={fixtureRow} aria-label={`Use ${player.name}${isMock ? ' fixture' : ''}`} onClick={() => onConnect(player.id)}>
             <Avatar name={player.name} id={player.id} size="sm" />
             <span className="grid min-w-0 flex-1">
               <span className={`truncate text-[15px] leading-5 font-medium ${colors.ink}`}>{player.name}</span>
@@ -59,8 +61,8 @@ function ConnectIdentity({ isMock, onConnect }: { isMock: boolean; onConnect: (i
             <ChevronRightIcon aria-hidden="true" className={`size-4 shrink-0 ${colors.muted}`} />
           </button>
         </li>)}
-      </ul>}
-      <form className={`px-2 py-2 ${isMock ? `mt-2 border-t pt-4 ${colors.border}` : ''}`} onSubmit={submit}>
+      </ul>
+      <form className={`mt-2 border-t px-2 py-2 pt-4 ${colors.border}`} onSubmit={submit}>
         <label className={`mb-2 block text-xs font-semibold ${colors.text}`} htmlFor={inputId}>User ID</label>
         <div className="flex flex-wrap gap-2">
           <input id={inputId} className={idInput} autoComplete="off" inputMode="numeric" value={id} onChange={event => { setId(event.target.value); setError(''); }} placeholder="1789000000000000011" />

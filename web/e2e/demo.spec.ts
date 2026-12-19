@@ -65,8 +65,8 @@ test('the Mode 2 ladder finishes with k6 summary and both original dashboard pan
   await expect(facts.getByRole('term').filter({ hasText: /^Average client RPS$/ }).locator('..').getByRole('definition')).toHaveText('450');
   await expect(facts.getByRole('term').filter({ hasText: /^Client p95 \(k6\)$/ }).locator('..').getByRole('definition')).toHaveText('61.2 ms');
   await expect(page.getByRole('region', { name: 'Grafana dashboard panels', exact: true }).getByRole('img', { name: 'Time series chart', exact: true }).first()).toBeVisible();
-  const raw = page.getByRole('region', { name: 'Raw Prometheus queries', exact: true });
-  await expect(raw.getByRole('region', { name: 'Server RPS', exact: true })).toBeVisible();
-  await expect(raw.locator('pre').filter({ hasText: 'http_request_duration_seconds_count' }).first()).toBeVisible();
+  const prometheus = page.getByRole('region', { name: 'Prometheus panels', exact: true });
+  await expect(prometheus.getByRole('region', { name: 'Server RPS', exact: true })).toBeVisible();
+  await expect(prometheus.locator('pre')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Start load test', exact: true })).toBeEnabled();
 });
