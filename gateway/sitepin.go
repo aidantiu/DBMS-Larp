@@ -125,6 +125,7 @@ var sitePinTemplate = template.Must(template.New("pin").Parse(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DBMS demo</title>
 <style>
+*{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:#2b2d31;color:#f2f3f5;font:16px system-ui,sans-serif}
 form{background:#313338;border:1px solid #3f4147;border-radius:12px;padding:28px;width:min(320px,90vw);display:grid;gap:12px}
 h1{margin:0;font-size:20px} p{margin:0;color:#b5bac1;font-size:14px} .error{color:#f38b8b}
