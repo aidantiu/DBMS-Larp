@@ -17,7 +17,7 @@ the repository root, with cached Oracle yearly CSVs acquired once from the
 
 ```sh
 seeder/oracle-manifest.sh
-seeder gen --seed 42 --out /data/seed --oracle data/raw/2024_LoL_esports_match_data_from_OraclesElixir.csv
+seeder/seeder gen --seed 42 --out /data/seed --oracle data/raw/2024_LoL_esports_match_data_from_OraclesElixir.csv
 # Aidan operates Host A; load.sh requires an EMPTY target database.
 seeder/load.sh /data/seed
 # DATABASE_URL privately names the same loaded database.
@@ -40,8 +40,8 @@ The committed `loadtest/k6/data/full-seed.json` belongs to the earlier Host A se
 
 ```sh
 # Keep API/rating writers stopped throughout both commands.
-# Set DATABASE_URL and REDIS_URL privately for the intended services.
-seeder redis-sync --quiescent
+# Set DATABASE_URL and REDIS_URL (or REDIS_ADDR=host:port, as the API uses) privately.
+seeder/seeder redis-sync --quiescent
 # From seeder/, using the same private environment:
 go run ./tools/check-redis
 ```

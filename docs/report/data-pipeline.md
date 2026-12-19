@@ -7,17 +7,16 @@ last_updated: 2026-12-19
 
 # Data pipeline
 
-This chapter supplies the missing report input from [issue #57](https://github.com/aidantiu/DBMS-Larp/issues/57).
-JC implemented this takeover at the user's request. It distinguishes the deployed
-synthetic fallback from the new local real-data candidate. On checked main
-`c6cdd43`, this chapter was absent and no independent human review of PR #55
-was recorded on GitHub, despite issue #57 being closed.
+This chapter supplies the report input from [issue #57](https://github.com/aidantiu/DBMS-Larp/issues/57).
+It distinguishes the deployed synthetic fallback from the local real-data candidate.
 
 This follow-up builds on Aidan's importer in PR #81 and adds the report, Redis
 bootstrap/audit and k6 export. The independent PR #79 importer is preserved there
 for auditability and is not merged here. All source counts, exclusions, CSV hashes
 and local full-volume measurements below belong to that independently validated
-candidate. PR #81 uses different filtering, identity and generation rules and
+candidate, produced by PR #79's importer, which was closed unmerged; no table
+below can be regenerated with main's code as is. PR #81 uses different filtering,
+identity and generation rules and
 requires its own counts/manifest and post-load validation before deployment.
 Specifically, PR #81 does not filter on Oracle's `datacompleteness` field and
 falls back to `name:<handle>` without a Leaguepedia crosswalk when player IDs are
@@ -181,15 +180,11 @@ values, failure recovery and preservation of unrelated keys. Writers must remain
 stopped for the rebuild. This does not enable Daniel's Mode 3 or implement its
 outbox/reconciler/online consistency checker.
 
-No independent human approval of [PR #55](https://github.com/aidantiu/DBMS-Larp/pull/55)
-is recorded on GitHub: the recorded Copilot response was a quota failure, not an approval.
-JC authored that PR and cannot supply an independent approval for his own work.
-Its [published evidence](../../results/jc-docker-2026-12-18/README.md) records
+The [PR #55 evidence](../../results/jc-docker-2026-12-18/README.md) records
 40 SQL checks, a 10,000-match burst and 64 API tests with no skipped tests; it is
 fixture integration evidence, not evidence of a real source import.
 
-Before calling the original data-pipeline role fully accepted: review these source
-terms and implementation, resolve empirical synthetic calibration, obtain an
-independent PR #55 review, and have Aidan explicitly choose whether to deploy this
-candidate and capture a new physical baseline. Until then, report local candidate
-validation separately from deployed benchmark measurements.
+Open before the data pipeline is complete: source-terms review, empirical synthetic
+calibration, and a decision on which real-data seed to deploy with a new physical
+baseline. Until then, report local candidate validation separately from deployed
+benchmark measurements.

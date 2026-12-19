@@ -11,6 +11,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/redis/go-redis/v9"
+
+	"github.com/aidantiu/DBMS-Larp/seeder/internal/redisenv"
 )
 
 func main() {
@@ -22,18 +24,18 @@ func main() {
 func run() error {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Hour)
 	defer cancel()
-	if os.Getenv("DATABASE_URL") == "" || os.Getenv("REDIS_URL") == "" {
-		return errors.New("DATABASE_URL and REDIS_URL required; stop writers before auditing")
+	if os.Getenv("DATABASE_URL") == "" {
+		return errors.New("DATABASE_URL required; stop writers before auditing")
+	}
+	opts, err := redisenv.Options()
+	if err != nil {
+		return err
 	}
 	conn, err := pgx.Connect(ctx, os.Getenv("DATABASE_URL"))
 	if err != nil {
 		return errors.New("PostgreSQL connection failed; credentials omitted")
 	}
 	defer func() { _ = conn.Close(context.Background()) }()
-	opts, err := redis.ParseURL(os.Getenv("REDIS_URL"))
-	if err != nil {
-		return errors.New("invalid Redis URL; credentials omitted")
-	}
 	client := redis.NewClient(opts)
 	defer func() { _ = client.Close() }()
 	rows, err := conn.Query(ctx, `SELECT server_id,user_id,mmr,row_number() OVER (PARTITION BY server_id ORDER BY mmr DESC,user_id DESC)-1,count(*) OVER (PARTITION BY server_id) FROM player_ratings ORDER BY server_id,mmr DESC,user_id DESC`)

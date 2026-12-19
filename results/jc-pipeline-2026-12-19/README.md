@@ -27,7 +27,6 @@ carried forward unchanged; current follow-up tests are reported in its own CI.
 | [database-validation.json](database-validation.json) | Exact post-bloat counts, paired-validation pass, estimated raw bloat, database size and temporary-setting cleanup |
 | [relations.json](relations.json) | Heap/index/total bytes and estimated live/dead rows for each table |
 | [redis-validation.json](redis-validation.json) | All 804,696 SQL scores/ranks checked against Redis, zero mismatches; changed-score rejection probe |
-| [k6-data.json](k6-data.json) | Twenty eligible servers and actual member/channel IDs from this candidate only |
 | [runtime.json](runtime.json) | Sanitized local image/resource limits; not Host A |
 | [ci.json](ci.json) | Eight successful checks on implementation commit `3ff3a07`, including Linux race tests |
 | [SOURCE_MANIFEST.json](SOURCE_MANIFEST.json) | Exact independent Oracle/Leaguepedia source provenance; separate from PR #81's generated manifest |

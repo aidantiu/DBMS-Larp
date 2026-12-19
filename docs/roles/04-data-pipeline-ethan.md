@@ -58,7 +58,7 @@ Turn real League of Legends pro results into a reproducible 5M-row data set, so 
 
 ## Tasks by phase
 
-- [x] Mon 14 Dec deliverable, implemented by JC on 19 Dec: cache sources, write SHA-256 manifest and normalize a real-data candidate to paired staging CSVs
+- [ ] Mon 14 Dec: cache sources, write SHA-256 manifest and normalize real data to paired staging CSVs (main's importer is PR #81; JC's PR #79 candidate, closed unmerged, is validation evidence only)
 - [ ] Tue 15 Dec: Elo replay, synthetic expansion, messages, load both schemas unthrottled with Aidan, then `seeder bloat`
 - [ ] Wed 16 Dec: fix seed issues; record real-data counts below
 - [x] Thu 17 Dec deliverable, implemented by JC on 19 Dec: Redis bootstrap command with unit and PostgreSQL integration coverage; deployment/Mode 3 acceptance remains separate
@@ -66,7 +66,12 @@ Turn real League of Legends pro results into a reproducible 5M-row data set, so 
 
 ## Real-data counts
 
-JC's 19 December local candidate contains **8,619 real games, 2,837 players,
+Main's PR #81 importer has no recorded counts yet: run `seeder gen --oracle` on the
+files in [`data/raw/MANIFEST.json`](../../data/raw/MANIFEST.json) and record its
+kept/skipped output here.
+
+For comparison only, JC's 19 December PR #79 candidate (closed unmerged, different
+importer and input) contains **8,619 real games, 2,837 players,
 455 source teams and 49 leagues**, spanning **2024-01-05T14:08:39Z** to
 **2024-12-08T09:03:13Z**. There are 4,425 player/league memberships and ratings.
 It excludes 1,596 source games: 1,388 incomplete, 207 missing stable player IDs,
@@ -101,10 +106,7 @@ streak and rating-spread calibration remains unimplemented in both paths. It
 requires implementation or an explicit scope decision before full acceptance.
 
 Source/licensing approval, an independent recorded review of JC-authored PR #55,
-and any Host A seed selection/new physical baseline remain owner actions. JC
-cannot independently approve his own PR. At checked main c6cdd43, issue #57 was
-closed but the report chapter and a recorded independent human approval were
-absent. The source audit, report and Redis handoff in this takeover are JC's work.
+and any Host A seed selection/new physical baseline remain owner actions.
 
 ## Risks and open questions
 
