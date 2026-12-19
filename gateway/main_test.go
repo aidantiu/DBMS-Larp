@@ -151,6 +151,11 @@ func TestGatewaySitePin(t *testing.T) {
 	if w := request(http.MethodGet, "/admin", "", cookies[0]); !strings.Contains(w.Body.String(), "Local operator") {
 		t.Fatal("pass cookie did not open the app")
 	}
+	for requested, want := range map[string]string{"/admin/metrics": "/admin/metrics", "/app/servers/1": "/app", "https://evil.example": "/", "/adminx": "/"} {
+		if got := landingPage(requested); got != want {
+			t.Fatalf("landingPage(%q) = %q, want %q", requested, got, want)
+		}
+	}
 	forged := &http.Cookie{Name: sitePassCookie, Value: "9999999999.00"}
 	if w := request(http.MethodGet, "/admin", "", forged); strings.Contains(w.Body.String(), "Local operator") {
 		t.Fatal("forged pass accepted")

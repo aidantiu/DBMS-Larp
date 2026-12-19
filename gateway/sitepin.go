@@ -101,10 +101,7 @@ func (p *sitePin) login(w http.ResponseWriter, r *http.Request, origin string) {
 		writeFailure(w, r, http.StatusBadRequest, "Invalid form.")
 		return
 	}
-	next := r.PostForm.Get("next")
-	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") || strings.ContainsAny(next, "\\\r\n") {
-		next = "/"
-	}
+	next := landingPage(r.PostForm.Get("next"))
 	if !p.attempt() {
 		p.page(w, next, "Too many attempts. Wait a minute and try again.", http.StatusTooManyRequests)
 		return
@@ -139,6 +136,17 @@ button{font:inherit;padding:10px;border:0;border-radius:8px;background:#5865f2;c
 <input type="hidden" name="next" value="{{.Next}}">
 <button type="submit">Enter</button>
 </form></body></html>`))
+
+// landingPage maps the requested page to one of the console's top-level pages, so the redirect after login
+// never carries client-supplied text (no open redirect); deep links fall back to their section.
+func landingPage(requested string) string {
+	for _, page := range []string{"/admin/metrics", "/admin", "/demo", "/app"} {
+		if requested == page || strings.HasPrefix(requested, page+"/") {
+			return page
+		}
+	}
+	return "/"
+}
 
 func (p *sitePin) page(w http.ResponseWriter, next, message string, status int) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
