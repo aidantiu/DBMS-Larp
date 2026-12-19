@@ -135,7 +135,7 @@ func (g *gateway) serveAsset(w http.ResponseWriter, r *http.Request) {
 	}
 	name := ""
 	switch {
-	case r.URL.Path == "/", r.URL.Path == "/app", strings.HasPrefix(r.URL.Path, "/app/"), r.URL.Path == "/admin", r.URL.Path == "/admin/metrics":
+	case r.URL.Path == "/", r.URL.Path == "/app", strings.HasPrefix(r.URL.Path, "/app/"), r.URL.Path == "/admin", r.URL.Path == "/admin/metrics", r.URL.Path == "/demo":
 		name = "index.html"
 		w.Header().Set("Cache-Control", "no-cache")
 	case strings.HasPrefix(r.URL.Path, "/assets/"):

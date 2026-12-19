@@ -220,7 +220,7 @@ func TestGatewayStaticAndBrowserBoundary(t *testing.T) {
 		path   string
 		status int
 	}{
-		{"/", 200}, {"/app", 200}, {"/app/servers/999/channels/777", 200}, {"/admin", 200}, {"/admin/metrics", 200},
+		{"/", 200}, {"/app", 200}, {"/app/servers/999/channels/777", 200}, {"/admin", 200}, {"/admin/metrics", 200}, {"/demo", 200},
 		{"/assets/app.js", 200}, {"/assets/escape.txt", 404}, {"/assets/.env", 404}, {"/.env", 404}, {"/mockServiceWorker.js", 404},
 		{"/api/no-such-route", 403}, {"/runner/no-such-route", 403}, {"/monitoring/query", 403}, {"/demo-runner/config", 403}, {"/api/../admin", 400}, {"/api/servers/1%2f2/channels", 400},
 	} {
