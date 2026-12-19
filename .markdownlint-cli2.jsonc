@@ -12,5 +12,6 @@
     // Numbered steps continue across code blocks.
     "MD029": false
   },
-  "ignores": ["node_modules/**"]
+  // report-site/src/sections are Astro page content: inline HTML and anchors that live on the built page.
+  "ignores": ["node_modules/**", "report-site/**"]
 }
