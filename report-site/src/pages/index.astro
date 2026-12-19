@@ -1,15 +1,33 @@
 ---
-import '../styles/report.css';
+import '../styles/story.css';
 import { site } from '../site';
+import { steps, directions, refHref } from '../story';
+import Figures from '../components/Figures.astro';
 
-const modules = import.meta.glob('../sections/*.md', { eager: true }) as Record<
-  string,
-  { frontmatter: { id: string; title: string; lede: string }; Content: any }
->;
-const pdfIcon = '<svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M10 3v9m0 0-3.5-3.5M10 12l3.5-3.5M4 15.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const sections = Object.keys(modules)
-  .sort()
-  .map((path) => modules[path]);
+const roles: Record<string, string> = {
+  'Ballori, Ethan Luis': 'Data pipeline and seeder',
+  'Cosare, Daniel': 'Leaderboard API and quality assurance',
+  'Dela Torre, Carlos Jerico': 'Documentation, report and presentation',
+  'Gan, Juan Carlos': 'SQL architect: schema, indexes and per-step migrations',
+  'Mistal, Joshua': 'Project lead, frontend and integration',
+  'Puno, James Russel S.': 'Messaging API',
+  'Utayde, Xian Andrei': 'Platform middleware and security',
+  'Tiu, Aidan': 'System architect: infrastructure, monitoring and benchmarks',
+};
+const acts = [
+  { id: 'system', n: '01', short: 'The system' },
+  { id: 'problem', n: '02', short: 'The problem' },
+  { id: 'experiments', n: '03', short: 'The experiments' },
+  { id: 'limit', n: '04', short: 'The limit' },
+  { id: 'lessons', n: '05', short: 'What we learned' },
+  { id: 'team', n: '06', short: 'The team' },
+];
+const ladder = steps.filter((s) => s.served !== undefined);
+const maxServed = Math.max(...ladder.map((s) => s.served!));
+const fmt = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const cite = (ns: number[]) => ns.map((n) => `<a href="${refHref(n)}">[${n}]</a>`).join(' ');
+const pdf = { href: '/report.pdf', download: 'Group2-CMPE401-Final-Report.pdf' };
+const repo = 'https://github.com/aidantiu/DBMS-Larp';
 ---
 
 <!doctype html>
@@ -17,93 +35,335 @@ const sections = Object.keys(modules)
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{`${site.titleLines.join(' ')} | Group ${site.groupNo}`}</title>
-    <meta name="description" content={`${site.course} (${site.courseCode}) final project of Group ${site.groupNo}, ${site.groupName}, ${site.university}.`} />
+    <title>One chat page, fifty-one queries | CMPE 401 Group {site.groupNo}</title>
+    <meta name="description" content="We built a gaming chat platform, set PostgreSQL a target of 1,000 requests per second, and measured twelve optimizations one at a time. We reached 300, and the limit was CPU, not memory." />
   </head>
-  <body id="top">
+  <body>
     <div class="progress" aria-hidden="true"><span></span></div>
-    <nav class="toc" aria-label="Contents">
-      <p class="toc-group">Group {site.groupNo}: {site.groupName}<br /><span>{site.courseCode} · Section {site.section}</span></p>
+    <nav class="bar" aria-label="Acts">
+      <a class="brand" href="#top">CMPE 401 · Group {site.groupNo}</a>
       <ol>
-        {sections.map(({ frontmatter }) => (
-          <li><a href={`#${frontmatter.id}`}>{frontmatter.title}</a></li>
-        ))}
+        {acts.map((a) => <li><a href={`#${a.id}`}><span>{a.n}</span> {a.short}</a></li>)}
       </ol>
-      <a class="cta" href="/report.pdf" download="Group2-CMPE401-Final-Report.pdf">
-        <Fragment set:html={pdfIcon} /><span>Download report<small>PDF · 20 pages</small></span>
-      </a>
+      <a class="bar-report" href="/report/">Full report</a>
     </nav>
 
-    <main>
-      <header class="cover">
-        <div class="cover-school">
-          <img src="/pup-seal.png" alt="Polytechnic University of the Philippines seal" width="85" height="84" />
-          <p>
-            <strong>{site.university.toUpperCase()}</strong><br />
-            <span class="big">{site.college.toUpperCase()}</span><br />
-            {site.department}
-          </p>
-        </div>
-        <h1>{site.titleLines.map((line, i) => (<>{i > 0 && <br />}{line}</>))}</h1>
-        <p class="cover-course">
-          Final project on<br />
-          {site.course}<br />
-          {site.courseCode}
+    <main id="top">
+      <!-- Hero -->
+      <header class="hero">
+        <p class="kicker">{site.university} · {site.courseCode}</p>
+        <h1>One chat page. Fifty‑one queries. One database pushed to its limit.</h1>
+        <p class="hero-lede">
+          We built a gaming community platform and asked PostgreSQL to serve 1,000 requests per second on 2.5 virtual CPUs
+          and 512 MB of memory. Then we changed one thing at a time and measured what each change did.
         </p>
-        <div class="cover-boxes">
-          <div class="grade">Grade:</div>
-          <div>
-            Group No. <strong>{site.groupNo}: {site.groupName}</strong><br />
-            Section No. <strong>{site.section}</strong>
-          </div>
-        </div>
-        <h2 class="cover-members-title">Group Members</h2>
-        <ol class="cover-members">
-          {site.members.map((m) => <li>{m}</li>)}
-        </ol>
-        <p class="cover-prof">
-          <span>{site.professor.toUpperCase()}</span><br />
-          <small>Professor, {site.courseCode}</small>
+        <dl class="stats">
+          <div><dt>Queries per channel page</dt><dd>51 <span aria-hidden="true">→</span><span class="sr">to</span> 2</dd></div>
+          <div><dt>Highest passing load</dt><dd>300 <small>req/s</small></dd></div>
+          <div><dt>PostgreSQL CPU limit</dt><dd>2.5 <small>vCPU</small></dd></div>
+          <div class="miss"><dt>Original target, not reached</dt><dd><s>1,000</s> <small>req/s</small></dd></div>
+        </dl>
+        <p class="hero-note">
+          300 is the highest step that passed on our two-minute load ladder. The stricter five-minute gate ran at 210 requests
+          per second and passed on the median of five runs, with two of the five failing. <a href="#limit">How we got these numbers</a>
         </p>
-        <div class="cover-actions">
-          <a class="cta" href="/report.pdf" download="Group2-CMPE401-Final-Report.pdf"><Fragment set:html={pdfIcon} /><span>Download report<small>PDF · 20 pages · print-ready</small></span></a>
+        <p class="hero-credit">
+          A database performance investigation by Group {site.groupNo}, {site.groupName} · {site.course}, Section {site.section}<br />
+          <span class="formal">Research title: {site.titleLines.join(' ')}</span>
+        </p>
+        <div class="actions">
+          <a class="btn" href="#system">Start with the story ↓</a>
+          <a class="btn ghost" href="/report/">Read the full report</a>
         </div>
       </header>
-      <p class="divider">Final Application Project</p>
 
-      {sections.map(({ frontmatter, Content }) => (
-        <section id={frontmatter.id}>
-          <h2><a class="anchor" href={`#${frontmatter.id}`} aria-label={`Link to ${frontmatter.title}`}>#</a>{frontmatter.title}</h2>
-          {frontmatter.lede && <p class="lede">{frontmatter.lede}</p>}
-          <Content />
-        </section>
-      ))}
-      <footer class="end">
-        <p>End of report. Group {site.groupNo}, {site.groupName} · {site.courseCode} · {site.professor}</p>
-        <div class="cover-actions">
-          <a class="cta" href="/report.pdf" download="Group2-CMPE401-Final-Report.pdf"><Fragment set:html={pdfIcon} /><span>Download report<small>PDF · 20 pages</small></span></a>
-          <a class="ghost" href="#top">Back to top ↑</a>
+      <!-- Act 01 -->
+      <section id="system" class="act">
+        <p class="act-n">Act 01</p>
+        <h2>The system we wanted to build</h2>
+        <p class="lede">A chat app for gaming communities, where every message shows where its author stands on the server’s leaderboard.</p>
+        <figure class="wide">
+          <img src="/app-channel.png" alt="A channel page: messages on the left with each author's rank and rating, and the server leaderboard on the right." loading="lazy" />
+          <figcaption>A channel page in our app. Each author shows a rank and rating; the server’s leaderboard sits on the right. Synthetic test data.</figcaption>
+        </figure>
+        <p>
+          Players chat in channels that belong to servers, much like Discord. They also play matches, and every match changes
+          their rating in that server. So the database has to do three things at once: store a steady stream of messages,
+          update ratings as matches finish, and rank players exactly, every time someone opens a channel.
+        </p>
+        <p>
+          That last part is what makes the workload interesting. A rank is not stored anywhere; it is one plus the number of
+          players in the server with a higher rating. It has to be fresh when the page loads, and opening a channel is the most
+          common thing people do: 55 of every 100 requests in our test traffic. <span class="cite" set:html={cite([1])} />
+        </p>
+        <p class="next">Reader question: <em>why would a feature this small be expensive?</em></p>
+      </section>
+
+      <!-- Act 02 -->
+      <section id="problem" class="act">
+        <p class="act-n">Act 02</p>
+        <h2>When opening a chat became a database problem</h2>
+        <p class="lede">Imagine opening a channel with 50 recent messages.</p>
+        <p>
+          You would expect the app to fetch the messages and show them. But every author also needs their current position on
+          the server leaderboard, and the baseline asked for those one at a time: one query for the messages, then one ranking
+          query for each author. Fifty messages meant 51 database queries to load one page.
+        </p>
+        <div class="versus">
+          <div>
+            <p class="v-num">51</p>
+            <p class="v-label">Baseline</p>
+            <p class="v-sub">1 message query + 50 rank queries</p>
+          </div>
+          <div>
+            <p class="v-num good">2</p>
+            <p class="v-label">Tuned design</p>
+            <p class="v-sub">1 message query + 1 batch rank query</p>
+          </div>
         </div>
+        <p>
+          And that was only the beginning. The baseline had no indexes, so every one of those queries read whole tables. Every
+          request opened its own database connection. A third of the message table was dead rows, already deleted or replaced
+          but still read by every scan. At the 1,000-request target, channel opens alone would have meant 27,500 ranking queries
+          per second. <span class="cite" set:html={cite([6, 7])} />
+        </p>
+        <div class="callout">
+          <p class="callout-num">295.6 ms</p>
+          <p>
+            for a single channel-page query, run on its own. Under load the test was stopped early: one request in twenty
+            took longer than 22.9 seconds. <span class="cite" set:html={cite([6, 3])} />
+          </p>
+        </div>
+        <p class="next">Reader question: <em>what would actually fix it?</em></p>
+      </section>
+
+      <!-- Act 03 -->
+      <section id="experiments" class="act">
+        <p class="act-n">Act 03</p>
+        <h2>We changed one thing at a time</h2>
+        <p class="lede">
+          Twelve changes, each added on top of the last and followed by the same load test, so every gain or loss belongs to
+          one change.
+        </p>
+        <table class="directions">
+          <thead><tr><th>Direction</th><th>What changed</th><th>Steps</th></tr></thead>
+          <tbody>
+            {directions.map((d) => <tr><td>{d.name}</td><td>{d.what}</td><td class="mono">{d.steps}</td></tr>)}
+          </tbody>
+        </table>
+
+        <h3>Three moments that mattered</h3>
+        <div class="milestones">
+          <article>
+            <p class="m-n">Milestone 01 · A2</p>
+            <h4>The power of an index</h4>
+            <p class="m-num">295.6 ms → 0.163 ms</p>
+            <p>
+              The channel-page query stopped reading about 1.1 GB of pages to find 51 rows, and walked an index straight to them.
+              The query got 1,800 times faster. The system as a whole still could not pass 100 requests per second.
+              <span class="cite" set:html={cite([6, 10])} />
+            </p>
+          </article>
+          <article class="hl">
+            <p class="m-n">Milestone 02 · A8</p>
+            <h4>The breakthrough we didn’t predict</h4>
+            <p class="m-num">67.9 → 150.8 <small>req/s</small></p>
+            <p>
+              Splitting messages into 16 partitions more than doubled average throughput across the load ladder. Our plan had
+              expected this step to be near neutral at this data size. It was the first step to pass a load test at all.
+              <span class="cite" set:html={cite([3, 1])} />
+            </p>
+          </article>
+          <article>
+            <p class="m-n">Milestone 03 · A11</p>
+            <h4>Good ideas have costs</h4>
+            <p class="m-num">0.28 ms → 4.76 ms</p>
+            <p>
+              Rating-band counts should make ranks cheap in large servers, but a single rank query was no faster in our samples,
+              and every rating update got slower because a trigger now maintains the counts.
+              <span class="cite" set:html={cite([6])} />
+            </p>
+          </article>
+        </div>
+        <p class="note">Each step ran once. These are single measured runs, not repeated trials with error bars.</p>
+
+        <h3 id="timeline-title">Every step, in order</h3>
+        <p>Select a step to see what changed and what we measured.</p>
+        <div class="timeline" data-timeline>
+          <div class="tl-steps" role="tablist" aria-labelledby="timeline-title">
+            {steps.map((s, i) => (
+              <button
+                type="button" role="tab" id={`tab-${i}`} aria-controls={`panel-${i}`}
+                aria-selected={s.id === 'A8' ? 'true' : 'false'} tabindex={s.id === 'A8' ? 0 : -1}
+                class:list={[{ pass: s.passing !== 'Below 100', final: s.group === 'Final mode' }]}
+              >
+                <span class="tl-id">{s.id}</span><span class="tl-name">{s.name}</span>
+              </button>
+            ))}
+          </div>
+          {steps.map((s, i) => (
+            <div class="tl-panel" role="tabpanel" id={`panel-${i}`} aria-labelledby={`tab-${i}`} data-open={s.id === 'A8' ? '' : undefined}>
+              <p class="tl-group">{s.group}</p>
+              <h4>{s.id}: {s.name}</h4>
+              <p>{s.change}</p>
+              <dl class="tl-stats">
+                <div><dt>Average served</dt><dd>{s.served !== undefined ? `${fmt(s.served)} req/s` : 'Not reported'}</dd></div>
+                <div><dt>Highest passing load</dt><dd>{s.passing === 'Below 100' ? 'Failed 100 req/s' : `${s.passing} req/s`}</dd></div>
+              </dl>
+              <p class="tl-finding">{s.finding} <span class="cite" set:html={cite(s.refs)} /></p>
+            </div>
+          ))}
+        </div>
+        <p class="note">
+          A9, a second connection pooler, was skipped because the test ran one API instance. A cache layer was designed but cut for
+          the deadline and never measured. <span class="cite" set:html={cite([8])} />
+        </p>
+        <p class="next">Reader question: <em>so how far did it get?</em></p>
+      </section>
+
+      <!-- Act 04 -->
+      <section id="limit" class="act">
+        <p class="act-n">Act 04</p>
+        <h2>We reached 300. Why couldn’t we reach 1,000?</h2>
+        <p class="lede">From 0.7 to 263.9 requests per second on average, and then a wall.</p>
+
+        <figure class="wide">
+          <div class="columns" role="img" aria-label={`Average requests served per second across the load ladder, per step: ${ladder.map((s) => `${s.id} ${fmt(s.served!)}`).join(', ')}.`}>
+            {ladder.map((s) => (
+              <div class:list={['col', { jump: s.id === 'A8' }]} style={`--h:${(s.served! / maxServed).toFixed(4)}`}>
+                <span class="col-v">{fmt(s.served!)}</span>
+                <span class="col-bar"></span>
+                <span class="col-id">{s.id}</span>
+              </div>
+            ))}
+          </div>
+          <figcaption>
+            Average requests served per second across the whole load ladder, failed loads included. The baseline test was stopped
+            early. The darker column is partitioning (A8). <span class="cite" set:html={cite([3])} />
+          </figcaption>
+        </figure>
+
+        <p>
+          With a larger connection pool and compressed responses added, the final design held every latency and error target up
+          to 300 requests per second. At 400 it fell apart: it served about 380, and the time within which 95% of requests finished
+          jumped from 71.9 ms to 4.9 seconds. <span class="cite" set:html={cite([5])} />
+        </p>
+
+        <div class="scale" role="img" aria-label="On a scale from 0 to 1,000 requests per second: the five-minute gate at 210, the highest passing step at 300, the failure at 400, and the target at 1,000.">
+          <div class="scale-track"><span class="scale-fill" style="--x:0.3"></span></div>
+          <span class="mark" style="--x:0.21"><b>210</b>5-minute gate, 3 of 5 runs passed</span>
+          <span class="mark up" style="--x:0.3"><b>300</b>highest passing step</span>
+          <span class="mark deep" style="--x:0.4"><b>400</b>fails: p95 4.9 s</span>
+          <span class="mark up target" style="--x:1"><b>1,000</b>target</span>
+        </div>
+
+        <figure class="wide">
+          <img src="/figures/mode2-latency.svg" alt="Final-mode p95 and p99 latency stay under target up to 300 requests per second, then jump to several seconds from 400." />
+          <figcaption>Server-side latency of the final design against offered load, two minutes per load. Hover for values. <span class="cite" set:html={cite([5])} /></figcaption>
+        </figure>
+
+        <h3>The bottleneck wasn’t where we expected</h3>
+        <p>
+          We expected memory to give out first. The baseline message table alone is about 1.1 GB, more than twice the 512 MB
+          PostgreSQL was allowed. <span class="cite" set:html={cite([10])} />
+        </p>
+        <p>The measurements told a different story.</p>
+        <div class="gauges">
+          <div class="gauge full">
+            <p class="g-label">CPU at 400 req/s</p>
+            <p class="g-num">2.48 <small>of 2.5 vCPU</small></p>
+            <span class="g-track"><span style="--x:0.992"></span></span>
+            <p class="g-sub">Throttled in every 100 ms scheduling period</p>
+          </div>
+          <div class="gauge">
+            <p class="g-label">Memory, same run</p>
+            <p class="g-num">~290 <small>of 512 MB</small></p>
+            <span class="g-track"><span style="--x:0.566"></span></span>
+            <p class="g-sub">95–96% of reads from cache; nothing spilled to disk</p>
+          </div>
+        </div>
+        <p class="pull">We weren’t running out of memory. We were running out of processing capacity.</p>
+        <figure class="wide">
+          <img src="/figures/mode2-cpu.svg" alt="PostgreSQL CPU use rises from 0.59 vCPU at 100 requests per second to 2.48 at 400, its limit, where it is throttled 100% of the time." />
+          <figcaption>PostgreSQL CPU use, and how often its quota throttled it, at each load of the same run. <span class="cite" set:html={cite([4])} /></figcaption>
+        </figure>
+        <p>
+          Above 600 requests per second, served load and CPU use both fell, and our data does not show why. That is one of the
+          open questions in the next act. <span class="cite" set:html={cite([4])} />
+        </p>
+      </section>
+
+      <!-- Act 05 -->
+      <section id="lessons" class="act">
+        <p class="act-n">Act 05</p>
+        <h2>An optimization project doesn’t always end with the number you wanted</h2>
+        <p class="lede">We set out to serve 1,000 requests per second. We didn’t get there.</p>
+        <p>
+          What we got instead was evidence. An index can make one query 1,800 times faster and barely move the whole system.
+          Partitioning, which we expected to do little, did the most. A design that helps reads can cost writes. And the
+          bottleneck we planned around was not the one we hit.
+        </p>
+        <p class="pull">The objective was to optimize the database. The real result was learning how to investigate one.</p>
+
+        <h3>How much we can claim</h3>
+        <ul class="limits">
+          <li><strong>Synthetic data.</strong> Every result comes from a generated database: 100,000 users, 1,000 servers, 4 million messages. Real player behaviour may differ. <span class="cite" set:html={cite([3])} /></li>
+          <li><strong>One run per step.</strong> Each ablation step ran once, so small differences between steps are not separated from noise. <span class="cite" set:html={cite([6])} /></li>
+          <li><strong>Two changes credited together.</strong> The larger pool and gzip responses arrived in the same step; their individual effects are unknown. <span class="cite" set:html={cite([3])} /></li>
+          <li><strong>Correctness by design, not by test.</strong> Message order, exact ranks and stored-once messages are enforced by the schema and transactions; the load tests did not check them separately. <span class="cite" set:html={cite([1])} /></li>
+          <li><strong>A target we moved.</strong> The p95 latency target began at 100 ms. We raised it to 200 ms on 18 December 2026, after the ablation runs and before the final runs, after comparing published targets. <span class="cite" set:html={cite([2])} /></li>
+          <li><strong>A gate close to its limit.</strong> The 210 req/s gate passed on the median, but two of five runs failed, and two monitoring files of one failed run are empty. <span class="cite" set:html={cite([5, 6])} /></li>
+        </ul>
+
+        <h3>What we would test next</h3>
+        <ol class="nextlist">
+          <li>Profile each query’s CPU cost, then repeat the ladder with more CPU to see whether the ceiling moves with it.</li>
+          <li>Find out why throughput <em>falls</em> under heavy overload, not only where it starts to fail.</li>
+          <li>Run every step three or more times, and measure the pool and gzip changes separately.</li>
+          <li>Stress concurrent match results, and check every rank and message while the load runs.</li>
+          <li>Rerun on the real League of Legends results our importer already loads, and measure the cache layer we cut.</li>
+        </ol>
+        <p><a href="/report/#recommendations">All nine recommendations in the full report →</a></p>
+      </section>
+
+      <!-- Act 06 -->
+      <section id="team" class="act">
+        <p class="act-n">Act 06</p>
+        <h2>The people behind the experiment</h2>
+        <p class="lede">
+          Eight BSCPE 4-1 students of the {site.university}, {site.college}, for {site.course} ({site.courseCode}).
+        </p>
+        <ul class="people">
+          {site.members.map((m) => {
+            const [last, first] = m.split(', ');
+            return <li><strong>{first} {last}</strong><span>{roles[m]}</span></li>;
+          })}
+        </ul>
+        <p class="prof">Professor: <strong>{site.professor}</strong>, {site.courseCode}</p>
+
+        <div class="evidence">
+          <h3>Check our work</h3>
+          <p>
+            Every number on this page traces to a results file, query plan or monitoring snapshot in our repository. The full
+            report holds the architecture, schema, query plans, methodology and all 12 references.
+          </p>
+          <div class="actions">
+            <a class="btn" href="/report/">Read the full report</a>
+            <a class="btn ghost" href={pdf.href} download={pdf.download}>Download PDF · 20 pages</a>
+            <a class="btn ghost" href={repo}>Repository on GitHub</a>
+          </div>
+        </div>
+      </section>
+
+      <footer class="end">
+        <p>Group {site.groupNo}, {site.groupName} · {site.courseCode} · {site.professor}</p>
+        <a href="#top">Back to top ↑</a>
       </footer>
     </main>
-    <dialog class="zoom" aria-label="Enlarged figure"><button type="button" aria-label="Close">×</button><div></div></dialog>
-    <div class="tip" role="tooltip" hidden></div>
+    <Figures />
     <script>
-      const links = new Map([...document.querySelectorAll('.toc a')].map((a) => [a.hash.slice(1), a]));
-      const observer = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
-            links.forEach((a) => a.removeAttribute('aria-current'));
-            links.get(entry.target.id)?.setAttribute('aria-current', 'true');
-          }
-        },
-        { rootMargin: '0px 0px -70% 0px' },
-      );
-      document.querySelectorAll('main section').forEach((s) => observer.observe(s));
-
       // Reading progress
-      const bar = document.querySelector('.progress span');
+      const bar = document.querySelector<HTMLElement>('.progress span')!;
       const onScroll = () => {
         const h = document.documentElement;
         bar.style.transform = `scaleX(${h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight)})`;
@@ -111,51 +371,50 @@ const sections = Object.keys(modules)
       addEventListener('scroll', onScroll, { passive: true });
       onScroll();
 
-      // Charts: inline the SVG files so their marks can show hover readouts
-      const tip = document.querySelector('.tip');
-      const showTip = (g, x, y) => {
-        const [head, ...rest] = g.dataset.tip.split('|');
-        tip.innerHTML = `<strong>${head}</strong>${rest.map((l) => `<span>${l}</span>`).join('')}`;
-        tip.hidden = false;
-        const r = tip.getBoundingClientRect();
-        tip.style.left = `${Math.min(innerWidth - r.width - 8, x + 14)}px`;
-        tip.style.top = `${Math.max(8, y - r.height - 10)}px`;
-      };
-      document.querySelectorAll('figure img[src^="/figures/"]').forEach(async (img) => {
-        const text = await (await fetch(img.src)).text();
-        const box = document.createElement('div');
-        box.className = 'chart';
-        box.innerHTML = text;
-        const svg = box.querySelector('svg');
-        svg.removeAttribute('width');
-        svg.removeAttribute('height');
-        svg.setAttribute('aria-label', img.alt);
-        box.dataset.src = img.src;
-        img.replaceWith(box);
-        svg.querySelectorAll('.hit').forEach((g) => {
-          g.addEventListener('pointermove', (e) => showTip(g, e.clientX, e.clientY));
-          g.addEventListener('pointerleave', () => (tip.hidden = true));
-        });
-      });
+      // Current act in the top bar
+      const links = new Map([...document.querySelectorAll<HTMLAnchorElement>('nav.bar ol a')].map((a) => [a.hash.slice(1), a]));
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) {
+            if (!e.isIntersecting) continue;
+            links.forEach((a) => a.removeAttribute('aria-current'));
+            links.get(e.target.id)?.setAttribute('aria-current', 'true');
+          }
+        },
+        { rootMargin: '0px 0px -70% 0px' },
+      );
+      document.querySelectorAll('section.act').forEach((s) => observer.observe(s));
 
-      // Click any figure to see it full size
-      const zoom = document.querySelector('dialog.zoom');
-      const zoomBody = zoom.querySelector('div');
-      document.querySelector('main').addEventListener('click', (e) => {
-        const fig = e.target.closest('figure');
-        if (!fig || e.target.closest('a')) return;
-        const media = fig.querySelector('img, .chart');
-        zoomBody.innerHTML = '';
-        const img = document.createElement('img');
-        img.src = media.tagName === 'IMG' ? media.src : media.dataset.src;
-        img.alt = media.alt || media.querySelector('svg')?.getAttribute('aria-label') || '';
-        zoomBody.append(img);
-        const cap = fig.querySelector('figcaption');
-        if (cap) zoomBody.append(cap.cloneNode(true));
-        tip.hidden = true;
-        zoom.showModal();
+      // Step timeline: tabs with arrow-key navigation. Without JavaScript every panel stays visible.
+      document.querySelectorAll<HTMLElement>('[data-timeline]').forEach((tl) => {
+        tl.classList.add('js');
+        const tabs = [...tl.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+        const panels = [...tl.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+        const select = (i: number, focus = false) => {
+          tabs.forEach((t, j) => {
+            t.setAttribute('aria-selected', String(i === j));
+            t.tabIndex = i === j ? 0 : -1;
+          });
+          panels.forEach((p, j) => (p.hidden = i !== j));
+          // Keep the selected step in view inside the strip, without scrolling the page.
+          const strip = tabs[i].parentElement!;
+          const t = tabs[i];
+          if (t.offsetLeft < strip.scrollLeft) strip.scrollLeft = t.offsetLeft;
+          else if (t.offsetLeft + t.offsetWidth > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = t.offsetLeft + t.offsetWidth - strip.clientWidth;
+          if (focus) t.focus({ preventScroll: true });
+        };
+        tabs.forEach((t, i) => {
+          t.addEventListener('click', () => select(i));
+          t.addEventListener('keydown', (e) => {
+            const k = e.key;
+            if (k === 'ArrowRight' || k === 'ArrowDown') { e.preventDefault(); select((i + 1) % tabs.length, true); }
+            if (k === 'ArrowLeft' || k === 'ArrowUp') { e.preventDefault(); select((i - 1 + tabs.length) % tabs.length, true); }
+            if (k === 'Home') { e.preventDefault(); select(0, true); }
+            if (k === 'End') { e.preventDefault(); select(tabs.length - 1, true); }
+          });
+        });
+        select(Math.max(0, tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true')));
       });
-      zoom.addEventListener('click', (e) => { if (e.target === zoom || e.target.closest('button')) zoom.close(); });
     </script>
   </body>
 </html>

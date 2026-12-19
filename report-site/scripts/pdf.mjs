@@ -1,4 +1,4 @@
-// Renders the built site to public/report.pdf (US Letter, matching the front page) with the installed Edge or Chrome.
+// Renders the full report page (/report/) of the built site to public/report.pdf (US Letter, matching the front page) with the installed Edge or Chrome.
 // Run with `npm run pdf`, which builds first.
 import { spawn } from 'node:child_process';
 import { copyFileSync, existsSync } from 'node:fs';
@@ -17,7 +17,7 @@ if (!executablePath) throw new Error('No Edge or Chrome found. Add its path to s
 
 const server = spawn(`npx astro preview --port ${port}`, { shell: true, stdio: 'ignore' });
 try {
-  const url = `http://localhost:${port}/`;
+  const url = `http://localhost:${port}/report/`;
   for (let i = 0; ; i++) {
     try { if ((await fetch(url)).ok) break; } catch {}
     if (i > 60) throw new Error('Preview server did not start');

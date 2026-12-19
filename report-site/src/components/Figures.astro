@@ -1,0 +1,57 @@
+---
+// Figure behaviour shared by the story page and the full report:
+// SVG charts are inlined so their marks show hover readouts, and any figure opens full size on click.
+---
+
+<dialog class="zoom" aria-label="Enlarged figure"><button type="button" aria-label="Close">×</button><div></div></dialog>
+<div class="tip" role="tooltip" hidden></div>
+<script>
+  const tip = document.querySelector<HTMLElement>('.tip')!;
+  const showTip = (g: HTMLElement, x: number, y: number) => {
+    const [head, ...rest] = (g.dataset.tip ?? '').split('|');
+    tip.innerHTML = `<strong>${head}</strong>${rest.map((l) => `<span>${l}</span>`).join('')}`;
+    tip.hidden = false;
+    const r = tip.getBoundingClientRect();
+    tip.style.left = `${Math.min(innerWidth - r.width - 8, x + 14)}px`;
+    tip.style.top = `${Math.max(8, y - r.height - 10)}px`;
+  };
+  document.querySelectorAll<HTMLImageElement>('figure img[src^="/figures/"]').forEach(async (img) => {
+    const text = await (await fetch(img.src)).text();
+    const box = document.createElement('div');
+    box.className = 'chart';
+    box.innerHTML = text;
+    const svg = box.querySelector('svg')!;
+    svg.removeAttribute('width');
+    svg.removeAttribute('height');
+    svg.setAttribute('aria-label', img.alt);
+    box.dataset.src = img.src;
+    img.replaceWith(box);
+    svg.querySelectorAll<HTMLElement>('.hit').forEach((g) => {
+      g.addEventListener('pointermove', (e) => showTip(g, e.clientX, e.clientY));
+      g.addEventListener('pointerleave', () => (tip.hidden = true));
+    });
+  });
+
+  const zoom = document.querySelector<HTMLDialogElement>('dialog.zoom')!;
+  const zoomBody = zoom.querySelector('div')!;
+  document.querySelector('main')!.addEventListener('click', (e) => {
+    const target = e.target as HTMLElement;
+    const fig = target.closest('figure');
+    if (!fig || target.closest('a')) return;
+    const media = fig.querySelector<HTMLElement>('img, .chart');
+    if (!media) return;
+    zoomBody.innerHTML = '';
+    const img = document.createElement('img');
+    img.src = media instanceof HTMLImageElement ? media.src : media.dataset.src ?? '';
+    img.alt = media.getAttribute('alt') || media.querySelector('svg')?.getAttribute('aria-label') || '';
+    zoomBody.append(img);
+    const cap = fig.querySelector('figcaption');
+    if (cap) zoomBody.append(cap.cloneNode(true));
+    tip.hidden = true;
+    zoom.showModal();
+  });
+  zoom.addEventListener('click', (e) => {
+    const target = e.target as HTMLElement;
+    if (target === zoom || target.closest('button')) zoom.close();
+  });
+</script>

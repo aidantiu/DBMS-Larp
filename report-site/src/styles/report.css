@@ -34,6 +34,8 @@ body {
   font-size: 0.875rem;
   overflow-y: auto;
 }
+.toc-back { display: inline-block; margin-bottom: 1.25rem; color: var(--accent); font-weight: 600; text-decoration: none; }
+.toc-back:hover { text-decoration: underline; }
 .toc-group { margin: 0 0 1.5rem; font-weight: 600; line-height: 1.35; }
 .toc-group span { font-weight: 400; color: var(--muted); }
 .toc ol { list-style: none; margin: 0; padding: 0; }
@@ -114,6 +116,8 @@ main > * { max-width: 44rem; margin-left: auto; margin-right: auto; }
 .cover-boxes > div { border: 3px double var(--ink); padding: 0.4rem 0.5rem; }
 .cover-boxes > div + div { margin-top: 2px; }
 .cover-boxes .grade { height: 5.5rem; }
+/* The grade box belongs to the printed front page, where the professor fills it in; on screen it is an empty field */
+@media screen { .cover-boxes .grade { display: none; } }
 .cover-boxes strong { text-decoration: underline; }
 .cover-members-title { margin: 0 0 0.75rem; font: 700 1.05rem var(--times); }
 .cover-members { columns: 2; column-gap: 3rem; width: max-content; max-width: 100%; margin: 0 auto 2.5rem; padding-left: 1.5rem; text-align: left; font-size: 1.05rem; }
