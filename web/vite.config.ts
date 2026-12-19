@@ -5,6 +5,14 @@ import tailwindcss from '@tailwindcss/vite';
 import { monitoringProxy } from './server/monitoringProxy.ts';
 import { demoRunner } from './server/demoRunner.ts';
 
+// Outside mock mode, the workspace routes go to the operator gateway (gateway/, started by `npm run dev`).
+// It accepts only its own Host and Origin, so both are rewritten to the gateway's; the browser's
+// Sec-Fetch-Site passes through unchanged, so cross-site requests are still refused.
+function gatewayProxy(target = 'http://127.0.0.1:3000') {
+  const route = { target, changeOrigin: true, headers: { origin: target } };
+  return { '/session': route, '/api/': route, '/runner/': route };
+}
+
 export default defineConfig(({ command, mode }) => {
   // loadtest/.env holds the runner key and Grafana token; web/.env* overrides it.
   const serverEnv = { ...loadEnv(mode, '../loadtest', ''), ...loadEnv(mode, process.cwd(), '') };
@@ -16,9 +24,9 @@ export default defineConfig(({ command, mode }) => {
     monitoringProxy(serverEnv),
     demoRunner(serverEnv),
   ],
-  // public/ only holds the MSW worker: served for dev:mock and for `npm run dev`'s workspace fixtures.
-  publicDir: command === 'serve' && (mode === 'mock' || process.env.VITE_WORKSPACE_MOCKS === 'true') ? 'public' : false,
-  server: { host: '127.0.0.1', port: 5173, strictPort: true },
+  // public/ only holds the MSW worker, served for dev:mock.
+  publicDir: command === 'serve' && mode === 'mock' ? 'public' : false,
+  server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy: mode === 'mock' ? undefined : gatewayProxy(serverEnv.GATEWAY_URL) },
   test: {
     pool: 'vmThreads',
     maxWorkers: 2,

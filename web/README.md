@@ -10,12 +10,12 @@ npm ci
 npm run dev
 ```
 
-One command starts the k6 runner (`go run .` in `loadtest/runner`, with `loadtest/.env`) and Vite. If something already listens on `RUNNER_URL`'s port (an ablation's runner, say), it is reused and left running. Ctrl-C stops what the command started.
+One command starts the k6 runner (`go run .` in `loadtest/runner`), the [operator gateway](../gateway/README.md) (`go run .` in `gateway/`, on `127.0.0.1:3000`) and Vite, all with `loadtest/.env`. Add `EXPLAIN_HMAC_KEY` (the API's key on Host A) to `loadtest/.env` next to `K6_RUNNER_HMAC_KEY`; without both, the command stops with an error. A runner or gateway already listening on its port (an ablation's runner, say) is reused and left running. Ctrl-C stops what the command started.
 
-- `/app` (Discord view) and `/admin`: explicit local fixtures, labelled synthetic. Use the built frontend and [operator gateway](../gateway/README.md) for real API/runner integration.
+- `/app` (Discord view) and `/admin`: the real Host A API. Vite proxies `/session`, `/api/*` and `/runner/*` to the gateway, which signs runner and EXPLAIN requests server-side. Pick the **Admin** player, a user from the full seed.
 - `/admin/metrics` and `/demo`: real Prometheus and the real runner, as described below.
 
-`npm run dev:vite` is plain Vite with no fixtures (needs the gateway for `/app` and `/admin`).
+`npm run dev:vite` is Vite alone, proxying to a gateway you start yourself.
 
 ## Run the explicit mock workspace
 
@@ -35,7 +35,7 @@ Open <http://127.0.0.1:5173>. Choose the Faker or Chovy fixture. Faker can view 
 - The mock runs in compressed time without k6. Metrics, plans and fixed ±16 rating deltas are **synthetic, not benchmark evidence**. Mock data resets on page reload. Match retry keys/payloads are retained in session storage by user/server until resolved or explicitly discarded; a retry does not silently become a new match.
 - Mock EXPLAIN requests use the reviewed query registry's names, parameter counts and step availability; the displayed plans remain explicitly synthetic. The merged match contract in [PR #47](https://github.com/aidantiu/DBMS-Larp/pull/47) returns HTTP 409 with no changes applied for same-key/different-payload reuse; Joshua accepted that policy in [#11](https://github.com/aidantiu/DBMS-Larp/issues/11#issuecomment-7831430104). A fixture does not prove real-server enforcement or integration.
 
-The frontend is on `main`. `npm run dev:mock` mocks every route, including `/demo` and `/admin/metrics`; `npm run dev` mocks only `/session`, `/api/*` and `/runner/*` (labelled synthetic) while `/demo` and `/admin/metrics` are real; `npm run dev:vite` mocks nothing. For real services everywhere, build with `npm run build`, then start the [Go operator gateway](../gateway/README.md) and open **[http://127.0.0.1:3000/app](http://127.0.0.1:3000/app)**. It serves the built assets and `/session`, `/api/*`, `/runner/*` and registry-only `/monitoring/*` on one origin. Production builds do not start mocks or include the mock worker. No browser HMAC key is configured.
+The frontend is on `main`. `npm run dev:mock` mocks every route, including `/demo` and `/admin/metrics`; `npm run dev` and `npm run dev:vite` mock nothing. For real services everywhere, build with `npm run build`, then start the [Go operator gateway](../gateway/README.md) and open **[http://127.0.0.1:3000/app](http://127.0.0.1:3000/app)**. It serves the built assets and `/session`, `/api/*`, `/runner/*` and registry-only `/monitoring/*` on one origin. Production builds do not start mocks or include the mock worker. No browser HMAC key is configured.
 
 Do not put credentials or signing keys in any `VITE_` variable.
 
