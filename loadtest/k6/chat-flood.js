@@ -3,7 +3,7 @@
 // comparing the send_message 201 count in the summary with new rows in messages.
 //
 //   loadtest/run-step.sh mode2 --preset chat-flood --ladder 1000 --duration 5m
-import { base, data, scenarios, thresholds, SLO, summaryTrendStats, zipf, pick, ok, http_post } from './lib/common.js';
+import { base, data, scenarios, thresholds, SLO, summaryTrendStats, zipf, pick, ok, http_post, chatLine } from './lib/common.js';
 
 export const options = {
   scenarios: scenarios(),
@@ -15,6 +15,6 @@ export default function () {
   const server = zipf(data.servers);
   const channel = zipf(server.channels);
   const res = http_post(`${base}/channels/${channel}/messages`,
-    { content: `flood ${__VU}-${__ITER}` }, pick(server.users), 'send_message');
+    { content: chatLine() }, pick(server.users), 'send_message');
   ok(res, 'send_message', [201]);
 }

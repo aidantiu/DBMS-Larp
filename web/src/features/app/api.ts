@@ -136,6 +136,27 @@ export function sendMessage(scope: RequestScope, channelId: Id, content: string)
   return apiRequest<Message>(scope, `/channels/${encodeURIComponent(channelId)}/messages`, { method: 'POST', body: { content } });
 }
 
+/** How often the open channel, leaderboard and match ticker re-read while live (about 1.7 requests/s in total). */
+export const LIVE_CHANNEL_MS = 1500;
+export const LIVE_BOARD_MS = 2000;
+
+export const MATCH_RESULTS_CHANNEL = 'match-results';
+
+/** The newest few messages of a channel, for the match ticker. */
+export function fetchLatestMessages(scope: RequestScope, channelId: Id, limit: number, signal?: AbortSignal) {
+  return apiRequest<MessagePage>(scope, `/channels/${encodeURIComponent(channelId)}/messages?limit=${limit}`, { signal });
+}
+
+export interface MatchSummary { matchId: string; winner: 1 | 2; delta: number }
+
+/** Parses the API's #match-results summary (api/match/match.go); null for any other message. */
+export function parseMatchSummary(content: string): MatchSummary | null {
+  const match = /^Match (\d+): team ([12]) won\. Team 1 ([+-]\d+) MMR, team 2 ([+-]\d+) MMR\.$/.exec(content);
+  if (!match) return null;
+  const winner = match[2] === '1' ? 1 : 2;
+  return { matchId: match[1], winner, delta: Math.abs(Number(winner === 1 ? match[3] : match[4])) };
+}
+
 export function fetchLeaderboard(scope: RequestScope, serverId: Id, signal?: AbortSignal) {
   return apiRequest<{ players: RankedPlayer[] }>(scope, `/servers/${encodeURIComponent(serverId)}/leaderboard?limit=${LEADERBOARD_LIMIT}`, { signal });
 }

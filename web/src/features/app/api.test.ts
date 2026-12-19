@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import type { Message, MessagePage } from '../../lib/models';
-import { chronologicalMessages, messagesPath, nextHistoryParam, PaginationError, restoreLatestMessages, validateMessagePage, type MessageHistory } from './api';
+import { chronologicalMessages, messagesPath, nextHistoryParam, PaginationError, parseMatchSummary, restoreLatestMessages, validateMessagePage, type MessageHistory } from './api';
 
 const author = { id: '1789000000000000011', name: 'Faker', rank: 1, mmr: 2000 };
 const message = (id: string): Message => ({ id, channel_id: '1789000000000000030', content: id, created_at: '2026-12-13T15:04:05Z', author });
@@ -37,5 +37,18 @@ describe('message history', () => {
     client.setQueryData<MessageHistory>(key, { pages: [response(['3']), response(['2'])], pageParams: [{ kind: 'latest' }, { kind: 'before', before: '3' }] });
     await restoreLatestMessages(client, key);
     expect(client.getQueryData<MessageHistory>(key)?.pages).toHaveLength(1);
+  });
+});
+
+describe('match ticker', () => {
+  it('reads the winning team and its MMR gain from the #match-results summary', () => {
+    expect(parseMatchSummary('Match 42: team 2 won. Team 1 -17 MMR, team 2 +17 MMR.')).toEqual({ matchId: '42', winner: 2, delta: 17 });
+    expect(parseMatchSummary('Match 7: team 1 won. Team 1 +0 MMR, team 2 +0 MMR.')).toEqual({ matchId: '7', winner: 1, delta: 0 });
+  });
+
+  it('ignores chat that only looks like a summary', () => {
+    expect(parseMatchSummary('gg wp everyone')).toBeNull();
+    expect(parseMatchSummary('Match 42: team 3 won. Team 1 -17 MMR, team 2 +17 MMR.')).toBeNull();
+    expect(parseMatchSummary('lol Match 42: team 1 won. Team 1 +17 MMR, team 2 -17 MMR.')).toBeNull();
   });
 });

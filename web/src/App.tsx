@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
-import { ChevronRightIcon } from '@radix-ui/react-icons';
+import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { ChevronRightIcon, PlayIcon } from '@radix-ui/react-icons';
 import { AppPanel } from './features/app/AppPanel';
 import { AdminPanel } from './features/admin/AdminPanel';
 import { AdminNavProvider } from './features/admin/AdminLayout';
@@ -41,6 +41,11 @@ function ConnectIdentity({ isMock, onConnect }: { isMock: boolean; onConnect: (i
   const [id, setId] = useState('');
   const [error, setError] = useState('');
   const inputId = useId();
+  const navigate = useNavigate();
+  function watch() {
+    navigate(__LOAD_TEST_WATCH__.path);
+    onConnect(__LOAD_TEST_WATCH__.userId);
+  }
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!isId(id)) { setError('Enter a positive decimal user ID within the signed 64-bit range.'); return; }
@@ -49,6 +54,9 @@ function ConnectIdentity({ isMock, onConnect }: { isMock: boolean; onConnect: (i
   return <section>
     <h1 className={pageTitle}>Choose a player</h1>
     <p className={pageIntro}>Open the workspace as an existing player.</p>
+    {!isMock && <button type="button" className={`${ui.button} mt-4 w-full`} onClick={watch}>
+      <PlayIcon aria-hidden="true" />Watch load test
+    </button>}
     <div className={`mt-6 rounded-xl border p-2 ${colors.surface} ${colors.border}`}>
       <ul className="m-0 grid list-none gap-0.5 p-0">
         {(isMock ? FIXTURES : HOST_A_PLAYERS).map(player => <li key={player.id}>

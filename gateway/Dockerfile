@@ -6,6 +6,7 @@ COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
 COPY db/queries/manifest.json ../db/queries/manifest.json
+COPY loadtest/k6/data/full-seed.json ../loadtest/k6/data/full-seed.json
 RUN npm run build
 
 FROM golang:1.27-alpine AS gateway

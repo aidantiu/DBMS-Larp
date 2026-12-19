@@ -7,13 +7,19 @@ import { Avatar } from '../../components/Avatar';
 import { colors, transition, ui } from '../../lib/styles';
 import { ErrorState, LoadingRows, TimingBadge } from '../../components/ui';
 import { useWorkspace } from '../../lib/workspace';
-import { chronologicalMessages, fetchMessagePage, nextHistoryParam, restoreLatestMessages, sendMessage, type HistoryParam } from './api';
+import { chronologicalMessages, fetchMessagePage, LIVE_CHANNEL_MS, nextHistoryParam, restoreLatestMessages, sendMessage, type HistoryParam } from './api';
 import { isDefinitiveFailure } from './matchAttempts';
 
 type ScrollIntent = 'bottom' | { height: number; top: number } | null;
 
 /** Messages from one author within this window share a single avatar and header. */
 const GROUP_WINDOW_MS = 7 * 60 * 1000;
+/** The live badge's message rate covers this window. */
+const RATE_WINDOW_MS = 10_000;
+/** Within this distance of the bottom the list follows new messages. */
+const FOLLOW_PX = 120;
+/** Messages that arrived while watching slide in; the first load does not animate. */
+const arrival = `transition-[opacity,translate,background-color] duration-500 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:duration-0 no-motion:duration-0`;
 
 /** The top border continues the desktop container edge started by the sidebar; it sits inside the box, so x and width are unchanged. */
 export const chatMain = `flex min-h-0 min-w-0 flex-1 flex-col min-[821px]:border-t ${colors.surface} ${colors.border}`;
@@ -50,16 +56,17 @@ function dayOf(iso: string): string {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-function MessageRow({ message, mine, grouped }: { message: Message; mine: boolean; grouped: boolean }) {
+function MessageRow({ message, mine, grouped, fresh }: { message: Message; mine: boolean; grouped: boolean; fresh: boolean }) {
   const { author } = message;
   const time = <time dateTime={message.created_at} title={new Date(message.created_at).toString()}>{clock(message.created_at)}</time>;
+  const rowClass = fresh ? `${messageRow} ${arrival}` : messageRow;
   if (grouped) {
-    return <li className={messageRow} data-message-id={message.id}>
+    return <li className={rowClass} data-message-id={message.id}>
       <span className={`block text-right text-[11px] leading-[22px] whitespace-nowrap opacity-0 transition-opacity duration-200 group-focus-within:opacity-100 group-hover:opacity-100 ${motionOff} ${colors.muted}`}>{time}</span>
       <p className={`m-0 wrap-anywhere whitespace-pre-wrap ${messageType} ${colors.text}`} data-message-content>{message.content}</p>
     </li>;
   }
-  return <li className={`${messageRow} mt-[17px]`} data-message-id={message.id}>
+  return <li className={`${rowClass} mt-[17px]`} data-message-id={message.id}>
     <Avatar name={author.name} id={author.id} size="lg" className="mt-0.5" />
     <div>
       <div className={`flex min-h-[22px] flex-wrap items-baseline gap-x-2 text-[12px] leading-[22px] ${colors.muted}`} data-message-header>
@@ -130,6 +137,39 @@ function Composer({ channel, onCommitted, onCheckLatest }: { channel: Channel; o
   </form>;
 }
 
+/** Tracks which messages arrived after the first load, and how fast they are arriving. */
+function useArrivals(messages: readonly Message[]) {
+  const seen = useRef<Set<string> | null>(null);
+  const arrivals = useRef<{ at: number; count: number }[]>([]);
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
+  const [rate, setRate] = useState(0);
+  useEffect(() => {
+    if (messages.length === 0) return;
+    const now = Date.now();
+    if (seen.current === null) {
+      seen.current = new Set(messages.map(message => message.id));
+      return;
+    }
+    const added = messages.filter(message => !seen.current!.has(message.id)).map(message => message.id);
+    for (const id of added) seen.current.add(id);
+    if (added.length > 0) {
+      arrivals.current.push({ at: now, count: added.length });
+      setFresh(previous => new Set([...previous, ...added]));
+    }
+  }, [messages]);
+  // Recomputed on a timer too, so the rate falls back to 0 when messages stop.
+  useEffect(() => {
+    const tick = () => {
+      const now = Date.now();
+      arrivals.current = arrivals.current.filter(entry => now - entry.at < RATE_WINDOW_MS);
+      setRate(arrivals.current.reduce((sum, entry) => sum + entry.count, 0) / (RATE_WINDOW_MS / 1000));
+    };
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return { fresh, rate };
+}
+
 export function ChatPane({ channel, leaderboardOpen, onToggleLeaderboard }: {
   channel: Channel; leaderboardOpen: boolean; onToggleLeaderboard: () => void;
 }) {
@@ -137,6 +177,8 @@ export function ChatPane({ channel, leaderboardOpen, onToggleLeaderboard }: {
   const client = useQueryClient();
   const listRef = useRef<HTMLDivElement>(null);
   const scroll = useRef<ScrollIntent>('bottom');
+  const following = useRef(true);
+  const [live, setLive] = useState(true);
   const messagesKey = scopeKey(scope, 'messages', channel.id);
   const history = useInfiniteQuery({
     queryKey: messagesKey,
@@ -145,13 +187,18 @@ export function ChatPane({ channel, leaderboardOpen, onToggleLeaderboard }: {
     getNextPageParam: last => nextHistoryParam(last.data, scope.mode),
     retry: false,
     refetchOnWindowFocus: false,
+    // Live re-reads only the newest page; once older history is loaded it pauses rather than re-read every page.
+    refetchInterval: query => live && (query.state.data?.pages.length ?? 0) <= 1 ? LIVE_CHANNEL_MS : false,
   });
   const messages = useMemo(() => chronologicalMessages((history.data?.pages ?? []).map(page => page.data)), [history.data]);
   const lastRead = history.data?.pages.at(-1);
+  const { fresh, rate } = useArrivals(messages);
+  const paused = (history.data?.pages.length ?? 0) > 1;
 
   useLayoutEffect(() => {
     const element = listRef.current;
-    const intent = scroll.current;
+    // New live messages keep the view at the bottom unless the reader scrolled up.
+    const intent = scroll.current ?? (following.current ? 'bottom' : null);
     // Wait for any fetch (older page or post-write refetch) to land before moving the view.
     if (!element || !intent || history.isFetching) return;
     if (intent === 'bottom') {
@@ -177,6 +224,12 @@ export function ChatPane({ channel, leaderboardOpen, onToggleLeaderboard }: {
       <NavigationButton />
       <h1 id="channel-title" className={chatTitle}><span className={`mr-1 text-[20px] leading-6 font-normal ${colors.muted}`}>#</span> {channel.name}</h1>
       <div className="ml-auto flex items-center gap-2">
+        <button type="button" onClick={() => setLive(value => !value)} aria-pressed={live}
+          title={live ? (paused ? 'Live paused while older history is loaded' : 'Showing new messages as they arrive. Click to pause.') : 'Click to show new messages as they arrive'}
+          className={`flex h-7 items-center gap-1.5 rounded-md border px-2 text-[11px] leading-4 font-semibold tabular-nums ${colors.border} ${live && !paused ? colors.success : colors.muted} ${colors.hoverSurface}`}>
+          <span aria-hidden="true" className={`size-2 rounded-full ${live && !paused ? 'animate-pulse bg-current' : 'bg-current opacity-50'}`} />
+          {live ? (paused ? 'LIVE paused' : `LIVE · ${rate.toFixed(1)} msg/s`) : 'Paused'}
+        </button>
         <TimingBadge response={lastRead} />
         <button type="button" className={toolButton} aria-label="Leaderboard" title="Leaderboard" aria-expanded={leaderboardOpen} aria-controls="leaderboard-drawer" onClick={onToggleLeaderboard}>
           <BarChartIcon />
@@ -186,7 +239,8 @@ export function ChatPane({ channel, leaderboardOpen, onToggleLeaderboard }: {
 
     {history.isPending ? <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4 ${thinScroll}`}><LoadingRows label={`Loading #${channel.name}`} /></div>
       : history.data === undefined ? <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 ${thinScroll}`}><ErrorState error={history.error} title="Could not load messages" onRetry={() => void history.refetch()} /></div>
-      : <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6 ${thinScroll}`} ref={listRef} tabIndex={0} role="region" aria-label={`Messages in #${channel.name}`}>
+      : <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6 ${thinScroll}`} ref={listRef} tabIndex={0} role="region" aria-label={`Messages in #${channel.name}`}
+        onScroll={event => { const el = event.currentTarget; following.current = el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_PX; }}>
         <div className="flex min-h-12 items-center justify-center px-4 py-2 max-[821px]:px-2">
           {history.hasNextPage
             ? <button type="button" className={compactSecondary} onClick={() => void loadOlder()} disabled={history.isFetchingNextPage}>
@@ -209,7 +263,7 @@ export function ChatPane({ channel, leaderboardOpen, onToggleLeaderboard }: {
               previous = message;
               return <Fragment key={message.id}>
                 {divider && day && <li className={`mx-4 mt-6 mb-2 flex items-center gap-2 text-xs leading-4 font-semibold before:h-px before:flex-1 before:content-[''] after:h-px after:flex-1 after:content-[''] max-[821px]:mx-2 ${lineBg} ${colors.muted}`} aria-hidden="true"><span>{day}</span></li>}
-                <MessageRow message={message} mine={message.author.id === user.id} grouped={grouped} />
+                <MessageRow message={message} mine={message.author.id === user.id} grouped={grouped} fresh={fresh.has(message.id)} />
               </Fragment>;
             })}
           </ol>}

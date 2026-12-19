@@ -137,6 +137,24 @@ export function pick(list) {
   return list[Math.floor(Math.random() * list.length)];
 }
 
+// Chat lines for send_message, so a client watching a channel during a run sees players talking.
+// Lengths stay near the old `k6 says gg <timestamp>` (about 25 characters), so write cost is unchanged.
+const CHAT_LINES = [
+  'gg wp everyone', 'anyone queueing ranked?', 'that baron steal was insane', 'need a jungler for flex',
+  'who is playing tonight?', 'my mid lane is cursed', 'just hit diamond finally', 'drafting is so hard rn',
+  'bot lane diff tbh', 'jg gap again lol', 'ff15 was the right call', 'one more game then sleep',
+  'that teamfight was clean', 'ward your jungle pls', 'grubs or drake first?', 'new patch is wild',
+  'support main reporting in', 'ez dub, nice ganks', 'lost to a 1v5 yasuo', 'top lane is an island',
+  'smite fight lost again', 'clutch flash there', 'tower dove them twice', 'who picked teemo lmao',
+  'peel for the adc pls', 'gg, close one', 'scaling comp won it', 'dragon soul secured',
+  'lf duo, plat+', 'that ult was perfect', 'backdoor almost worked', 'nexus race ftw',
+  'mid open?', 'gank top at 3 pls', 'triple kill nice', 'down 4k gold, gg', 'what a comeback',
+  'farming sim today', 'elder decides it', 'remake? afk jungle',
+];
+export function chatLine() {
+  return pick(CHAT_LINES);
+}
+
 // pickDistinct returns n different elements (n <= list.length).
 export function pickDistinct(list, n) {
   const idx = new Set();
