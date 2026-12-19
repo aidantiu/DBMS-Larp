@@ -307,7 +307,7 @@ export function DemoPage({ isMock }: { isMock: boolean }) {
         </select>
       </label>
       <small className={`flex flex-wrap gap-x-3 gap-y-1 text-xs leading-4 tabular-nums ${colors.muted}`}>
-        <span>{DEMO_PRESETS[mode].request.rate_ladder.join(', ')} RPS</span>
+        <span>{DEMO_PRESETS[mode].request.rate_ladder.join(', ')} {DEMO_PRESETS[mode].unit ?? 'RPS'}</span>
         <span>{DEMO_PRESETS[mode].request.duration} per rung</span>
       </small>
     </div>

@@ -1,4 +1,4 @@
-import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { createContext, Fragment, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowUpIcon, BarChartIcon, HamburgerMenuIcon, PaperPlaneIcon, ReloadIcon } from '@radix-ui/react-icons';
 import { errorMessage, scopeKey, type ApiResponse } from '../../lib/http';
@@ -18,6 +18,8 @@ const GROUP_WINDOW_MS = 7 * 60 * 1000;
 const RATE_WINDOW_MS = 10_000;
 /** Within this distance of the bottom the list follows new messages. */
 const FOLLOW_PX = 120;
+/** Rows kept while live; older ones scroll away like a busy Discord channel. */
+const FEED_CAP = 150;
 /** Messages that arrived while watching slide in; the first load does not animate. */
 const arrival = `transition-[opacity,translate,background-color] duration-200 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:duration-0 no-motion:duration-0`;
 
@@ -56,7 +58,7 @@ function dayOf(iso: string): string {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-function MessageRow({ message, mine, grouped, fresh }: { message: Message; mine: boolean; grouped: boolean; fresh: boolean }) {
+const MessageRow = memo(function MessageRow({ message, mine, grouped, fresh }: { message: Message; mine: boolean; grouped: boolean; fresh: boolean }) {
   const { author } = message;
   const time = <time dateTime={message.created_at} title={new Date(message.created_at).toString()}>{clock(message.created_at)}</time>;
   const rowClass = fresh ? `${messageRow} ${arrival}` : messageRow;
@@ -77,7 +79,7 @@ function MessageRow({ message, mine, grouped, fresh }: { message: Message; mine:
       <p className={`m-0 wrap-anywhere whitespace-pre-wrap ${messageType} ${colors.text}`} data-message-content>{message.content}</p>
     </div>
   </li>;
-}
+});
 
 function Composer({ channel, onCommitted, onCheckLatest }: { channel: Channel; onCommitted: () => void; onCheckLatest: () => void }) {
   const { scope } = useWorkspace();
@@ -137,26 +139,53 @@ function Composer({ channel, onCommitted, onCheckLatest }: { channel: Channel; o
   </form>;
 }
 
-/** Tracks which messages arrived after the first load, and how fast they are arriving. */
-function useArrivals(messages: readonly Message[]) {
-  const seen = useRef<Set<string> | null>(null);
+/**
+ * The live channel as a steady stream: each read's new messages are queued and played out evenly over the next
+ * poll window (several per frame when busy) instead of landing as one block. Keeps the last FEED_CAP rows.
+ */
+function useLiveFeed(messages: readonly Message[]) {
+  const initial = useRef<ReadonlySet<string> | null>(null);
+  const seen = useRef(new Set<string>());
+  const queue = useRef<Message[]>([]);
+  const perMs = useRef(0);
+  const frame = useRef<number | null>(null);
   const arrivals = useRef<{ at: number; count: number }[]>([]);
-  const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
+  const [feed, setFeed] = useState<readonly Message[]>([]);
   const [rate, setRate] = useState(0);
+
   useEffect(() => {
     if (messages.length === 0) return;
-    const now = Date.now();
-    if (seen.current === null) {
-      seen.current = new Set(messages.map(message => message.id));
+    if (initial.current === null) {
+      initial.current = new Set(messages.map(message => message.id));
+      for (const message of messages) seen.current.add(message.id);
+      setFeed(messages.slice(-FEED_CAP));
       return;
     }
-    const added = messages.filter(message => !seen.current!.has(message.id)).map(message => message.id);
-    for (const id of added) seen.current.add(id);
-    if (added.length > 0) {
-      arrivals.current.push({ at: now, count: added.length });
-      setFresh(previous => new Set([...previous, ...added]));
-    }
+    const added = messages.filter(message => !seen.current.has(message.id));
+    if (added.length === 0) return;
+    for (const message of added) seen.current.add(message.id);
+    // Only IDs still inside the API's newest page can come back; forget the rest.
+    if (seen.current.size > 4 * FEED_CAP) seen.current = new Set(messages.map(message => message.id));
+    arrivals.current.push({ at: Date.now(), count: added.length });
+    queue.current.push(...added);
+    perMs.current = queue.current.length / LIVE_CHANNEL_MS;
+    if (frame.current !== null) return;
+    let last = performance.now();
+    let credit = 0;
+    const play = (now: number) => {
+      credit += (now - last) * perMs.current;
+      last = now;
+      const count = Math.min(queue.current.length, Math.floor(credit));
+      if (count > 0) {
+        credit -= count;
+        const batch = queue.current.splice(0, count);
+        setFeed(current => [...current, ...batch].slice(-FEED_CAP));
+      }
+      frame.current = queue.current.length > 0 ? requestAnimationFrame(play) : null;
+    };
+    frame.current = requestAnimationFrame(play);
   }, [messages]);
+  useEffect(() => () => { if (frame.current !== null) cancelAnimationFrame(frame.current); }, []);
   // Recomputed on a timer too, so the rate falls back to 0 when messages stop.
   useEffect(() => {
     const tick = () => {
@@ -167,7 +196,7 @@ function useArrivals(messages: readonly Message[]) {
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
   }, []);
-  return { fresh, rate };
+  return { feed, rate, isFresh: (id: string) => initial.current !== null && !initial.current.has(id) };
 }
 
 export function ChatPane({ channel, leaderboardOpen, onToggleLeaderboard }: {
@@ -192,23 +221,30 @@ export function ChatPane({ channel, leaderboardOpen, onToggleLeaderboard }: {
   });
   const messages = useMemo(() => chronologicalMessages((history.data?.pages ?? []).map(page => page.data)), [history.data]);
   const lastRead = history.data?.pages.at(-1);
-  const { fresh, rate } = useArrivals(messages);
+  const { feed, rate, isFresh } = useLiveFeed(messages);
   const paused = (history.data?.pages.length ?? 0) > 1;
+  // Reading older history shows the pages as loaded; otherwise the paced live stream.
+  const shown = paused || feed.length === 0 ? messages : feed;
 
   useLayoutEffect(() => {
     const element = listRef.current;
-    // New live messages keep the view at the bottom unless the reader scrolled up.
-    const intent = scroll.current ?? (following.current ? 'bottom' : null);
-    // Wait for any fetch (older page or post-write refetch) to land before moving the view.
-    if (!element || !intent || history.isFetching) return;
+    if (!element) return;
+    const intent = scroll.current;
+    if (intent === null) {
+      // New live messages keep the view at the bottom unless the reader scrolled up.
+      if (following.current && shown.length > 0) element.scrollTop = element.scrollHeight;
+      return;
+    }
+    // Wait for an explicit fetch (older page or post-write refetch) to land before moving the view.
+    if (history.isFetching) return;
     if (intent === 'bottom') {
-      if (messages.length === 0) return;
+      if (shown.length === 0) return;
       element.scrollTop = element.scrollHeight;
     } else {
       element.scrollTop = intent.top + (element.scrollHeight - intent.height);
     }
     scroll.current = null;
-  }, [messages, history.isFetching]);
+  }, [shown, history.isFetching]);
 
   async function loadOlder() {
     const element = listRef.current;
@@ -251,10 +287,10 @@ export function ChatPane({ channel, leaderboardOpen, onToggleLeaderboard }: {
         {history.isError && <ErrorState error={history.error}
           title={history.isFetchNextPageError ? 'Could not load older messages' : 'Could not refresh messages'}
           onRetry={() => void (history.isFetchNextPageError ? loadOlder() : history.refetch())} />}
-        {messages.length === 0
+        {shown.length === 0
           ? <div className={`px-4 py-12 ${colors.muted}`}><h2 className={`m-0 text-xl leading-7 font-semibold tracking-[0] ${colors.ink}`}>No messages in #{channel.name} yet</h2><p className="mt-1 mb-0">Send the first message below.</p></div>
-          : <ol className="m-0 list-none p-0" aria-label={`${messages.length} loaded messages, oldest first`}>
-            {messages.map(message => {
+          : <ol className="m-0 list-none p-0" aria-label={`${shown.length} loaded messages, oldest first`}>
+            {shown.map(message => {
               const day = dayOf(message.created_at);
               const divider = day !== days;
               days = day;
@@ -263,7 +299,7 @@ export function ChatPane({ channel, leaderboardOpen, onToggleLeaderboard }: {
               previous = message;
               return <Fragment key={message.id}>
                 {divider && day && <li className={`mx-4 mt-6 mb-2 flex items-center gap-2 text-xs leading-4 font-semibold before:h-px before:flex-1 before:content-[''] after:h-px after:flex-1 after:content-[''] max-[821px]:mx-2 ${lineBg} ${colors.muted}`} aria-hidden="true"><span>{day}</span></li>}
-                <MessageRow message={message} mine={message.author.id === user.id} grouped={grouped} fresh={fresh.has(message.id)} />
+                <MessageRow message={message} mine={message.author.id === user.id} grouped={grouped} fresh={!paused && isFresh(message.id)} />
               </Fragment>;
             })}
           </ol>}

@@ -113,6 +113,9 @@ var proxyResponseHeaders = []string{"Content-Type", "Server-Timing", "X-Query-Ti
 
 var proxyRunPresets = []string{"mixed-traffic", "chat-flood", "thundering-herd", "match-burst"}
 
+// demoRunPresets adds the /demo-only show run (loadtest/k6/chat-rush.js); the console cannot start it.
+var demoRunPresets = append(slices.Clone(proxyRunPresets), "chat-rush")
+
 type proxyError struct {
 	status  int
 	message string
@@ -246,7 +249,7 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		case proxyRunBody:
 			header.Set("Content-Type", "application/json")
-			perr = p.checkRun(body)
+			perr = p.checkRun(body, proxyRunPresets)
 		}
 		if perr != nil {
 			perr.write(w, r)
@@ -550,15 +553,15 @@ func (p *proxy) checkExplain(body []byte, mode string) *proxyError {
 	return nil
 }
 
-// checkRun admits only the project's presets, an operator-enabled mode, the
+// checkRun admits only the given presets, an operator-enabled mode, the
 // approved 1..1500 ladder and a positive Go duration. The original bytes are
 // signed and forwarded; nothing is reserialized.
-func (p *proxy) checkRun(body []byte) *proxyError {
+func (p *proxy) checkRun(body []byte, presets []string) *proxyError {
 	fields, ok := proxyStrictObject(body, "preset", "mode_or_step", "rate_ladder", "duration")
 	if !ok {
 		return badProxyRequest("Run body must be exactly {preset, mode_or_step, rate_ladder, duration}.")
 	}
-	if preset, ok := proxyJSONString(fields[0]); !ok || !slices.Contains(proxyRunPresets, preset) {
+	if preset, ok := proxyJSONString(fields[0]); !ok || !slices.Contains(presets, preset) {
 		return badProxyRequest("Unknown preset.")
 	}
 	step, ok := proxyJSONString(fields[1])

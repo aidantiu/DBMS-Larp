@@ -136,8 +136,8 @@ export function sendMessage(scope: RequestScope, channelId: Id, content: string)
   return apiRequest<Message>(scope, `/channels/${encodeURIComponent(channelId)}/messages`, { method: 'POST', body: { content } });
 }
 
-/** How often the open channel, leaderboard and match ticker re-read while live (about 1.7 requests/s in total). */
-export const LIVE_CHANNEL_MS = 1500;
+/** How often the open channel, leaderboard and match ticker re-read while live (about 3 requests/s in total). */
+export const LIVE_CHANNEL_MS = 500;
 export const LIVE_BOARD_MS = 2000;
 
 export const MATCH_RESULTS_CHANNEL = 'match-results';

@@ -7,7 +7,8 @@
 export type SwitchMode = '1' | '2';
 /** Ablation steps between them. They only set the request step (X-DB-Mode); nothing is restored. */
 export type DemoStep = 'A1' | 'A1b' | 'A2' | 'A3' | 'A4' | 'A5' | 'A6' | 'A7' | 'A8' | 'A8b' | 'A10';
-export type DemoMode = SwitchMode | DemoStep;
+/** Chat rush: a show run that floods the watched channel with chat; not benchmark evidence. */
+export type DemoMode = SwitchMode | DemoStep | 'rush';
 
 export type DemoSnapshot = 'baseline' | 'prepared-A11';
 
@@ -16,7 +17,9 @@ export interface DemoPreset {
   label: string;
   /** Host A snapshot (loadtest/demo-snapshots.sh) the dev server restores before the run (#64); null for steps. */
   snapshot: DemoSnapshot | null;
-  request: { preset: 'mixed-traffic'; mode_or_step: string; rate_ladder: number[]; duration: string };
+  request: { preset: 'mixed-traffic' | 'chat-rush'; mode_or_step: string; rate_ladder: number[]; duration: string };
+  /** What one rung's rate counts; requests unless set. */
+  unit?: string;
 }
 
 // Steps up to A3 still use the baseline query shapes, so they get Mode 1's low ladder.
@@ -52,10 +55,14 @@ export const DEMO_PRESETS: Readonly<Record<DemoMode, DemoPreset>> = {
   A8: step('A8', 'Hash-partitioned messages', HIGH_LADDER),
   A8b: step('A8b', 'server_id on messages', HIGH_LADDER),
   A10: step('A10', 'Batched COPY writes', HIGH_LADDER),
+  rush: {
+    mode: 'rush', label: 'Chat rush · show run, not evidence', snapshot: null, unit: 'msg/s',
+    request: { preset: 'chat-rush', mode_or_step: 'mode2', rate_ladder: [50, 100, 200], duration: '30s' },
+  },
 };
 
-/** Dropdown order: A0 first, A11 last. */
-export const DEMO_ORDER: readonly DemoMode[] = ['1', 'A1', 'A1b', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A8b', 'A10', '2'];
+/** Dropdown order: A0 first, A11, then the show run. */
+export const DEMO_ORDER: readonly DemoMode[] = ['1', 'A1', 'A1b', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A8b', 'A10', '2', 'rush'];
 
 /** Discarded warm-up after a restore: 30 s at a quarter of the first rung, as run-step.sh does (60 s there). */
 export function warmUpRequest(preset: DemoPreset): DemoPreset['request'] {
