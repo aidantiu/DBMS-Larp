@@ -1,0 +1,3155 @@
+{
+  "evidence_commit": "d06091d1cec9b9a43de224141e79314e44e3c8c4",
+  "auditor_commit": "082ab0d",
+  "auditor_hash_scope": "Original Windows working-copy bytes; Git may normalize line endings",
+  "auditor_sha256": "2f10dfc22a61300a9b5064d275e5914a05bae739a6777948ef170badd34d56b8",
+  "plan_count": 318,
+  "issues": [
+    "A0/explain/20261218T110508Z-e52d78: captured worktree was dirty",
+    "A1/explain/20261218T110930Z-a2eba6: captured worktree was dirty",
+    "multiple source commits: do not combine into one experiment"
+  ],
+  "steps": [
+    {
+      "step": "A0",
+      "run_id": "20261218T105954Z-b96574",
+      "commit": "891d7f5e8ea2b766d72df6f081bae93cee6ce5de",
+      "dirty": false,
+      "complete": true,
+      "plans": [
+        {
+          "name": "channel_page",
+          "file": "channel_page__raw.sql",
+          "execution_ms": 295.603,
+          "buffers": {
+            "Shared Hit Blocks": 16085,
+            "Shared Read Blocks": 124000,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "channel_history_offset",
+          "file": "channel_history_offset__raw.sql",
+          "execution_ms": 406.259,
+          "buffers": {
+            "Shared Hit Blocks": 16131,
+            "Shared Read Blocks": 123954,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 1694,
+            "Temp Written Blocks": 10519
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "server_search",
+          "file": "server_search__raw.sql",
+          "execution_ms": 544.114,
+          "buffers": {
+            "Shared Hit Blocks": 16156,
+            "Shared Read Blocks": 123929,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "player_rank",
+          "file": "player_rank__raw.sql",
+          "execution_ms": 43.467,
+          "buffers": {
+            "Shared Hit Blocks": 86,
+            "Shared Read Blocks": 37868,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 1,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "server_leaderboard",
+          "file": "server_leaderboard__raw.sql",
+          "execution_ms": 43.152,
+          "buffers": {
+            "Shared Hit Blocks": 594,
+            "Shared Read Blocks": 37360,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "rating_update",
+          "file": "rating_update__raw.sql",
+          "execution_ms": 76.26,
+          "buffers": {
+            "Shared Hit Blocks": 864,
+            "Shared Read Blocks": 37008,
+            "Shared Dirtied Blocks": 1,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        }
+      ]
+    },
+    {
+      "step": "A1",
+      "run_id": "20261218T110930Z-a2eba6",
+      "commit": "891d7f5e8ea2b766d72df6f081bae93cee6ce5de",
+      "dirty": true,
+      "complete": false,
+      "plans": [
+        {
+          "name": "channel_page",
+          "file": "channel_page__raw.sql",
+          "execution_ms": 271.913,
+          "buffers": {
+            "Shared Hit Blocks": 72,
+            "Shared Read Blocks": 140013,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "channel_history_offset",
+          "file": "channel_history_offset__raw.sql",
+          "execution_ms": 381.385,
+          "buffers": {
+            "Shared Hit Blocks": 168,
+            "Shared Read Blocks": 139917,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 1730,
+            "Temp Written Blocks": 10519
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "server_search",
+          "file": "server_search__raw.sql",
+          "execution_ms": 515.322,
+          "buffers": {
+            "Shared Hit Blocks": 360,
+            "Shared Read Blocks": 139725,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "player_rank",
+          "file": "player_rank__raw.sql",
+          "execution_ms": 51.144,
+          "buffers": {
+            "Shared Hit Blocks": 15699,
+            "Shared Read Blocks": 22256,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "server_leaderboard",
+          "file": "server_leaderboard__raw.sql",
+          "execution_ms": 50.314,
+          "buffers": {
+            "Shared Hit Blocks": 15701,
+            "Shared Read Blocks": 22254,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "rating_update",
+          "file": "rating_update__raw.sql",
+          "execution_ms": 82.617,
+          "buffers": {
+            "Shared Hit Blocks": 15033,
+            "Shared Read Blocks": 22840,
+            "Shared Dirtied Blocks": 1,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        }
+      ]
+    },
+    {
+      "step": "A1b",
+      "run_id": "20261218T112712Z-219368",
+      "commit": "d71f2345436e9854b140d6a74c362316e53dbcf2",
+      "dirty": false,
+      "complete": true,
+      "plans": [
+        {
+          "name": "channel_page",
+          "file": "channel_page__raw.sql",
+          "execution_ms": 232.101,
+          "buffers": {
+            "Shared Hit Blocks": 6594,
+            "Shared Read Blocks": 87657,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "channel_history_offset",
+          "file": "channel_history_offset__raw.sql",
+          "execution_ms": 334.947,
+          "buffers": {
+            "Shared Hit Blocks": 6690,
+            "Shared Read Blocks": 87561,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 1641,
+            "Temp Written Blocks": 10517
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "server_search",
+          "file": "server_search__raw.sql",
+          "execution_ms": 491.514,
+          "buffers": {
+            "Shared Hit Blocks": 6882,
+            "Shared Read Blocks": 87369,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "player_rank",
+          "file": "player_rank__raw.sql",
+          "execution_ms": 29.788,
+          "buffers": {
+            "Shared Hit Blocks": 9193,
+            "Shared Read Blocks": 370,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "server_leaderboard",
+          "file": "server_leaderboard__raw.sql",
+          "execution_ms": 29.6,
+          "buffers": {
+            "Shared Hit Blocks": 9289,
+            "Shared Read Blocks": 274,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "rating_update",
+          "file": "rating_update__raw.sql",
+          "execution_ms": 40.14,
+          "buffers": {
+            "Shared Hit Blocks": 9335,
+            "Shared Read Blocks": 149,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        }
+      ]
+    },
+    {
+      "step": "A2",
+      "run_id": "20261218T114418Z-37f9b1",
+      "commit": "d71f2345436e9854b140d6a74c362316e53dbcf2",
+      "dirty": false,
+      "complete": true,
+      "plans": [
+        {
+          "name": "channel_page",
+          "file": "channel_page__raw.sql",
+          "execution_ms": 0.163,
+          "buffers": {
+            "Shared Hit Blocks": 29,
+            "Shared Read Blocks": 3,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "channel_history_offset",
+          "file": "channel_history_offset__raw.sql",
+          "execution_ms": 23.39,
+          "buffers": {
+            "Shared Hit Blocks": 7625,
+            "Shared Read Blocks": 3255,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "server_search",
+          "file": "server_search__raw.sql",
+          "execution_ms": 483.589,
+          "buffers": {
+            "Shared Hit Blocks": 4541,
+            "Shared Read Blocks": 89710,
+            "Shared Dirtied Blocks": 1,
+            "Shared Written Blocks": 1,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "player_rank",
+          "file": "player_rank__raw.sql",
+          "execution_ms": 2.3,
+          "buffers": {
+            "Shared Hit Blocks": 2348,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [
+            {
+              "relation": "player_stats_raw",
+              "fetches": 2701
+            }
+          ],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "server_leaderboard",
+          "file": "server_leaderboard__raw.sql",
+          "execution_ms": 0.349,
+          "buffers": {
+            "Shared Hit Blocks": 94,
+            "Shared Read Blocks": 6,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "rating_update",
+          "file": "rating_update__raw.sql",
+          "execution_ms": 0.319,
+          "buffers": {
+            "Shared Hit Blocks": 30,
+            "Shared Read Blocks": 1,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        }
+      ]
+    },
+    {
+      "step": "A3",
+      "run_id": "20261218T120133Z-771341",
+      "commit": "d71f2345436e9854b140d6a74c362316e53dbcf2",
+      "dirty": false,
+      "complete": true,
+      "plans": [
+        {
+          "name": "channel_page",
+          "file": "channel_page__raw.sql",
+          "execution_ms": 0.215,
+          "buffers": {
+            "Shared Hit Blocks": 26,
+            "Shared Read Blocks": 8,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "channel_history",
+          "file": "channel_history__raw.sql",
+          "execution_ms": 0.153,
+          "buffers": {
+            "Shared Hit Blocks": 19,
+            "Shared Read Blocks": 10,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "server_search",
+          "file": "server_search__raw.sql",
+          "execution_ms": 471.059,
+          "buffers": {
+            "Shared Hit Blocks": 2452,
+            "Shared Read Blocks": 91799,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "player_rank",
+          "file": "player_rank__raw.sql",
+          "execution_ms": 2.341,
+          "buffers": {
+            "Shared Hit Blocks": 2346,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [
+            {
+              "relation": "player_stats_raw",
+              "fetches": 2701
+            }
+          ],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "server_leaderboard",
+          "file": "server_leaderboard__raw.sql",
+          "execution_ms": 0.325,
+          "buffers": {
+            "Shared Hit Blocks": 99,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "rating_update",
+          "file": "rating_update__raw.sql",
+          "execution_ms": 0.347,
+          "buffers": {
+            "Shared Hit Blocks": 30,
+            "Shared Read Blocks": 1,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        }
+      ]
+    },
+    {
+      "step": "A4",
+      "run_id": "20261218T152008Z-7457a7",
+      "commit": "d71f2345436e9854b140d6a74c362316e53dbcf2",
+      "dirty": false,
+      "complete": true,
+      "plans": [
+        {
+          "name": "channel_page",
+          "file": "channel_page__raw.sql",
+          "execution_ms": 0.225,
+          "buffers": {
+            "Shared Hit Blocks": 22,
+            "Shared Read Blocks": 11,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "channel_history",
+          "file": "channel_history__raw.sql",
+          "execution_ms": 0.195,
+          "buffers": {
+            "Shared Hit Blocks": 22,
+            "Shared Read Blocks": 7,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "server_search",
+          "file": "server_search__raw.sql",
+          "execution_ms": 520.749,
+          "buffers": {
+            "Shared Hit Blocks": 2172,
+            "Shared Read Blocks": 92079,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "player_rank",
+          "file": "player_rank__raw.sql",
+          "execution_ms": 2.331,
+          "buffers": {
+            "Shared Hit Blocks": 2355,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [
+            {
+              "relation": "player_stats_raw",
+              "fetches": 2706
+            }
+          ],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "server_leaderboard",
+          "file": "server_leaderboard__raw.sql",
+          "execution_ms": 0.28,
+          "buffers": {
+            "Shared Hit Blocks": 100,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "rating_update",
+          "file": "rating_update__raw.sql",
+          "execution_ms": 0.273,
+          "buffers": {
+            "Shared Hit Blocks": 31,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        }
+      ]
+    },
+    {
+      "step": "A5",
+      "run_id": "20261218T122537Z-aecf0c",
+      "commit": "d71f2345436e9854b140d6a74c362316e53dbcf2",
+      "dirty": false,
+      "complete": true,
+      "plans": [
+        {
+          "name": "channel_page",
+          "file": "channel_page__raw.sql",
+          "execution_ms": 0.215,
+          "buffers": {
+            "Shared Hit Blocks": 16,
+            "Shared Read Blocks": 21,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "channel_history",
+          "file": "channel_history__raw.sql",
+          "execution_ms": 0.148,
+          "buffers": {
+            "Shared Hit Blocks": 19,
+            "Shared Read Blocks": 10,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "server_search",
+          "file": "server_search__raw.sql",
+          "execution_ms": 115.033,
+          "buffers": {
+            "Shared Hit Blocks": 1790,
+            "Shared Read Blocks": 27352,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 5,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "player_rank",
+          "file": "player_rank__raw.sql",
+          "execution_ms": 2.361,
+          "buffers": {
+            "Shared Hit Blocks": 2281,
+            "Shared Read Blocks": 74,
+            "Shared Dirtied Blocks": 6,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [
+            {
+              "relation": "player_stats_raw",
+              "fetches": 2704
+            }
+          ],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "server_leaderboard",
+          "file": "server_leaderboard__raw.sql",
+          "execution_ms": 0.255,
+          "buffers": {
+            "Shared Hit Blocks": 94,
+            "Shared Read Blocks": 6,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "rating_update",
+          "file": "rating_update__raw.sql",
+          "execution_ms": 0.332,
+          "buffers": {
+            "Shared Hit Blocks": 35,
+            "Shared Read Blocks": 2,
+            "Shared Dirtied Blocks": 3,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        }
+      ]
+    },
+    {
+      "step": "A6",
+      "run_id": "20261218T124541Z-87905a",
+      "commit": "d71f2345436e9854b140d6a74c362316e53dbcf2",
+      "dirty": false,
+      "complete": true,
+      "plans": [
+        {
+          "name": "channel_page",
+          "file": "channel_page__sql.sql",
+          "execution_ms": 1.185,
+          "buffers": {
+            "Shared Hit Blocks": 151,
+            "Shared Read Blocks": 13,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "channel_history",
+          "file": "channel_history__sql.sql",
+          "execution_ms": 1.106,
+          "buffers": {
+            "Shared Hit Blocks": 160,
+            "Shared Read Blocks": 10,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "server_search",
+          "file": "server_search__substring.sql",
+          "execution_ms": 178.093,
+          "buffers": {
+            "Shared Hit Blocks": 15500,
+            "Shared Read Blocks": 28250,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 23,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [
+            {
+              "relation": "channels",
+              "fetches": 0
+            }
+          ],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "player_rank",
+          "file": "player_rank__sql.sql",
+          "execution_ms": 1.333,
+          "buffers": {
+            "Shared Hit Blocks": 3,
+            "Shared Read Blocks": 4,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [
+            {
+              "relation": "player_ratings",
+              "fetches": 0
+            }
+          ],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "server_leaderboard",
+          "file": "server_leaderboard__sql.sql",
+          "execution_ms": 0.992,
+          "buffers": {
+            "Shared Hit Blocks": 352,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [
+            {
+              "relation": "player_ratings",
+              "fetches": 63
+            }
+          ],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "rating_update",
+          "file": "rating_update__sql.sql",
+          "execution_ms": 0.292,
+          "buffers": {
+            "Shared Hit Blocks": 18,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 2,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        }
+      ]
+    },
+    {
+      "step": "A7",
+      "run_id": "20261218T130853Z-a89382",
+      "commit": "d71f2345436e9854b140d6a74c362316e53dbcf2",
+      "dirty": false,
+      "complete": true,
+      "plans": [
+        {
+          "name": "channel_page",
+          "file": "channel_page__sql.sql",
+          "execution_ms": 1.179,
+          "buffers": {
+            "Shared Hit Blocks": 133,
+            "Shared Read Blocks": 33,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "channel_history",
+          "file": "channel_history__sql.sql",
+          "execution_ms": 1.312,
+          "buffers": {
+            "Shared Hit Blocks": 148,
+            "Shared Read Blocks": 20,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "server_search",
+          "file": "server_search__fts.sql",
+          "execution_ms": 503.264,
+          "buffers": {
+            "Shared Hit Blocks": 18992,
+            "Shared Read Blocks": 22194,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 2,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [
+            {
+              "relation": "channels",
+              "fetches": 0
+            }
+          ],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "player_rank",
+          "file": "player_rank__sql.sql",
+          "execution_ms": 0.191,
+          "buffers": {
+            "Shared Hit Blocks": 0,
+            "Shared Read Blocks": 7,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [
+            {
+              "relation": "player_ratings",
+              "fetches": 0
+            }
+          ],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "server_leaderboard",
+          "file": "server_leaderboard__sql.sql",
+          "execution_ms": 0.931,
+          "buffers": {
+            "Shared Hit Blocks": 351,
+            "Shared Read Blocks": 9,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [
+            {
+              "relation": "player_ratings",
+              "fetches": 65
+            }
+          ],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "rating_update",
+          "file": "rating_update__sql.sql",
+          "execution_ms": 0.268,
+          "buffers": {
+            "Shared Hit Blocks": 18,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 3,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        }
+      ]
+    },
+    {
+      "step": "A8",
+      "run_id": "20261218T133339Z-4468d7",
+      "commit": "d71f2345436e9854b140d6a74c362316e53dbcf2",
+      "dirty": false,
+      "complete": true,
+      "plans": [
+        {
+          "name": "channel_page",
+          "file": "channel_page__sql.sql",
+          "execution_ms": 1.097,
+          "buffers": {
+            "Shared Hit Blocks": 173,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [
+            "messages_p14"
+          ],
+          "partitions_executed": [
+            "messages_p14"
+          ],
+          "triggers": []
+        },
+        {
+          "name": "channel_history",
+          "file": "channel_history__sql.sql",
+          "execution_ms": 0.944,
+          "buffers": {
+            "Shared Hit Blocks": 165,
+            "Shared Read Blocks": 3,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [
+            "messages_p14"
+          ],
+          "partitions_executed": [
+            "messages_p14"
+          ],
+          "triggers": []
+        },
+        {
+          "name": "server_search",
+          "file": "server_search__fts.sql",
+          "execution_ms": 94.401,
+          "buffers": {
+            "Shared Hit Blocks": 14991,
+            "Shared Read Blocks": 6491,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 4,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [
+            "messages_p00",
+            "messages_p01",
+            "messages_p02",
+            "messages_p03",
+            "messages_p04",
+            "messages_p05",
+            "messages_p06",
+            "messages_p07",
+            "messages_p08",
+            "messages_p09",
+            "messages_p10",
+            "messages_p11",
+            "messages_p12",
+            "messages_p13",
+            "messages_p14",
+            "messages_p15"
+          ],
+          "partitions_executed": [
+            "messages_p00",
+            "messages_p01",
+            "messages_p02",
+            "messages_p03",
+            "messages_p04",
+            "messages_p05",
+            "messages_p06",
+            "messages_p07",
+            "messages_p08",
+            "messages_p09",
+            "messages_p10",
+            "messages_p11",
+            "messages_p12",
+            "messages_p13",
+            "messages_p14",
+            "messages_p15"
+          ],
+          "triggers": []
+        },
+        {
+          "name": "player_rank",
+          "file": "player_rank__sql.sql",
+          "execution_ms": 0.199,
+          "buffers": {
+            "Shared Hit Blocks": 6,
+            "Shared Read Blocks": 1,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [
+            {
+              "relation": "player_ratings",
+              "fetches": 0
+            }
+          ],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "server_leaderboard",
+          "file": "server_leaderboard__sql.sql",
+          "execution_ms": 0.933,
+          "buffers": {
+            "Shared Hit Blocks": 356,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [
+            {
+              "relation": "player_ratings",
+              "fetches": 63
+            }
+          ],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "rating_update",
+          "file": "rating_update__sql.sql",
+          "execution_ms": 0.285,
+          "buffers": {
+            "Shared Hit Blocks": 18,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        }
+      ]
+    },
+    {
+      "step": "A8b",
+      "run_id": "20261218T140407Z-25d737",
+      "commit": "d71f2345436e9854b140d6a74c362316e53dbcf2",
+      "dirty": false,
+      "complete": true,
+      "plans": [
+        {
+          "name": "channel_page",
+          "file": "channel_page__sql.sql",
+          "execution_ms": 1.064,
+          "buffers": {
+            "Shared Hit Blocks": 158,
+            "Shared Read Blocks": 7,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [
+            "messages_p14"
+          ],
+          "partitions_executed": [
+            "messages_p14"
+          ],
+          "triggers": []
+        },
+        {
+          "name": "channel_history",
+          "file": "channel_history__sql.sql",
+          "execution_ms": 1.009,
+          "buffers": {
+            "Shared Hit Blocks": 162,
+            "Shared Read Blocks": 7,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [
+            "messages_p14"
+          ],
+          "partitions_executed": [
+            "messages_p14"
+          ],
+          "triggers": []
+        },
+        {
+          "name": "server_search",
+          "file": "server_search__guild.sql",
+          "execution_ms": 46.972,
+          "buffers": {
+            "Shared Hit Blocks": 7236,
+            "Shared Read Blocks": 1667,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [
+            "messages_p00",
+            "messages_p01",
+            "messages_p02",
+            "messages_p03",
+            "messages_p04",
+            "messages_p05",
+            "messages_p06",
+            "messages_p07",
+            "messages_p08",
+            "messages_p09",
+            "messages_p10",
+            "messages_p11",
+            "messages_p12",
+            "messages_p13",
+            "messages_p14",
+            "messages_p15"
+          ],
+          "partitions_executed": [
+            "messages_p00",
+            "messages_p01",
+            "messages_p02",
+            "messages_p03",
+            "messages_p04",
+            "messages_p05",
+            "messages_p06",
+            "messages_p07",
+            "messages_p08",
+            "messages_p09",
+            "messages_p10",
+            "messages_p11",
+            "messages_p12",
+            "messages_p13",
+            "messages_p14",
+            "messages_p15"
+          ],
+          "triggers": []
+        },
+        {
+          "name": "player_rank",
+          "file": "player_rank__sql.sql",
+          "execution_ms": 0.182,
+          "buffers": {
+            "Shared Hit Blocks": 5,
+            "Shared Read Blocks": 2,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [
+            {
+              "relation": "player_ratings",
+              "fetches": 0
+            }
+          ],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "server_leaderboard",
+          "file": "server_leaderboard__sql.sql",
+          "execution_ms": 0.797,
+          "buffers": {
+            "Shared Hit Blocks": 359,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [
+            {
+              "relation": "player_ratings",
+              "fetches": 65
+            }
+          ],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "rating_update",
+          "file": "rating_update__sql.sql",
+          "execution_ms": 0.281,
+          "buffers": {
+            "Shared Hit Blocks": 18,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 1,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        }
+      ]
+    },
+    {
+      "step": "A10",
+      "run_id": "20261218T143304Z-a5f8f3",
+      "commit": "d71f2345436e9854b140d6a74c362316e53dbcf2",
+      "dirty": false,
+      "complete": true,
+      "plans": [
+        {
+          "name": "channel_page",
+          "file": "channel_page__sql.sql",
+          "execution_ms": 1.125,
+          "buffers": {
+            "Shared Hit Blocks": 141,
+            "Shared Read Blocks": 5,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [
+            "messages_p14"
+          ],
+          "partitions_executed": [
+            "messages_p14"
+          ],
+          "triggers": []
+        },
+        {
+          "name": "channel_history",
+          "file": "channel_history__sql.sql",
+          "execution_ms": 0.966,
+          "buffers": {
+            "Shared Hit Blocks": 162,
+            "Shared Read Blocks": 7,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [
+            "messages_p14"
+          ],
+          "partitions_executed": [
+            "messages_p14"
+          ],
+          "triggers": []
+        },
+        {
+          "name": "server_search",
+          "file": "server_search__guild.sql",
+          "execution_ms": 14.73,
+          "buffers": {
+            "Shared Hit Blocks": 6694,
+            "Shared Read Blocks": 1673,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [
+            "messages_p00",
+            "messages_p01",
+            "messages_p02",
+            "messages_p03",
+            "messages_p04",
+            "messages_p05",
+            "messages_p06",
+            "messages_p07",
+            "messages_p08",
+            "messages_p09",
+            "messages_p10",
+            "messages_p11",
+            "messages_p12",
+            "messages_p13",
+            "messages_p14",
+            "messages_p15"
+          ],
+          "partitions_executed": [
+            "messages_p00",
+            "messages_p01",
+            "messages_p02",
+            "messages_p03",
+            "messages_p04",
+            "messages_p05",
+            "messages_p06",
+            "messages_p07",
+            "messages_p08",
+            "messages_p09",
+            "messages_p10",
+            "messages_p11",
+            "messages_p12",
+            "messages_p13",
+            "messages_p14",
+            "messages_p15"
+          ],
+          "triggers": []
+        },
+        {
+          "name": "player_rank",
+          "file": "player_rank__sql.sql",
+          "execution_ms": 0.178,
+          "buffers": {
+            "Shared Hit Blocks": 6,
+            "Shared Read Blocks": 1,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [
+            {
+              "relation": "player_ratings",
+              "fetches": 0
+            }
+          ],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "server_leaderboard",
+          "file": "server_leaderboard__sql.sql",
+          "execution_ms": 0.861,
+          "buffers": {
+            "Shared Hit Blocks": 358,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [
+            {
+              "relation": "player_ratings",
+              "fetches": 65
+            }
+          ],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "rating_update",
+          "file": "rating_update__sql.sql",
+          "execution_ms": 0.284,
+          "buffers": {
+            "Shared Hit Blocks": 18,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        }
+      ]
+    },
+    {
+      "step": "A11",
+      "run_id": "20261218T150245Z-8aa1e9",
+      "commit": "d71f2345436e9854b140d6a74c362316e53dbcf2",
+      "dirty": false,
+      "complete": true,
+      "plans": [
+        {
+          "name": "channel_page",
+          "file": "channel_page__sql.sql",
+          "execution_ms": 1.281,
+          "buffers": {
+            "Shared Hit Blocks": 143,
+            "Shared Read Blocks": 19,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [
+            "messages_p14"
+          ],
+          "partitions_executed": [
+            "messages_p14"
+          ],
+          "triggers": []
+        },
+        {
+          "name": "channel_history",
+          "file": "channel_history__sql.sql",
+          "execution_ms": 1.067,
+          "buffers": {
+            "Shared Hit Blocks": 163,
+            "Shared Read Blocks": 6,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [
+            "messages_p14"
+          ],
+          "partitions_executed": [
+            "messages_p14"
+          ],
+          "triggers": []
+        },
+        {
+          "name": "server_search",
+          "file": "server_search__guild.sql",
+          "execution_ms": 57.016,
+          "buffers": {
+            "Shared Hit Blocks": 6955,
+            "Shared Read Blocks": 1908,
+            "Shared Dirtied Blocks": 1,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [
+            "messages_p00",
+            "messages_p01",
+            "messages_p02",
+            "messages_p03",
+            "messages_p04",
+            "messages_p05",
+            "messages_p06",
+            "messages_p07",
+            "messages_p08",
+            "messages_p09",
+            "messages_p10",
+            "messages_p11",
+            "messages_p12",
+            "messages_p13",
+            "messages_p14",
+            "messages_p15"
+          ],
+          "partitions_executed": [
+            "messages_p00",
+            "messages_p01",
+            "messages_p02",
+            "messages_p03",
+            "messages_p04",
+            "messages_p05",
+            "messages_p06",
+            "messages_p07",
+            "messages_p08",
+            "messages_p09",
+            "messages_p10",
+            "messages_p11",
+            "messages_p12",
+            "messages_p13",
+            "messages_p14",
+            "messages_p15"
+          ],
+          "triggers": []
+        },
+        {
+          "name": "player_rank",
+          "file": "player_rank__buckets.sql",
+          "execution_ms": 0.291,
+          "buffers": {
+            "Shared Hit Blocks": 7,
+            "Shared Read Blocks": 2,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [
+            {
+              "relation": "player_ratings",
+              "fetches": 0
+            }
+          ],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "server_leaderboard",
+          "file": "server_leaderboard__sql.sql",
+          "execution_ms": 0.899,
+          "buffers": {
+            "Shared Hit Blocks": 359,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [
+            {
+              "relation": "player_ratings",
+              "fetches": 65
+            }
+          ],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": []
+        },
+        {
+          "name": "rating_update",
+          "file": "rating_update__buckets.sql",
+          "execution_ms": 4.763,
+          "buffers": {
+            "Shared Hit Blocks": 67,
+            "Shared Read Blocks": 4,
+            "Shared Dirtied Blocks": 1,
+            "Shared Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "heap": [],
+          "partitions_present": [],
+          "partitions_executed": [],
+          "triggers": [
+            {
+              "name": "ratings_bucket_counts",
+              "calls": 1,
+              "time_ms": 2.161
+            },
+            {
+              "name": "ratings_write_guard",
+              "calls": 1,
+              "time_ms": 2.233
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "mode2": [
+    {
+      "id": "20261218T183134Z-998823",
+      "status": "failed",
+      "hold": "2m",
+      "dropped_iterations": 136481,
+      "requests": 231771,
+      "rungs": [
+        {
+          "offered_rps": 100,
+          "requests": 12001,
+          "achieved_rps": 100.00833333333334,
+          "server_p95": 35.2,
+          "server_p99": 65.1,
+          "error_rate": 0
+        },
+        {
+          "offered_rps": 200,
+          "requests": 24001,
+          "achieved_rps": 200.00833333333333,
+          "server_p95": 39.5,
+          "server_p99": 80.8,
+          "error_rate": 0
+        },
+        {
+          "offered_rps": 300,
+          "requests": 35940,
+          "achieved_rps": 299.5,
+          "server_p95": 71.9,
+          "server_p99": 211.22199999999995,
+          "error_rate": 0
+        },
+        {
+          "offered_rps": 400,
+          "requests": 45586,
+          "achieved_rps": 379.8833333333333,
+          "server_p95": 4920.299999999998,
+          "server_p99": 6306.374999999999,
+          "error_rate": 0
+        },
+        {
+          "offered_rps": 600,
+          "requests": 46002,
+          "achieved_rps": 383.35,
+          "server_p95": 8496.194999999996,
+          "server_p99": 10335.792,
+          "error_rate": 0
+        },
+        {
+          "offered_rps": 800,
+          "requests": 42787,
+          "achieved_rps": 356.55833333333334,
+          "server_p95": 9337.319999999996,
+          "server_p99": 12677.411999999998,
+          "error_rate": 0
+        },
+        {
+          "offered_rps": 1000,
+          "requests": 25454,
+          "achieved_rps": 212.11666666666667,
+          "server_p95": 5977.204999999999,
+          "server_p99": 11957.092999999993,
+          "error_rate": 0
+        }
+      ]
+    },
+    {
+      "id": "20261218T190414Z-96330b",
+      "status": "passed",
+      "hold": "5m",
+      "dropped_iterations": 0,
+      "requests": 63000,
+      "rungs": [
+        {
+          "offered_rps": 210,
+          "requests": 63000,
+          "achieved_rps": 210,
+          "server_p95": 43.6,
+          "server_p99": 85.7,
+          "error_rate": 0
+        }
+      ]
+    },
+    {
+      "id": "20261218T191155Z-5832c8",
+      "status": "passed",
+      "hold": "5m",
+      "dropped_iterations": 0,
+      "requests": 63001,
+      "rungs": [
+        {
+          "offered_rps": 210,
+          "requests": 63001,
+          "achieved_rps": 210.00333333333333,
+          "server_p95": 40.8,
+          "server_p99": 83.3,
+          "error_rate": 0
+        }
+      ]
+    },
+    {
+      "id": "20261218T192016Z-199008",
+      "status": "passed",
+      "hold": "5m",
+      "dropped_iterations": 47,
+      "requests": 62954,
+      "rungs": [
+        {
+          "offered_rps": 210,
+          "requests": 62954,
+          "achieved_rps": 209.84666666666666,
+          "server_p95": 40.3,
+          "server_p99": 87.14699999999995,
+          "error_rate": 0
+        }
+      ]
+    },
+    {
+      "id": "20261218T194322Z-e29bc1",
+      "status": "failed",
+      "hold": "5m",
+      "dropped_iterations": 3722,
+      "requests": 59279,
+      "rungs": [
+        {
+          "offered_rps": 210,
+          "requests": 59279,
+          "achieved_rps": 197.59666666666666,
+          "server_p95": 361.1,
+          "server_p99": 756.5219999999999,
+          "error_rate": 0
+        }
+      ]
+    },
+    {
+      "id": "20261218T195202Z-3a99db",
+      "status": "failed",
+      "hold": "5m",
+      "dropped_iterations": 4469,
+      "requests": 56936,
+      "rungs": [
+        {
+          "offered_rps": 210,
+          "requests": 56936,
+          "achieved_rps": 189.78666666666666,
+          "server_p95": 355.3,
+          "server_p99": 778.1119999999999,
+          "error_rate": 0.00022832654208233805
+        }
+      ]
+    },
+    {
+      "id": "20261218T204050Z-d15b84",
+      "status": "passed",
+      "hold": "5m",
+      "dropped_iterations": 0,
+      "requests": 63001,
+      "rungs": [
+        {
+          "offered_rps": 210,
+          "requests": 63001,
+          "achieved_rps": 210.00333333333333,
+          "server_p95": 39.4,
+          "server_p99": 79,
+          "error_rate": 0
+        }
+      ]
+    }
+  ],
+  "prometheus": [
+    {
+      "file": "results/final/ablation/A0/prometheus/api_p95-1797591594.json",
+      "bytes": 1618,
+      "status": "success",
+      "series": 3
+    },
+    {
+      "file": "results/final/ablation/A0/prometheus/api_p95-1797591908.json",
+      "bytes": 1501,
+      "status": "success",
+      "series": 6
+    },
+    {
+      "file": "results/final/ablation/A0/prometheus/api_rps-1797591594.json",
+      "bytes": 1789,
+      "status": "success",
+      "series": 3
+    },
+    {
+      "file": "results/final/ablation/A0/prometheus/api_rps-1797591908.json",
+      "bytes": 1569,
+      "status": "success",
+      "series": 6
+    },
+    {
+      "file": "results/final/ablation/A0/prometheus/buffer_hit-1797591594.json",
+      "bytes": 923,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A0/prometheus/buffer_hit-1797591908.json",
+      "bytes": 641,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A0/prometheus/deadlocks-1797591594.json",
+      "bytes": 502,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A0/prometheus/deadlocks-1797591908.json",
+      "bytes": 366,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A0/prometheus/dead_tuples-1797591594.json",
+      "bytes": 4416,
+      "status": "success",
+      "series": 13
+    },
+    {
+      "file": "results/final/ablation/A0/prometheus/dead_tuples-1797591908.json",
+      "bytes": 2559,
+      "status": "success",
+      "series": 13
+    },
+    {
+      "file": "results/final/ablation/A0/prometheus/locks-1797591594.json",
+      "bytes": 2969,
+      "status": "success",
+      "series": 9
+    },
+    {
+      "file": "results/final/ablation/A0/prometheus/locks-1797591908.json",
+      "bytes": 1738,
+      "status": "success",
+      "series": 9
+    },
+    {
+      "file": "results/final/ablation/A0/prometheus/pg_cpu-1797591594.json",
+      "bytes": 622,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A0/prometheus/pg_cpu-1797591908.json",
+      "bytes": 353,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A0/prometheus/pg_mem-1797591594.json",
+      "bytes": 487,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A0/prometheus/pg_mem-1797591908.json",
+      "bytes": 287,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A0/prometheus/pg_throttled-1797591594.json",
+      "bytes": 461,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A0/prometheus/pg_throttled-1797591908.json",
+      "bytes": 325,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A0/prometheus/temp_bytes-1797591594.json",
+      "bytes": 503,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A0/prometheus/temp_bytes-1797591908.json",
+      "bytes": 367,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A1/prometheus/api_p95-1797592170.json",
+      "bytes": 16504,
+      "status": "success",
+      "series": 6
+    },
+    {
+      "file": "results/final/ablation/A1/prometheus/api_rps-1797592170.json",
+      "bytes": 25413,
+      "status": "success",
+      "series": 6
+    },
+    {
+      "file": "results/final/ablation/A1/prometheus/buffer_hit-1797592170.json",
+      "bytes": 5565,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A1/prometheus/deadlocks-1797592170.json",
+      "bytes": 2797,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A1/prometheus/dead_tuples-1797592170.json",
+      "bytes": 36079,
+      "status": "success",
+      "series": 13
+    },
+    {
+      "file": "results/final/ablation/A1/prometheus/locks-1797592170.json",
+      "bytes": 23690,
+      "status": "success",
+      "series": 9
+    },
+    {
+      "file": "results/final/ablation/A1/prometheus/pg_cpu-1797592170.json",
+      "bytes": 5143,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A1/prometheus/pg_mem-1797592170.json",
+      "bytes": 3862,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A1/prometheus/pg_throttled-1797592170.json",
+      "bytes": 2893,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A1/prometheus/temp_bytes-1797592170.json",
+      "bytes": 2798,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A10/prometheus/api_p95-1797604384.json",
+      "bytes": 25577,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/ablation/A10/prometheus/api_rps-1797604384.json",
+      "bytes": 23774,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/ablation/A10/prometheus/buffer_hit-1797604384.json",
+      "bytes": 5383,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A10/prometheus/deadlocks-1797604384.json",
+      "bytes": 2746,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A10/prometheus/dead_tuples-1797604384.json",
+      "bytes": 75270,
+      "status": "success",
+      "series": 29
+    },
+    {
+      "file": "results/final/ablation/A10/prometheus/locks-1797604384.json",
+      "bytes": 23271,
+      "status": "success",
+      "series": 9
+    },
+    {
+      "file": "results/final/ablation/A10/prometheus/pg_cpu-1797604384.json",
+      "bytes": 5087,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A10/prometheus/pg_mem-1797604384.json",
+      "bytes": 3787,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A10/prometheus/pg_throttled-1797604384.json",
+      "bytes": 4700,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A10/prometheus/temp_bytes-1797604384.json",
+      "bytes": 2747,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A11/prometheus/api_p95-1797606165.json",
+      "bytes": 25934,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/ablation/A11/prometheus/api_rps-1797606165.json",
+      "bytes": 24249,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/ablation/A11/prometheus/buffer_hit-1797606165.json",
+      "bytes": 5475,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A11/prometheus/deadlocks-1797606165.json",
+      "bytes": 2797,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A11/prometheus/dead_tuples-1797606165.json",
+      "bytes": 79687,
+      "status": "success",
+      "series": 30
+    },
+    {
+      "file": "results/final/ablation/A11/prometheus/locks-1797606165.json",
+      "bytes": 23718,
+      "status": "success",
+      "series": 9
+    },
+    {
+      "file": "results/final/ablation/A11/prometheus/pg_cpu-1797606165.json",
+      "bytes": 5196,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A11/prometheus/pg_mem-1797606165.json",
+      "bytes": 3862,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A11/prometheus/pg_throttled-1797606165.json",
+      "bytes": 4746,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A11/prometheus/temp_bytes-1797606165.json",
+      "bytes": 2798,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A1b/prometheus/api_p95-1797593232.json",
+      "bytes": 14199,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/ablation/A1b/prometheus/api_rps-1797593232.json",
+      "bytes": 24775,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/ablation/A1b/prometheus/buffer_hit-1797593232.json",
+      "bytes": 5499,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A1b/prometheus/deadlocks-1797593232.json",
+      "bytes": 2814,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A1b/prometheus/dead_tuples-1797593232.json",
+      "bytes": 34748,
+      "status": "success",
+      "series": 13
+    },
+    {
+      "file": "results/final/ablation/A1b/prometheus/locks-1797593232.json",
+      "bytes": 23811,
+      "status": "success",
+      "series": 9
+    },
+    {
+      "file": "results/final/ablation/A1b/prometheus/pg_cpu-1797593232.json",
+      "bytes": 5179,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A1b/prometheus/pg_mem-1797593232.json",
+      "bytes": 3887,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A1b/prometheus/pg_throttled-1797593232.json",
+      "bytes": 2820,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A1b/prometheus/temp_bytes-1797593232.json",
+      "bytes": 2815,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A2/prometheus/api_p95-1797594257.json",
+      "bytes": 15863,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/ablation/A2/prometheus/api_rps-1797594257.json",
+      "bytes": 24938,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/ablation/A2/prometheus/buffer_hit-1797594257.json",
+      "bytes": 5514,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A2/prometheus/deadlocks-1797594257.json",
+      "bytes": 2814,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A2/prometheus/dead_tuples-1797594257.json",
+      "bytes": 35247,
+      "status": "success",
+      "series": 13
+    },
+    {
+      "file": "results/final/ablation/A2/prometheus/locks-1797594257.json",
+      "bytes": 23923,
+      "status": "success",
+      "series": 9
+    },
+    {
+      "file": "results/final/ablation/A2/prometheus/pg_cpu-1797594257.json",
+      "bytes": 5178,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A2/prometheus/pg_mem-1797594257.json",
+      "bytes": 3887,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A2/prometheus/pg_throttled-1797594257.json",
+      "bytes": 3505,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A2/prometheus/temp_bytes-1797594257.json",
+      "bytes": 2815,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A3/prometheus/api_p95-1797595293.json",
+      "bytes": 17123,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/ablation/A3/prometheus/api_rps-1797595293.json",
+      "bytes": 24750,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/ablation/A3/prometheus/buffer_hit-1797595293.json",
+      "bytes": 5495,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A3/prometheus/deadlocks-1797595293.json",
+      "bytes": 2814,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A3/prometheus/dead_tuples-1797595293.json",
+      "bytes": 35260,
+      "status": "success",
+      "series": 13
+    },
+    {
+      "file": "results/final/ablation/A3/prometheus/locks-1797595293.json",
+      "bytes": 23907,
+      "status": "success",
+      "series": 9
+    },
+    {
+      "file": "results/final/ablation/A3/prometheus/pg_cpu-1797595293.json",
+      "bytes": 5174,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A3/prometheus/pg_mem-1797595293.json",
+      "bytes": 3887,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A3/prometheus/pg_throttled-1797595293.json",
+      "bytes": 3606,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A3/prometheus/temp_bytes-1797595293.json",
+      "bytes": 2815,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A4/prometheus/api_p95-1797607208.json",
+      "bytes": 16592,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/ablation/A4/prometheus/api_rps-1797607208.json",
+      "bytes": 24770,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/ablation/A4/prometheus/buffer_hit-1797607208.json",
+      "bytes": 5614,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A4/prometheus/deadlocks-1797607208.json",
+      "bytes": 2814,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A4/prometheus/dead_tuples-1797607208.json",
+      "bytes": 35295,
+      "status": "success",
+      "series": 13
+    },
+    {
+      "file": "results/final/ablation/A4/prometheus/locks-1797607208.json",
+      "bytes": 23982,
+      "status": "success",
+      "series": 9
+    },
+    {
+      "file": "results/final/ablation/A4/prometheus/pg_cpu-1797607208.json",
+      "bytes": 5176,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A4/prometheus/pg_mem-1797607208.json",
+      "bytes": 3887,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A4/prometheus/pg_throttled-1797607208.json",
+      "bytes": 4997,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A4/prometheus/temp_bytes-1797607208.json",
+      "bytes": 2815,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A5/prometheus/api_p95-1797596737.json",
+      "bytes": 18315,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/ablation/A5/prometheus/api_rps-1797596737.json",
+      "bytes": 24507,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/ablation/A5/prometheus/buffer_hit-1797596737.json",
+      "bytes": 5635,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A5/prometheus/deadlocks-1797596737.json",
+      "bytes": 2814,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A5/prometheus/dead_tuples-1797596737.json",
+      "bytes": 35349,
+      "status": "success",
+      "series": 13
+    },
+    {
+      "file": "results/final/ablation/A5/prometheus/locks-1797596737.json",
+      "bytes": 24005,
+      "status": "success",
+      "series": 9
+    },
+    {
+      "file": "results/final/ablation/A5/prometheus/pg_cpu-1797596737.json",
+      "bytes": 5184,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A5/prometheus/pg_mem-1797596737.json",
+      "bytes": 3887,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A5/prometheus/pg_throttled-1797596737.json",
+      "bytes": 5107,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A5/prometheus/temp_bytes-1797596737.json",
+      "bytes": 2815,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A6/prometheus/api_p95-1797597941.json",
+      "bytes": 21297,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/ablation/A6/prometheus/api_rps-1797597941.json",
+      "bytes": 24502,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/ablation/A6/prometheus/buffer_hit-1797597941.json",
+      "bytes": 5513,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A6/prometheus/deadlocks-1797597941.json",
+      "bytes": 2814,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A6/prometheus/dead_tuples-1797597941.json",
+      "bytes": 34998,
+      "status": "success",
+      "series": 13
+    },
+    {
+      "file": "results/final/ablation/A6/prometheus/locks-1797597941.json",
+      "bytes": 23909,
+      "status": "success",
+      "series": 9
+    },
+    {
+      "file": "results/final/ablation/A6/prometheus/pg_cpu-1797597941.json",
+      "bytes": 5182,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A6/prometheus/pg_mem-1797597941.json",
+      "bytes": 3887,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A6/prometheus/pg_throttled-1797597941.json",
+      "bytes": 3251,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A6/prometheus/temp_bytes-1797597941.json",
+      "bytes": 2815,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A7/prometheus/api_p95-1797599333.json",
+      "bytes": 23725,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/ablation/A7/prometheus/api_rps-1797599333.json",
+      "bytes": 23982,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/ablation/A7/prometheus/buffer_hit-1797599333.json",
+      "bytes": 5487,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A7/prometheus/deadlocks-1797599333.json",
+      "bytes": 2797,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A7/prometheus/dead_tuples-1797599333.json",
+      "bytes": 34843,
+      "status": "success",
+      "series": 13
+    },
+    {
+      "file": "results/final/ablation/A7/prometheus/locks-1797599333.json",
+      "bytes": 23747,
+      "status": "success",
+      "series": 9
+    },
+    {
+      "file": "results/final/ablation/A7/prometheus/pg_cpu-1797599333.json",
+      "bytes": 5155,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A7/prometheus/pg_mem-1797599333.json",
+      "bytes": 3862,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A7/prometheus/pg_throttled-1797599333.json",
+      "bytes": 3842,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A7/prometheus/temp_bytes-1797599333.json",
+      "bytes": 2798,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A8/prometheus/api_p95-1797600819.json",
+      "bytes": 26923,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/ablation/A8/prometheus/api_rps-1797600819.json",
+      "bytes": 24822,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/ablation/A8/prometheus/buffer_hit-1797600819.json",
+      "bytes": 5741,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A8/prometheus/deadlocks-1797600819.json",
+      "bytes": 2933,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A8/prometheus/dead_tuples-1797600819.json",
+      "bytes": 80752,
+      "status": "success",
+      "series": 29
+    },
+    {
+      "file": "results/final/ablation/A8/prometheus/locks-1797600819.json",
+      "bytes": 24902,
+      "status": "success",
+      "series": 9
+    },
+    {
+      "file": "results/final/ablation/A8/prometheus/pg_cpu-1797600819.json",
+      "bytes": 5472,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A8/prometheus/pg_mem-1797600819.json",
+      "bytes": 4062,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A8/prometheus/pg_throttled-1797600819.json",
+      "bytes": 5174,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A8/prometheus/temp_bytes-1797600819.json",
+      "bytes": 2934,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A8b/prometheus/api_p95-1797602647.json",
+      "bytes": 26366,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/ablation/A8b/prometheus/api_rps-1797602647.json",
+      "bytes": 24639,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/ablation/A8b/prometheus/buffer_hit-1797602647.json",
+      "bytes": 5582,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A8b/prometheus/deadlocks-1797602647.json",
+      "bytes": 2848,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A8b/prometheus/dead_tuples-1797602647.json",
+      "bytes": 78247,
+      "status": "success",
+      "series": 29
+    },
+    {
+      "file": "results/final/ablation/A8b/prometheus/locks-1797602647.json",
+      "bytes": 24145,
+      "status": "success",
+      "series": 9
+    },
+    {
+      "file": "results/final/ablation/A8b/prometheus/pg_cpu-1797602647.json",
+      "bytes": 5313,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A8b/prometheus/pg_mem-1797602647.json",
+      "bytes": 3937,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A8b/prometheus/pg_throttled-1797602647.json",
+      "bytes": 4742,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/ablation/A8b/prometheus/temp_bytes-1797602647.json",
+      "bytes": 2849,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/api_p95-1797618694.json",
+      "bytes": 30904,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/mode2/prometheus/api_p95-1797620654.json",
+      "bytes": 11087,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/mode2/prometheus/api_p95-1797621115.json",
+      "bytes": 11024,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/mode2/prometheus/api_p95-1797621616.json",
+      "bytes": 11090,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/mode2/prometheus/api_p95-1797623002.json",
+      "bytes": 10985,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/mode2/prometheus/api_p95-1797623522.json",
+      "bytes": 0,
+      "error": "empty file"
+    },
+    {
+      "file": "results/final/mode2/prometheus/api_p95-1797626450.json",
+      "bytes": 11043,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/mode2/prometheus/api_rps-1797618694.json",
+      "bytes": 29200,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/mode2/prometheus/api_rps-1797620654.json",
+      "bytes": 10163,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/mode2/prometheus/api_rps-1797621115.json",
+      "bytes": 9954,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/mode2/prometheus/api_rps-1797621616.json",
+      "bytes": 10130,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/mode2/prometheus/api_rps-1797623002.json",
+      "bytes": 10204,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/mode2/prometheus/api_rps-1797623522.json",
+      "bytes": 0,
+      "error": "empty file"
+    },
+    {
+      "file": "results/final/mode2/prometheus/api_rps-1797626450.json",
+      "bytes": 9735,
+      "status": "success",
+      "series": 5
+    },
+    {
+      "file": "results/final/mode2/prometheus/buffer_hit-1797618694.json",
+      "bytes": 6654,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/buffer_hit-1797620654.json",
+      "bytes": 2435,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/buffer_hit-1797621115.json",
+      "bytes": 2427,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/buffer_hit-1797621616.json",
+      "bytes": 2431,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/buffer_hit-1797623002.json",
+      "bytes": 2467,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/buffer_hit-1797623522.json",
+      "bytes": 9877,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/buffer_hit-1797626450.json",
+      "bytes": 2431,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/deadlocks-1797618694.json",
+      "bytes": 3443,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/deadlocks-1797620654.json",
+      "bytes": 1267,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/deadlocks-1797621115.json",
+      "bytes": 1267,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/deadlocks-1797621616.json",
+      "bytes": 1267,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/deadlocks-1797623002.json",
+      "bytes": 1284,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/deadlocks-1797623522.json",
+      "bytes": 8492,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/deadlocks-1797626450.json",
+      "bytes": 1267,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/dead_tuples-1797618694.json",
+      "bytes": 99466,
+      "status": "success",
+      "series": 30
+    },
+    {
+      "file": "results/final/mode2/prometheus/dead_tuples-1797620654.json",
+      "bytes": 33080,
+      "status": "success",
+      "series": 30
+    },
+    {
+      "file": "results/final/mode2/prometheus/dead_tuples-1797621115.json",
+      "bytes": 33081,
+      "status": "success",
+      "series": 30
+    },
+    {
+      "file": "results/final/mode2/prometheus/dead_tuples-1797621616.json",
+      "bytes": 33084,
+      "status": "success",
+      "series": 30
+    },
+    {
+      "file": "results/final/mode2/prometheus/dead_tuples-1797623002.json",
+      "bytes": 33601,
+      "status": "success",
+      "series": 30
+    },
+    {
+      "file": "results/final/mode2/prometheus/dead_tuples-1797623522.json",
+      "bytes": 248875,
+      "status": "success",
+      "series": 30
+    },
+    {
+      "file": "results/final/mode2/prometheus/dead_tuples-1797626450.json",
+      "bytes": 33082,
+      "status": "success",
+      "series": 30
+    },
+    {
+      "file": "results/final/mode2/prometheus/locks-1797618694.json",
+      "bytes": 29656,
+      "status": "success",
+      "series": 9
+    },
+    {
+      "file": "results/final/mode2/prometheus/locks-1797620654.json",
+      "bytes": 9884,
+      "status": "success",
+      "series": 9
+    },
+    {
+      "file": "results/final/mode2/prometheus/locks-1797621115.json",
+      "bytes": 9868,
+      "status": "success",
+      "series": 9
+    },
+    {
+      "file": "results/final/mode2/prometheus/locks-1797621616.json",
+      "bytes": 9870,
+      "status": "success",
+      "series": 9
+    },
+    {
+      "file": "results/final/mode2/prometheus/locks-1797623002.json",
+      "bytes": 10037,
+      "status": "success",
+      "series": 9
+    },
+    {
+      "file": "results/final/mode2/prometheus/locks-1797623522.json",
+      "bytes": 73991,
+      "status": "success",
+      "series": 9
+    },
+    {
+      "file": "results/final/mode2/prometheus/locks-1797626450.json",
+      "bytes": 9868,
+      "status": "success",
+      "series": 9
+    },
+    {
+      "file": "results/final/mode2/prometheus/pg_cpu-1797618694.json",
+      "bytes": 6496,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/pg_cpu-1797620654.json",
+      "bytes": 2151,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/pg_cpu-1797621115.json",
+      "bytes": 2152,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/pg_cpu-1797621616.json",
+      "bytes": 2146,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/pg_cpu-1797623002.json",
+      "bytes": 2183,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/pg_cpu-1797623522.json",
+      "bytes": 17121,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/pg_cpu-1797626450.json",
+      "bytes": 2146,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/pg_mem-1797618694.json",
+      "bytes": 4812,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/pg_mem-1797620654.json",
+      "bytes": 1612,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/pg_mem-1797621115.json",
+      "bytes": 1612,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/pg_mem-1797621616.json",
+      "bytes": 1612,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/pg_mem-1797623002.json",
+      "bytes": 1637,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/pg_mem-1797623522.json",
+      "bytes": 12787,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/pg_mem-1797626450.json",
+      "bytes": 1612,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/pg_throttled-1797618694.json",
+      "bytes": 4881,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/pg_throttled-1797620654.json",
+      "bytes": 2167,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/pg_throttled-1797621115.json",
+      "bytes": 2176,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/pg_throttled-1797621616.json",
+      "bytes": 2227,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/pg_throttled-1797623002.json",
+      "bytes": 2170,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/pg_throttled-1797623522.json",
+      "bytes": 9332,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/pg_throttled-1797626450.json",
+      "bytes": 2214,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/temp_bytes-1797618694.json",
+      "bytes": 3444,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/temp_bytes-1797620654.json",
+      "bytes": 1268,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/temp_bytes-1797621115.json",
+      "bytes": 1268,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/temp_bytes-1797621616.json",
+      "bytes": 1268,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/temp_bytes-1797623002.json",
+      "bytes": 1285,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/temp_bytes-1797623522.json",
+      "bytes": 8493,
+      "status": "success",
+      "series": 1
+    },
+    {
+      "file": "results/final/mode2/prometheus/temp_bytes-1797626450.json",
+      "bytes": 1268,
+      "status": "success",
+      "series": 1
+    }
+  ]
+}
