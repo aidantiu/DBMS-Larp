@@ -10,6 +10,14 @@ non-commercial research and credits the source, as required by its accepted spec
 The raw CSV is excluded from Git. An owner must review source terms before release;
 this note does not assert a Creative Commons licence for Oracle's Elixir.
 
+Aidan's separate [import-input manifest](raw/MANIFEST.json), merged with PR #81,
+records 2024, 2025 and partial 2026 files acquired from pinned public GitHub
+mirrors after Google Drive was quota-blocked on 19 December. It identifies their
+commits and SHA-256 values; the 2026 file ends at 27 February. These are different
+input bytes from JC's independently validated cache. Matching headers alone does
+not prove equality to an official snapshot. Keep each dataset's source manifest
+with its own results rather than assigning JC's counts or hashes to these files.
+
 Player, tournament and roster metadata: **Leaguepedia contributors**,
 [Leaguepedia](https://lol.fandom.com/), through its public Cargo API.
 The cached siteinfo response identifies **CC BY-SA 3.0** and links

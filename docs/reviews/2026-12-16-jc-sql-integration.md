@@ -67,10 +67,10 @@ The [18 December Docker run](../../results/jc-docker-2026-12-18/README.md) indep
 
 | Item | Owner / prerequisite |
 | --- | --- |
-| Approved paired seed, source/synthetic counts, representative arguments | Ethan, #14 |
+| Full-size synthetic fallback loaded; real import/provenance still pending | Aidan delivered #61; real-data work remains in #14 |
 | Restore/A6/A8 timings and full overnight estimate | JC with Ethan's seed and Aidan's Host A access |
 | Actual cold snapshot/restore acceptance and full-size build/space checks | Aidan with JC's scripts |
 | Full-seed query plans, heap fetches, partition/write-cost conclusions | JC with Aidan/Daniel's runs |
 | Full-seed messaging/leaderboard equivalence and workload costs | API owners with Ethan's seed; original fixture defects are resolved |
 
-The approved seed is still absent from the published repository/PR list at this check. No synthetic fixture is substituted for the project's real-data acceptance.
+The seed was absent at the original review. Aidan subsequently loaded the full-size synthetic fallback in #61 and closed #13. The [full-seed evidence handoff](2026-12-18-full-seed-evidence-handoff.md) now tracks actual run artifacts and the remaining #20 analysis. Synthetic fallback results do not establish completion of the real-data import.

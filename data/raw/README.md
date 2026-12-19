@@ -16,6 +16,11 @@ unambiguous page fallback; generation never fetches the network. Source season
 years may differ from calendar years. Then load into a fresh database with
 `seeder/load.sh`. Credits: [../ATTRIBUTION.md](../ATTRIBUTION.md).
 
+The committed [MANIFEST.json](MANIFEST.json) records Aidan's separate 2024/2025
+and partial 2026 mirror inputs, including source commits, SHA-256 and the
+27 February 2026 coverage limit. Those files differ from JC's cache below;
+preserve the matching manifest with every generation/load result.
+
 JC's independently validated 19 December candidate used a separately pinned
 [Oracle/Leaguepedia cache](../../results/jc-pipeline-2026-12-19/SOURCE_MANIFEST.json).
 Its full [evidence bundle](../../results/jc-pipeline-2026-12-19/README.md) is
